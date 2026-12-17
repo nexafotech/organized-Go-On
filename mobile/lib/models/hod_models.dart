@@ -270,13 +270,18 @@ class HodTeachingClassItem {
   final String startTime;
   final String endTime;
   final String status;
+  final bool attendanceMarked;
   final int? sessionId;
+  final String? department;
+  final String? date;
   final String? room;
   final bool isSubstitutedOut;
   final String? substituteFacultyName;
   final bool isSubstituteDuty;
   final String? originalFacultyName;
   final String dayOfWeek;
+  final bool isLocked;
+  final String? lockReason;
   final bool canMarkAttendance;
 
   HodTeachingClassItem({
@@ -292,13 +297,18 @@ class HodTeachingClassItem {
     required this.startTime,
     required this.endTime,
     required this.status,
+    this.attendanceMarked = false,
     this.sessionId,
+    this.department,
+    this.date,
     this.room,
     this.isSubstitutedOut = false,
     this.substituteFacultyName,
     this.isSubstituteDuty = false,
     this.originalFacultyName,
     required this.dayOfWeek,
+    this.isLocked = false,
+    this.lockReason,
     this.canMarkAttendance = true,
   });
 
@@ -316,13 +326,18 @@ class HodTeachingClassItem {
       startTime: json['start_time'] as String? ?? '',
       endTime: json['end_time'] as String? ?? '',
       status: json['status'] as String? ?? 'NOT_STARTED',
+      attendanceMarked: json['attendance_marked'] as bool? ?? false,
       sessionId: json['session_id'] as int?,
+      department: json['department'] as String?,
+      date: json['date'] as String?,
       room: json['room'] as String? ?? json['room_no'] as String?,
       isSubstitutedOut: json['is_substituted_out'] as bool? ?? false,
       substituteFacultyName: json['substitute_faculty_name'] as String?,
       isSubstituteDuty: json['is_substitute_duty'] as bool? ?? false,
       originalFacultyName: json['original_faculty_name'] as String?,
       dayOfWeek: json['day_of_week'] as String? ?? '',
+      isLocked: json['is_locked'] as bool? ?? false,
+      lockReason: json['lock_reason'] as String?,
       canMarkAttendance: json['can_mark_attendance'] as bool? ?? true,
     );
   }

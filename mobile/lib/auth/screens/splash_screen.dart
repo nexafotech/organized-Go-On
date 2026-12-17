@@ -51,23 +51,23 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuthentication() async {
     if (_hasNavigated) return;
 
-    // Check for mandatory updates first before proceeding into dashboards
-    try {
-      final updateInfo = await AppUpdateService.checkForUpdate();
-      if (updateInfo != null && updateInfo.updateAvailable && updateInfo.isMandatory && mounted) {
-        await AppUpdateDialog.show(context, updateInfo);
-      }
-    } catch (_) {
-      // Continue startup if update check encounters network or config error
-    }
-
     final authService = Provider.of<AuthService>(context, listen: false);
 
-    UserModel? user;
-    try {
-      user = await authService.restoreSession();
-    } catch (_) {
-      user = null;
+    final results = await Future.wait<dynamic>([
+      AppUpdateService.checkForUpdate()
+          .timeout(const Duration(seconds: 4))
+          .catchError((_) => null),
+      authService.restoreSession().catchError((_) => null),
+    ]);
+
+    final dynamic updateInfo = results[0];
+    final UserModel? user = results[1] as UserModel?;
+
+    if (updateInfo != null &&
+        updateInfo.updateAvailable &&
+        updateInfo.isMandatory &&
+        mounted) {
+      await AppUpdateDialog.show(context, updateInfo);
     }
 
     if (!mounted) return;

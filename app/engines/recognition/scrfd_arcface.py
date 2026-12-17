@@ -382,10 +382,11 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
                 scalefactor=1.0 / 128.0,
                 size=(target_size, target_size),
                 mean=(127.5, 127.5, 127.5),
-                swapRB=False
+                swapRB=True
             )
         else:
-            blob = (det_img.astype(np.float32) - 127.5) * (1.0 / 128.0)
+            det_rgb = det_img[:, :, ::-1]
+            blob = (det_rgb.astype(np.float32) - 127.5) * (1.0 / 128.0)
             blob = np.transpose(blob, (2, 0, 1))[np.newaxis, ...]
 
         outputs = self.det_session.run(None, {self.det_input_name: blob})
@@ -393,7 +394,7 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         scores_list = []
         bboxes_list = []
         kpss_list = []
-        thresh = score_thresh or self.score_threshold
+        thresh = self.score_threshold if score_thresh is None else score_thresh
 
         for idx, stride in enumerate(self.feat_stride_fpn):
             scores = outputs[idx]
@@ -466,18 +467,22 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         faces = self.detect_faces_with_landmarks(image_bytes_or_array)
         return [f["bbox"] for f in faces]
 
-    def align_face(self, img: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
+    def align_face(self, img: np.ndarray, landmarks: Optional[np.ndarray]) -> np.ndarray:
         """
         Aligns a detected face into canonical 112x112 ArcFace input geometry using 5 facial landmarks.
-        Works with OpenCV when available or pure NumPy/Pillow similarity transform when cv2 is absent.
+        Uses deterministic Umeyama similarity transform consistently across OpenCV and Pillow backends.
         """
+        if landmarks is None or len(landmarks) != 5:
+            if cv2 is not None:
+                return cv2.resize(img, (112, 112))
+            return np.array(Image.fromarray(img).resize((112, 112), Image.Resampling.BILINEAR))
+
+        m_mat = _umeyama_similarity_2d(np.asarray(landmarks, dtype=np.float64), ARCFACE_DST.astype(np.float64))
         if cv2 is not None:
-            m_mat, _ = cv2.estimateAffinePartial2D(landmarks.astype(np.float32), ARCFACE_DST)
             if m_mat is None:
                 return cv2.resize(img, (112, 112))
-            return cv2.warpAffine(img, m_mat, (112, 112), borderValue=0.0)
+            return cv2.warpAffine(img, m_mat.astype(np.float32), (112, 112), borderValue=0.0)
 
-        m_mat = _umeyama_similarity_2d(landmarks.astype(np.float64), ARCFACE_DST.astype(np.float64))
         if m_mat is None:
             return np.array(Image.fromarray(img).resize((112, 112), Image.Resampling.BILINEAR))
 
@@ -505,7 +510,8 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
     def generate_embeddings(
         self,
         image_bytes_or_array: Any,
-        face_locations: Optional[List[Tuple[int, int, int, int]]] = None
+        face_locations: Optional[List[Tuple[int, int, int, int]]] = None,
+        detected_faces: Optional[List[Dict[str, Any]]] = None,
     ) -> List[np.ndarray]:
         """
         Extracts 512-dimensional facial embedding vectors from face locations.
@@ -515,7 +521,8 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         if img is None:
             return []
 
-        detected_faces = self.detect_faces_with_landmarks(img)
+        if detected_faces is None:
+            detected_faces = self.detect_faces_with_landmarks(img)
         if not detected_faces:
             return []
 

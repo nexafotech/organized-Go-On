@@ -94,11 +94,12 @@ class HodService extends ChangeNotifier {
     notifyListeners();
 
     int attempt = 0;
-    while (attempt <= retries) {
+    final maxAttempts = retries > 1 ? 1 : retries;
+    while (attempt <= maxAttempts) {
       try {
         final res = await _apiClient.get(
           '/api/v1/hod/dashboard',
-          timeout: const Duration(seconds: 10),
+          timeout: const Duration(seconds: 12),
         );
         if (res != null) {
           _dashboardData = HodDashboardData.fromJson(Map<String, dynamic>.from(res as Map));
@@ -118,9 +119,9 @@ class HodService extends ChangeNotifier {
         if (e is ApiException) {
           _dashboardStatusCode = e.statusCode;
         }
-        if (attempt <= retries && (e is! ApiException || e.statusCode == 0 || e.statusCode >= 500)) {
-          // Bounded exponential backoff for transient glitches
-          await Future.delayed(Duration(milliseconds: 300 * attempt));
+        if (attempt < maxAttempts && (e is! ApiException || e.statusCode == 0 || e.statusCode >= 500)) {
+          // Bounded backoff for transient glitches
+          await Future.delayed(Duration(milliseconds: 250 * (attempt + 1)));
           continue;
         }
         _isDashboardLoading = false;

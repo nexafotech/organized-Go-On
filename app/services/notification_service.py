@@ -970,7 +970,7 @@ class NotificationService:
                 body = f"{faculty_name} marked you On-Duty for {subj_display} ({period_name}) on {date_str}.{reason_str}"
                 is_high = False
 
-            title = f"Go-On • Attendance: {status_label}"
+            title = f"Go-On — Attendance: {status_label}"
             data_payload = {
                 "type": "attendance",
                 "route": "student_attendance",
@@ -978,6 +978,8 @@ class NotificationService:
                 "subject": subj_display,
                 "period": period_name,
                 "date": date_str,
+                "student_id": str(student.id),
+                "roll_number": str(student.roll_number or ""),
                 "period_id": str(period.id) if period else "",
                 "timetable_entry_id": str(entry.id) if entry else "",
                 "session_id": str(session.id),

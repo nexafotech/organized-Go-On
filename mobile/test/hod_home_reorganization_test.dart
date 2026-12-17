@@ -390,8 +390,9 @@ void main() {
         expect(find.text('15'), findsOneWidget);
         expect(find.text('7'), findsOneWidget);
 
-        // 2. Removed sections MUST NOT appear on Home Page
-        expect(find.text('My Teaching'), findsNothing);
+        // 2. Removed sections MUST NOT appear on Home Page body
+        final homeBody = find.byType(RefreshIndicator);
+        expect(find.descendant(of: homeBody, matching: find.text('My Teaching')), findsNothing);
         expect(find.text('Quick Department Actions'), findsNothing);
         expect(find.text('Assign Substitute'), findsNothing);
         expect(find.text('Raise Ticket'), findsNothing);
@@ -419,15 +420,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Open profile dropdown menu
+    // Open profile dropdown menu (My Teaching must NOT be duplicated in Profile menu; Support stays)
     await tester.tap(find.byTooltip('Profile & Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('My Teaching'), findsOneWidget);
     expect(find.text('Export Department Reports'), findsOneWidget);
     expect(find.text('Support'), findsOneWidget);
+    expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.text('My Teaching')), findsNothing);
+    // Dismiss popup menu
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
-    // Navigate to My Teaching
-    await tester.tap(find.text('My Teaching'));
+    // Navigate to My Teaching via bottom NavigationBar (between Students and Timetable)
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('My Teaching')));
     await tester.pumpAndSettle();
     expect(find.text('Network Security'), findsWidgets);
     expect(find.text('NS'), findsWidgets);

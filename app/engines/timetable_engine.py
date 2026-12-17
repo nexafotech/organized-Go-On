@@ -353,6 +353,17 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
 
         # Active class check (start <= current_time <= end)
         if start <= current_time_str <= end:
+            from app.models.attendance import ClassSession, SessionStatus
+            existing_sess = (
+                db.query(ClassSession)
+                .filter(
+                    ClassSession.timetable_entry_id == entry.id,
+                    ClassSession.date == current_date_str,
+                    ClassSession.status != SessionStatus.CANCELLED,
+                )
+                .order_by(ClassSession.id.desc())
+                .first()
+            )
             active_class = {
                 "timetable_entry_id": entry.id,
                 "assignment_id": entry.assignment.id,
@@ -375,6 +386,8 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
                 "original_faculty_name": orig_fac_name,
                 "substitute_faculty_name": sub_fac_name,
                 "substitution_id": sub_duty.id if sub_duty else None,
+                "session_id": existing_sess.id if existing_sess else None,
+                "session_status": existing_sess.status.value if existing_sess else None,
             }
         # Upcoming class check (start > current_time)
         elif current_time_str < start and upcoming_class is None:

@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../models/notification_model.dart';
+import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
+import '../../student/screens/student_attendance_report_screen.dart';
 import '../../utils/timezone_utils.dart';
 import '../../widgets/widgets.dart';
 
@@ -292,9 +294,32 @@ class _FacultyNotificationHistoryScreenState
     }
     final route = item.targetRoute;
     if (route != null && mounted) {
+      final navData = Map<String, dynamic>.from(item.parsedData);
+      navData['route'] ??= route;
+      navData['notification_id'] ??= item.id.toString();
+      if (route == 'student_attendance' || route == 'attendance') {
+        String? role;
+        try {
+          role = Provider.of<AuthService>(context, listen: false)
+              .currentUser
+              ?.role
+              .toUpperCase();
+        } catch (_) {}
+        if (role == null || role == 'STUDENT') {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => StudentAttendanceReportScreen(
+                initialDate: navData['date']?.toString(),
+              ),
+            ),
+          );
+          return;
+        }
+      }
       final notifService =
           Provider.of<NotificationService>(context, listen: false);
-      notifService.navigateForData(item.parsedData);
+      notifService.setAppReadyForNavigation(true);
+      notifService.navigateForData(navData);
     }
   }
 
@@ -802,7 +827,11 @@ class _FacultyNotificationHistoryScreenState
                         InkWell(
                           onTap: () {
                             Navigator.of(ctx).pop();
-                            _handleItemTap(item);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) {
+                                _handleItemTap(item);
+                              }
+                            });
                           },
                           borderRadius: BorderRadius.circular(10),
                           child: Container(

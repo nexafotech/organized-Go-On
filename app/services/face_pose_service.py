@@ -272,18 +272,27 @@ class FacePoseService:
         if engine is None:
             engine = RecognitionEngineFactory.get_engine("scrfd_arcface")
 
+        if not getattr(engine, "is_available", True):
+            return {
+                "valid": False,
+                "status": "ENGINE_UNAVAILABLE",
+                "message": "Face recognition engine is currently unavailable on this server.",
+                "guidance": guidance_list,
+                "step": step_clean,
+                "target_range": ranges,
+                "frame_size": {"width": img_w, "height": img_h}
+            }
+
         detected_faces = []
         if hasattr(engine, "detect_faces_with_landmarks"):
             detected_faces = engine.detect_faces_with_landmarks(img)
         else:
-            # Fallback wrapper
             locs = engine.detect_faces(img)
             for loc in locs:
-                top, right, bottom, left = loc
                 detected_faces.append({
                     "bbox": loc,
                     "confidence": 0.95,
-                    "landmarks": np.zeros((5, 2), dtype=np.float32)
+                    "landmarks": None
                 })
 
         # 3. Check Face Cardinality (Exactly ONE face required)
@@ -670,6 +679,36 @@ class FacePoseService:
                     "valid": False,
                     "status": "POSE_TOO_RIGHT",
                     "message": "You turned too far right. Turn back slightly towards the center.",
+                    "guidance": guidance_list,
+                    "step": step_clean,
+                    "pose": pose_dict,
+                    "target_range": ranges,
+                    "face_box": face_box_dict,
+                    "face_center": face_center_dict,
+                    "frame_size": {"width": img_w, "height": img_h},
+                    "confidence": round(confidence, 3)
+                }
+
+        elif step_clean in ("UP", "DOWN"):
+            if yaw < -18.0:
+                return {
+                    "valid": False,
+                    "status": "POSE_TOO_LEFT",
+                    "message": "Turn your head slightly to the RIGHT so you face forward before tilting.",
+                    "guidance": guidance_list,
+                    "step": step_clean,
+                    "pose": pose_dict,
+                    "target_range": ranges,
+                    "face_box": face_box_dict,
+                    "face_center": face_center_dict,
+                    "frame_size": {"width": img_w, "height": img_h},
+                    "confidence": round(confidence, 3)
+                }
+            if yaw > 18.0:
+                return {
+                    "valid": False,
+                    "status": "POSE_TOO_RIGHT",
+                    "message": "Turn your head slightly to the LEFT so you face forward before tilting.",
                     "guidance": guidance_list,
                     "step": step_clean,
                     "pose": pose_dict,

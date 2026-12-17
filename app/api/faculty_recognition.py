@@ -19,7 +19,7 @@ from app.core.database import get_db
 from app.models.user import User, UserRole, Faculty
 from app.models.student import Student
 from app.models.academic import TimetableEntry, FacultyAssignment, ClassSection
-from app.models.attendance import ClassSession, FaceEmbedding, SessionStatus, AttendanceStatus, RecognitionSource, ReviewStatus
+from app.models.attendance import ClassSession, FaceEmbedding, SessionStatus, AttendanceStatus, AttendanceRecord, AttendanceAuditHistory, RecognitionSource, ReviewStatus
 from app.models.audit import AuditLog
 from app.api.deps import require_faculty
 from app.engines.recognition.factory import RecognitionEngineFactory
@@ -28,6 +28,8 @@ from app.engines.attendance_engine import (
     record_manual_attendance,
     get_ist_now,
     is_faculty_authorized_for_session,
+    is_faculty_authorized_for_timetable_slot,
+    _check_slot_holiday_exemption,
 )
 from app.services.notification_service import NotificationService
 from app.services.sync_bus import sync_bus
@@ -147,6 +149,11 @@ async def faculty_recognize_image(
 
     # Load active recognition engine
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     # Retrieve pre-cached in-memory recognition index (0ms on cache hit)
     t_idx0 = time.perf_counter()
@@ -256,33 +263,84 @@ def faculty_confirm_recognition(
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot confirm attendance: Session is not ACTIVE")
 
+    tt_entry = session.timetable_entry
+    session_class_id = tt_entry.assignment.class_id if (tt_entry and tt_entry.assignment) else None
+
     marked_records = []
-    for item in data.confirmed_candidates:
-        rec = record_manual_attendance(
-            db,
-            session_id=session_id,
-            student_id=item.student_id,
-            status_val=item.status,
-            faculty_id=faculty_id
+    try:
+        for item in data.confirmed_candidates:
+            student = db.query(Student).filter(
+                Student.id == item.student_id,
+                Student.is_deleted == False,
+            ).first()
+            if not student:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Student {item.student_id} not found")
+            if not student.is_active:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Student {student.roll_number} is inactive")
+            if session_class_id is not None and student.class_id != session_class_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Student {student.roll_number} is not enrolled in this class"
+                )
+
+            existing = db.query(AttendanceRecord).filter(
+                AttendanceRecord.session_id == session_id,
+                AttendanceRecord.student_id == item.student_id
+            ).first()
+            via = item.recognized_via or RecognitionSource.GROUP_PHOTO
+
+            if existing:
+                old_stat = existing.status
+                if old_stat != item.status:
+                    db.add(AttendanceAuditHistory(
+                        record_id=existing.id,
+                        previous_status=old_stat,
+                        new_status=item.status,
+                        modified_by_user_id=current_user.id,
+                        reason="Confirmed via facial recognition review"
+                    ))
+                    existing.status = item.status
+                    existing.modified_by_user_id = current_user.id
+                existing.recognized_via = via
+                existing.review_status = ReviewStatus.APPROVED
+                rec = existing
+            else:
+                rec = AttendanceRecord(
+                    session_id=session_id,
+                    student_id=item.student_id,
+                    status=item.status,
+                    recognized_via=via,
+                    review_status=ReviewStatus.APPROVED,
+                    marked_by_user_id=current_user.id,
+                )
+                db.add(rec)
+                db.flush()
+            marked_records.append(rec)
+
+        audit = AuditLog(
+            user_id=current_user.id,
+            action="CONFIRM_FACIAL_RECOGNITION",
+            details=f"Confirmed {len(marked_records)} biometric attendance records for Session #{session_id}"
         )
-        rec.recognized_via = item.recognized_via or RecognitionSource.GROUP_PHOTO
+        db.add(audit)
         db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to save confirmed attendance: {exc}")
+
+    serialized_records = []
+    for rec in marked_records:
         db.refresh(rec)
-        marked_records.append({
+        serialized_records.append({
             "record_id": rec.id,
             "student_id": rec.student_id,
             "status": rec.status.value,
             "recognized_via": rec.recognized_via.value
         })
 
-    # Log to AuditLog
-    audit = AuditLog(
-        user_id=current_user.id,
-        action="CONFIRM_FACIAL_RECOGNITION",
-        details=f"Faculty confirmed {len(marked_records)} biometric attendance records for Session #{session_id}"
-    )
-    db.add(audit)
-    db.commit()
     sync_bus.publish(entity="attendance", action="RECOGNITION_CONFIRM", entity_id=session_id)
 
     try:
@@ -293,7 +351,7 @@ def faculty_confirm_recognition(
                 "student_id": r["student_id"],
                 "status": r["status"],
                 "od_reason": None,
-            } for r in marked_records],
+            } for r in serialized_records],
             faculty_id=faculty_id,
             acting_user_id=current_user.id,
         )
@@ -301,9 +359,9 @@ def faculty_confirm_recognition(
         logger.error(f"Failed to dispatch facial recognition attendance notifications for session {session_id}: {exc}", exc_info=True)
 
     return {
-        "message": f"Successfully recorded attendance for {len(marked_records)} confirmed students",
+        "message": f"Successfully recorded attendance for {len(serialized_records)} confirmed students",
         "session_id": session_id,
-        "records": marked_records
+        "records": serialized_records
     }
 
 
@@ -368,7 +426,7 @@ async def batch_recognize_attendance_photos(
             detail=f"Timetable slot #{timetable_entry_id} is scheduled for {entry.day_of_week}, which does not match date {date} ({req_day_name})."
         )
 
-    # 3. RBAC: Faculty must be authorized for assignment OR be Class Advisor for the class section
+    # 3. RBAC & Slot Validation: regular/co-faculty, confirmed substitute, Class Advisor, or Admin
     assignment = entry.assignment
     if not assignment:
         raise HTTPException(
@@ -376,18 +434,35 @@ async def batch_recognize_attendance_photos(
             detail="No assignment associated with timetable slot."
         )
 
-    is_authorized_faculty = assignment.is_faculty_authorized(faculty_id)
+    is_slot_faculty, slot_reject_reason = is_faculty_authorized_for_timetable_slot(
+        db, entry, date, faculty_id
+    )
     is_class_advisor = (
         assignment.class_section is not None
         and assignment.class_section.class_advisor_id == faculty_id
     )
     is_admin = (current_user.role == UserRole.ADMIN)
 
-    if not (is_authorized_faculty or is_class_advisor or is_admin):
+    if not (is_slot_faculty or is_class_advisor or is_admin):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to mark or process attendance for this class."
+            detail=slot_reject_reason or "You are not authorized to mark or process attendance for this class."
         )
+
+    is_exempt, holiday_msg = _check_slot_holiday_exemption(db, date, assignment, entry.period)
+    if is_exempt:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=holiday_msg or "Holiday declared for this slot (Attendance Exempt)."
+        )
+
+    if req_date == today_date and not (is_class_advisor or is_admin) and entry.period and entry.period.start_time:
+        current_time_str = dt_now.strftime("%H:%M")
+        if current_time_str < entry.period.start_time:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"This period has not started yet (scheduled at {entry.period.start_time})."
+            )
 
     # 4. Validate batch size
     if not files or len(files) == 0:
@@ -407,6 +482,11 @@ async def batch_recognize_attendance_photos(
     # 5. Resolve enrolled students and embeddings from in-memory index
     class_id = assignment.class_id
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     t_idx0 = time.perf_counter()
     class_idx = recognition_index.get_class_index(db, class_id, engine)

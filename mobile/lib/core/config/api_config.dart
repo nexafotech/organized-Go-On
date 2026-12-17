@@ -43,8 +43,15 @@ class ApiConfig {
           origin.contains('nexafotech.com')) {
         return productionUrl;
       }
-      if (!kReleaseMode && origin.isNotEmpty && !origin.startsWith('file://')) {
-        if (Uri.base.port == 3000) {
+      final isLocalhost =
+          Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1';
+      if ((!kReleaseMode || isLocalhost) &&
+          origin.isNotEmpty &&
+          !origin.startsWith('file://')) {
+        if (Uri.base.port == 3000 ||
+            Uri.base.port == 3001 ||
+            Uri.base.port == 5000 ||
+            Uri.base.port == 8080) {
           return '${Uri.base.scheme}://${Uri.base.host}:8000';
         }
         return origin;
@@ -283,10 +290,10 @@ class ApiConfig {
       '/api/v1/admin/students/$id/enroll-photos?replace=$replace';
   static String adminStudentPhotos(int id) =>
       '/api/v1/admin/students/$id/photos';
-  static String adminStudentPhotoImage(int studentId, int embeddingId) =>
-      '/api/v1/admin/students/$studentId/photos/$embeddingId/image';
-  static String adminStudentDeletePhoto(int studentId, int embeddingId) =>
-      '/api/v1/admin/students/$studentId/photos/$embeddingId';
+  static String adminStudentPhotoImage(int studentId, Object photoRef) =>
+      '/api/v1/admin/students/$studentId/photos/$photoRef/image';
+  static String adminStudentDeletePhoto(int studentId, Object photoRef) =>
+      '/api/v1/admin/students/$studentId/photos/$photoRef';
   static String adminStudentReplaceDataset(int id) =>
       '/api/v1/admin/students/$id/replace-dataset';
 

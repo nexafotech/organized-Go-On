@@ -338,27 +338,18 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
         break;
 
       case 2:
-
-        hodService.fetchTimetableEntries(
-
-          dayOfWeek: _selectedTimetableDay,
-
-          classId: _selectedTimetableClassId,
-
-        );
-
+        hodService.fetchDashboard();
         break;
 
       case 3:
-
-        hodService.fetchSubstitutions(scope: _substitutionFilterScope);
-
+        hodService.fetchTimetableEntries(
+          dayOfWeek: _selectedTimetableDay,
+          classId: _selectedTimetableClassId,
+        );
         break;
 
       case 4:
-
-        hodService.fetchSupportTickets();
-
+        hodService.fetchSubstitutions(scope: _substitutionFilterScope);
         break;
 
     }
@@ -586,9 +577,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
             color: colors.surfaceElevated,
 
             onSelected: (value) async {
-              if (value == 'my_teaching') {
-                _openMyTeachingScreen(context);
-              } else if (value == 'support') {
+              if (value == 'support') {
                 _openSupportScreen(context);
               } else if (value == 'reports' || value == 'export') {
                 _openDepartmentReportsPage(context, dept);
@@ -724,16 +713,6 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
                 ),
               ),
               const PopupMenuItem(
-                value: 'my_teaching',
-                child: Row(
-                  children: [
-                    Icon(Icons.school_rounded, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('My Teaching', maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'support',
                 child: Row(
                   children: [
@@ -847,9 +826,35 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
       ),
 
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: NavigationBarTheme(
 
-        selectedIndex: _currentNavIndex.clamp(0, 3),
+        data: NavigationBarThemeData(
+
+          labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
+
+            final selected = states.contains(WidgetState.selected);
+
+            return TextStyle(
+
+              fontSize: 10.5,
+
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+
+              color: selected
+
+                  ? (isDark ? colors.primary : const Color(0xFF2B1A13))
+
+                  : colors.textSecondary,
+
+            );
+
+          }),
+
+        ),
+
+        child: NavigationBar(
+
+        selectedIndex: _currentNavIndex.clamp(0, 4),
 
         onDestinationSelected: (index) {
 
@@ -893,6 +898,16 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
           NavigationDestination(
 
+            icon: const Icon(Icons.school_outlined),
+
+            selectedIcon: Icon(Icons.school_rounded, color: isDark ? colors.primary : const Color(0xFF2B1A13)),
+
+            label: 'My Teaching',
+
+          ),
+
+          NavigationDestination(
+
             icon: const Icon(Icons.calendar_today_outlined),
 
             selectedIcon: Icon(Icons.calendar_today_rounded, color: isDark ? colors.primary : const Color(0xFF2B1A13)),
@@ -912,6 +927,8 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
           ),
 
         ],
+
+      ),
 
       ),
 
@@ -935,9 +952,13 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
       case 2:
 
-        return _buildTimetableTab(colors, isDark, hodService);
+        return _buildMyTeachingTab(colors, isDark, hodService);
 
       case 3:
+
+        return _buildTimetableTab(colors, isDark, hodService);
+
+      case 4:
 
         return _buildSubstitutionsTab(colors, isDark, hodService);
 
@@ -2030,7 +2051,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
                                     _isDepartmentTimetable = true;
                                     _isMyTeachingTimetable = false;
                                     _selectedTimetableDay = _getTodayWeekday();
-                                    _currentNavIndex = 2;
+                                    _currentNavIndex = 3;
                                   });
                                 },
                                 child: Text(
@@ -2072,7 +2093,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
                                         _isDepartmentTimetable = true;
                                         _isMyTeachingTimetable = false;
                                         _selectedTimetableDay = 'MONDAY';
-                                        _currentNavIndex = 2;
+                                        _currentNavIndex = 3;
                                       });
                                     },
                                     icon: const Icon(Icons.calendar_month_rounded, size: 16),
@@ -2637,6 +2658,56 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
 
 
+  Widget _buildMyTeachingTab(AppColors colors, bool isDark, HodService hodService) {
+    final data = hodService.dashboardData;
+    if (data == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Container(
+            color: colors.surfaceElevated,
+            child: TabBar(
+              labelColor: colors.primary,
+              unselectedLabelColor: colors.textSecondary,
+              indicatorColor: colors.primary,
+              tabs: const [
+                Tab(icon: Icon(Icons.today_rounded, size: 18), text: 'Today'),
+                Tab(icon: Icon(Icons.view_week_rounded, size: 18), text: 'Weekly Schedule'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                Builder(
+                  builder: (tabCtx) => RefreshIndicator(
+                    onRefresh: _refreshData,
+                    color: colors.primary,
+                    child: ListView(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      children: [
+                        _buildMyTeachingSection(
+                          data,
+                          colors,
+                          isDark,
+                          onOpenWeeklyTimetable: () => DefaultTabController.of(tabCtx).animateTo(1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                _buildMyTeachingTimetableView(colors, isDark, hodService),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openMyTeachingScreen(BuildContext rootCtx) {
     Navigator.of(rootCtx).push(
       MaterialPageRoute(
@@ -2963,7 +3034,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
         format: format,
 
-        date: DateTime.now().toIso8601String().substring(0, 10),
+        date: TimezoneUtils.todayIst().toIso8601String().substring(0, 10),
 
       );
 
@@ -2981,7 +3052,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
             : 'application/pdf';
 
-        final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+        final dateStr = TimezoneUtils.todayIst().toIso8601String().substring(0, 10);
 
         final fileName = 'Go-On_${type}_report_$dateStr.$ext';
 
@@ -3517,7 +3588,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
                     } else {
                       setState(() {
                         _isMyTeachingTimetable = true;
-                        _currentNavIndex = 2; // Timetable tab
+                        _currentNavIndex = 3; // Timetable tab
                       });
                     }
                   },
@@ -3557,7 +3628,9 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
                     Text(
 
-                      'No Teaching Assignments',
+                      'No teaching sessions are assigned to you.',
+
+                      textAlign: TextAlign.center,
 
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colors.textPrimary),
 
@@ -3676,138 +3749,77 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
                 ),
 
-                child: Row(
-
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-
-                    Container(
-
-                      padding: const EdgeInsets.all(8),
-
-                      decoration: BoxDecoration(
-
-                        color: colors.present.withValues(alpha: 0.16),
-
-                        shape: BoxShape.circle,
-
-                      ),
-
-                      child: Icon(Icons.sensors_rounded, color: colors.present, size: 20),
-
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    Expanded(
-
-                      child: Column(
-
-                        crossAxisAlignment: CrossAxisAlignment.start,
-
-                        children: [
-
-                          Wrap(
-
-                            spacing: 6,
-
-                            runSpacing: 4,
-
-                            crossAxisAlignment: WrapCrossAlignment.center,
-
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: colors.present.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.sensors_rounded, color: colors.present, size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-
-                              Container(
-
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-
-                                decoration: BoxDecoration(
-
-                                  color: colors.present,
-
-                                  borderRadius: BorderRadius.circular(4),
-
-                                ),
-
-                                child: Text(
-
-                                  'CURRENT CLASS IN PROGRESS',
-
-                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colors.onSuccess),
-
-                                ),
-
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colors.present,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'CURRENT CLASS IN PROGRESS',
+                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colors.onSuccess),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${currentClass.periodName} (${TimezoneUtils.format24hTo12h(currentClass.startTime)} - ${TimezoneUtils.format24hTo12h(currentClass.endTime)})',
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.textSecondary),
+                                  ),
+                                ],
                               ),
-
+                              const SizedBox(height: 4),
                               Text(
-
-                                '${currentClass.periodName} (${TimezoneUtils.format24hTo12h(currentClass.startTime)} - ${TimezoneUtils.format24hTo12h(currentClass.endTime)})',
-
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.textSecondary),
-
+                                '${currentClass.subjectName} (${currentClass.subjectCode})',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colors.textPrimary),
                               ),
-
+                              Text(
+                                currentClass.className,
+                                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                              ),
                             ],
-
                           ),
-
-                          const SizedBox(height: 4),
-
-                          Text(
-
-                            '${currentClass.subjectName} (${currentClass.subjectCode})',
-
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: colors.textPrimary),
-
-                          ),
-
-                          Text(
-
-                            currentClass.className,
-
-                            style: TextStyle(fontSize: 12, color: colors.textSecondary),
-
-                          ),
-
-                        ],
-
-                      ),
-
+                        ),
+                      ],
                     ),
-
-                    const SizedBox(width: 8),
-
+                    const SizedBox(height: 10),
                     ElevatedButton.icon(
-
                       onPressed: currentClass.canMarkAttendance
-
-                          ? () => _openAttendanceEntry(currentClass, data.todayAttendance.date)
-
+                          ? () => _openAttendanceEntry(currentClass, currentClass.date ?? data.todayAttendance.date)
                           : null,
-
-                      icon: const Icon(Icons.fact_check_rounded, size: 14),
-
+                      icon: const Icon(Icons.fact_check_rounded, size: 15),
                       label: Text(
-
-                        currentClass.status == 'COMPLETED' ? 'View/Edit' : 'Mark Attendance',
-
+                        currentClass.attendanceMarked || currentClass.status == 'COMPLETED' ? 'View / Update Attendance' : 'Mark Attendance',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-
                       ),
-
                       style: ElevatedButton.styleFrom(
-
                         backgroundColor: colors.primary,
-
                         foregroundColor: colors.onPrimary,
-
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                       ),
-
                     ),
-
                   ],
-
                 ),
 
               ),
@@ -4060,11 +4072,12 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
       ),
 
-      child: Row(
-
-        crossAxisAlignment: CrossAxisAlignment.center,
-
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
 
           // Period & Time Badge
 
@@ -4243,89 +4256,83 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
           ),
 
-          const SizedBox(width: 8),
-
-
-
-          // Action Button
-
-          if (tc.canMarkAttendance)
-
-            ElevatedButton.icon(
-
-              onPressed: () => _openAttendanceEntry(tc, dateStr),
-
-              icon: Icon(
-
-                tc.status == 'COMPLETED' ? Icons.remove_red_eye_outlined : Icons.fact_check_rounded,
-
-                size: 13,
-
-              ),
-
-              label: Text(
-
-                tc.status == 'COMPLETED' ? 'View/Edit' : 'Mark',
-
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-
-              ),
-
-              style: ElevatedButton.styleFrom(
-
-                backgroundColor: tc.status == 'COMPLETED'
-
-                    ? colors.surfaceElevated
-
-                    : colors.primary,
-
-                foregroundColor: tc.status == 'COMPLETED'
-
-                    ? colors.textPrimary
-
-                    : colors.onPrimary,
-
-                side: tc.status == 'COMPLETED' ? BorderSide(color: colors.borderStrong) : null,
-
-                elevation: 0,
-
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-
-              ),
-
-            )
-
-          else
-
-            Container(
-
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-
-              decoration: BoxDecoration(
-
-                color: colors.warningBg,
-
-                borderRadius: BorderRadius.circular(6),
-
-                border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
-
-              ),
-
-              child: Text(
-
-                'Substituted Out',
-
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colors.warning),
-
-              ),
-
-            ),
-
         ],
 
       ),
 
-    );
+      const SizedBox(height: 8),
+
+      // Action Button
+
+      if (tc.canMarkAttendance)
+
+        Align(
+          alignment: Alignment.centerRight,
+          child: ElevatedButton.icon(
+            onPressed: () => _openAttendanceEntry(tc, tc.date ?? dateStr),
+            icon: Icon(
+              tc.attendanceMarked || tc.status == 'COMPLETED'
+                  ? Icons.edit_note_rounded
+                  : Icons.fact_check_rounded,
+              size: 14,
+            ),
+            label: Text(
+              tc.attendanceMarked ? 'View / Update' : 'Mark Attendance',
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: tc.attendanceMarked
+                  ? colors.surfaceElevated
+                  : colors.primary,
+              foregroundColor: tc.attendanceMarked
+                  ? colors.textPrimary
+                  : colors.onPrimary,
+              side: tc.attendanceMarked ? BorderSide(color: colors.borderStrong) : null,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+          ),
+        )
+
+      else
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (tc.lockReason != null && tc.lockReason!.isNotEmpty)
+              Expanded(
+                child: Text(
+                  tc.lockReason!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: colors.textMuted),
+                ),
+              )
+            else
+              const Spacer(),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: tc.lockReason ?? 'Attendance not available for this session',
+              child: ElevatedButton.icon(
+                onPressed: null,
+                icon: const Icon(Icons.lock_outline_rounded, size: 13),
+                label: const Text(
+                  'Mark Attendance',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              ),
+            ),
+          ],
+        ),
+
+    ],
+
+  ),
+
+);
 
   }
 
@@ -8121,7 +8128,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
         final mimeType = format == 'excel'
             ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             : 'application/pdf';
-        final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+        final todayStr = TimezoneUtils.todayIst().toIso8601String().substring(0, 10);
         final scopeLabel = _selectedClassFilter != null ? 'Class_${_selectedClassFilter}' : 'All_Classes';
         final fileName = 'Go-On_Department_Students_${scopeLabel}_$todayStr.$ext';
 
@@ -8597,7 +8604,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
             : 'application/pdf';
 
-        final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+        final todayStr = TimezoneUtils.todayIst().toIso8601String().substring(0, 10);
 
         final fileName = 'Go-On_Faculty_Substitutions_$todayStr.$ext';
 

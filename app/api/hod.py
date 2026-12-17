@@ -770,12 +770,39 @@ def _get_hod_my_teaching_data(db: Session, current_user: User, dept: str) -> Dic
                 status_val = "NOT_STARTED"
                 not_started_today += 1
 
-            can_mark = not item.get("is_substituted_out", False)
+            is_locked = False
+            lock_reason = None
+            if item.get("is_substituted_out", False):
+                is_locked = True
+                lock_reason = f"Substituted to {item.get('substitute_faculty_name') or 'another faculty'}"
+            else:
+                try:
+                    from app.services.holiday_service import HolidayService
+                    hs = HolidayService(db)
+                    slot_class_id = item.get("class_id") or (session.timetable_entry.assignment.class_id if (session and session.timetable_entry and session.timetable_entry.assignment) else None)
+                    hol = hs.is_slot_holiday_exempt(
+                        date_str=today_str,
+                        department=dept,
+                        period_id=item.get("period_id"),
+                        class_id=slot_class_id,
+                    )
+                    if hol:
+                        is_locked = True
+                        lock_reason = f"Holiday: {hol.title}"
+                except Exception:
+                    pass
+            if not is_locked and (item.get("start_time") or "") and current_time_str < (item.get("start_time") or ""):
+                is_locked = True
+                lock_reason = f"Attendance opens at {item.get('start_time')}"
+
+            can_mark = not is_locked
 
             today_classes.append({
                 "timetable_entry_id": item["id"],
                 "class_id": item.get("class_id") or (session.timetable_entry.assignment.class_id if (session and session.timetable_entry and session.timetable_entry.assignment) else None),
                 "class_name": item.get("class_name") or "",
+                "department": dept,
+                "date": today_str,
                 "subject_id": item.get("subject_id"),
                 "subject_name": item.get("subject_name") or "",
                 "subject_code": item.get("subject_code") or "",
@@ -787,37 +814,15 @@ def _get_hod_my_teaching_data(db: Session, current_user: User, dept: str) -> Dic
                 "status": status_val,
                 "attendance_marked": attendance_marked,
                 "session_id": session_id,
-
-
-
                 "room": item.get("room_no"),
-
-
-
                 "is_substituted_out": item.get("is_substituted_out", False),
-
-
-
                 "substitute_faculty_name": item.get("substitute_faculty_name"),
-
-
-
                 "is_substitute_duty": item.get("is_substitute_duty", False),
-
-
-
                 "original_faculty_name": item.get("original_faculty_name"),
-
-
-
                 "day_of_week": item.get("day_of_week") or today_weekday,
-
-
-
+                "is_locked": is_locked,
+                "lock_reason": lock_reason,
                 "can_mark_attendance": can_mark,
-
-
-
             })
 
 
@@ -848,7 +853,14 @@ def _get_hod_my_teaching_data(db: Session, current_user: User, dept: str) -> Dic
 
     current_class = active_data.get("active_class") if active_data.get("has_active_class") else None
 
-
+    if current_class:
+        active_tt_id = current_class.get("timetable_entry_id")
+        matched_tc = next(
+            (tc for tc in today_classes if tc.get("timetable_entry_id") == active_tt_id),
+            None,
+        )
+        if matched_tc:
+            current_class = matched_tc
 
     upcoming_class = active_data.get("upcoming_class")
 
@@ -1082,8 +1094,8 @@ def _compute_hod_today_attendance_and_absentees(db: Session, dept: str, today_st
 
 @router.get("/absentees/today")
 def get_hod_today_absentees(
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """Returns distinct students marked absent today strictly in the authenticated HOD's department."""
@@ -1109,11 +1121,11 @@ def get_hod_dashboard(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -2242,7 +2254,7 @@ def get_hod_student_detail(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -2514,7 +2526,7 @@ def get_hod_classes(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -2675,7 +2687,7 @@ def get_hod_faculty(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -2874,7 +2886,7 @@ def get_hod_faculty_detail(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -3174,7 +3186,7 @@ def get_hod_subjects(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -3814,7 +3826,7 @@ def get_hod_attendance_summary(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -4004,7 +4016,7 @@ def get_hod_attendance_shortage_list(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -4304,7 +4316,7 @@ def get_affected_periods_for_absence(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -4695,7 +4707,7 @@ def get_available_substitutes(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -5024,11 +5036,11 @@ def create_faculty_substitutions(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -5548,7 +5560,7 @@ def get_hod_substitutions(
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -5796,11 +5808,11 @@ def cancel_faculty_substitution(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -6867,7 +6879,7 @@ def get_hod_notifications(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
@@ -7002,7 +7014,7 @@ def mark_hod_notification_read(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
@@ -7054,7 +7066,7 @@ def mark_all_hod_notifications_read(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
@@ -7105,7 +7117,7 @@ def mark_all_hod_notifications_read(
 @router.post("/notifications/{notif_id}/delete")
 def delete_hod_notification(
     notif_id: int,
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -7188,11 +7200,11 @@ async def create_support_ticket(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -7683,11 +7695,11 @@ def get_hod_support_tickets(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -7953,11 +7965,11 @@ def get_hod_support_ticket_detail(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8223,11 +8235,11 @@ def reply_support_ticket(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8496,11 +8508,11 @@ def get_hod_audit_logs(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8632,11 +8644,11 @@ def get_hod_preferences(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8712,11 +8724,11 @@ def update_hod_preferences(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8777,11 +8789,11 @@ def get_hod_profile(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -8913,11 +8925,11 @@ def update_hod_profile(
 
 
 
-    current_user: User = Depends(require_hod),
+    current_user: User = Depends(require_hod_or_admin),
 
 
 
-    dept: str = Depends(get_current_hod_department),
+    dept: str = Depends(get_current_hod_department_or_admin),
 
 
 
@@ -9215,8 +9227,8 @@ class DepartmentMessageForwardIn(BaseModel):
 def get_recipients_preview(
     target_audience: str = Query("ALL"),
     target_class_id: Optional[int] = Query(None),
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -9312,8 +9324,8 @@ def get_recipients_preview(
 
 @router.get("/messages")
 def get_department_messages(
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -9357,8 +9369,8 @@ def get_department_messages(
 @router.post("/messages")
 def create_department_message(
     payload: DepartmentMessageCreateIn,
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -9453,8 +9465,8 @@ def create_department_message(
 
 @router.get("/messages/forwardable")
 def get_forwardable_announcements(
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -9499,8 +9511,8 @@ def get_forwardable_announcements(
 @router.post("/messages/forward")
 def forward_college_announcement(
     payload: DepartmentMessageForwardIn,
-    current_user: User = Depends(require_hod),
-    dept: str = Depends(get_current_hod_department),
+    current_user: User = Depends(require_hod_or_admin),
+    dept: str = Depends(get_current_hod_department_or_admin),
     db: Session = Depends(get_db),
 ):
     """

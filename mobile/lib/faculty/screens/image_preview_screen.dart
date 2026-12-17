@@ -46,8 +46,8 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
       final picker = ImagePicker();
       final XFile? picked = await picker.pickImage(
         source: source,
-        maxWidth: 1920,
-        maxHeight: 1080,
+        maxWidth: 1600,
+        maxHeight: 1600,
         imageQuality: 85,
       );
       if (picked != null) {

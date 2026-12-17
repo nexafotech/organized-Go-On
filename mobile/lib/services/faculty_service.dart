@@ -436,13 +436,15 @@ class FacultyService extends ChangeNotifier {
       _activeSessionId = null;
       _activeSessionStatus = 'COMPLETED';
       _roster = [];
-      _isLoading = false;
-      notifyListeners();
     } on ApiException catch (e) {
-      _isLoading = false;
       _errorMessage = e.message;
-      notifyListeners();
       rethrow;
+    } catch (e) {
+      _errorMessage = 'Failed to complete session: $e';
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -485,7 +487,11 @@ class FacultyService extends ChangeNotifier {
       int timetableEntryId, String date) async {
     try {
       final path = ApiConfig.facultyAttendanceRoster(timetableEntryId, date);
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyAttendanceRosterResponse.fromJson(response);
       } else if (response is Map) {
@@ -557,7 +563,11 @@ class FacultyService extends ChangeNotifier {
       int timetableEntryId, String date) async {
     try {
       final path = ApiConfig.facultyClassAdvisorRoster(timetableEntryId, date);
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return ClassAdvisorAttendanceRosterResponse.fromJson(response);
       } else if (response is Map) {
@@ -609,7 +619,11 @@ class FacultyService extends ChangeNotifier {
       String date) async {
     try {
       final path = ApiConfig.facultyClassAdvisorDailySummary(date);
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return ClassDailySummaryResponse.fromJson(response);
       } else if (response is Map) {
@@ -661,7 +675,11 @@ class FacultyService extends ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
       );
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyClassSummaryModel.fromJson(response);
       } else if (response is Map) {
@@ -689,7 +707,11 @@ class FacultyService extends ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
       );
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyStudentDetailModel.fromJson(response);
       } else if (response is Map) {
@@ -715,7 +737,11 @@ class FacultyService extends ChangeNotifier {
         date: date,
         subjectId: subjectId,
       );
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyDateMatrixModel.fromJson(response);
       } else if (response is Map) {
@@ -743,7 +769,11 @@ class FacultyService extends ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
       );
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyHistoricalMatrixModel.fromJson(response);
       } else if (response is Map) {
@@ -765,7 +795,11 @@ class FacultyService extends ChangeNotifier {
   Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(String date) async {
     try {
       final path = ApiConfig.facultyAttendancePeriodsForDate(date);
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return FacultyPeriodsForDateResponse.fromJson(response);
       } else if (response is Map) {
@@ -784,7 +818,11 @@ class FacultyService extends ChangeNotifier {
       String date) async {
     try {
       final path = ApiConfig.facultyClassAdvisorPeriodsForDate(date);
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return ClassAdvisorPeriodsForDateResponse.fromJson(response);
       } else if (response is Map) {
@@ -909,7 +947,11 @@ class FacultyService extends ChangeNotifier {
         toDate: toDate,
         subjectId: subjectId,
       );
-      final response = await _apiClient.get(path);
+      final response = await _apiClient.get(
+        path,
+        retryOnTimeout: false,
+        timeout: const Duration(seconds: 12),
+      );
       if (response is Map<String, dynamic>) {
         return AttendanceRangeReportModel.fromJson(response);
       } else if (response is Map) {

@@ -135,9 +135,7 @@ async def upload_apk(
 
 
 @router.post("/stage-local")
-@router.get("/stage-local")
 @router.post("/stage-local-dist")
-@router.get("/stage-local-dist")
 def stage_local_dist_apk(
     source_url: Optional[str] = None,
     db: Session = Depends(get_db),

@@ -24,7 +24,7 @@
       return 'https://goonapi.catalystappsail.in';
     }
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      if (window.location.port === '3000') {
+      if (window.location.port === '3000' || window.location.port === '3001' || window.location.port === '5000' || window.location.port === '8080') {
         return window.location.protocol + '//' + window.location.hostname + ':8000';
       }
     }
@@ -402,6 +402,11 @@
       if (Notification.permission !== 'granted') {
         return { shown: false, reason: Notification.permission || 'default' };
       }
+      try {
+        if (localStorage.getItem('flutter.pref_browser_notifications_enabled') === 'false') {
+          return { shown: false, reason: 'disabled_by_user' };
+        }
+      } catch (_) {}
 
       var title = (opts.title || 'Go-On Notification').toString().trim();
       var body = (opts.body || '').toString().trim();
@@ -496,6 +501,19 @@
   // Background registration listener for notification clicks
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'GO_ON_PUSH_SHOWN' && event.data.tag) {
+        try {
+          var shownKey = 'goon_shown_notif_tags_v1';
+          var rawCache = sessionStorage.getItem(shownKey) || '[]';
+          var tagList = JSON.parse(rawCache);
+          if (!Array.isArray(tagList)) tagList = [];
+          if (tagList.indexOf(event.data.tag) === -1) {
+            tagList.push(event.data.tag);
+            if (tagList.length > 80) tagList = tagList.slice(-80);
+            sessionStorage.setItem(shownKey, JSON.stringify(tagList));
+          }
+        } catch (_) {}
+      }
       if (event.data && event.data.type === 'GO_ON_NAVIGATE') {
         var route = event.data.route || '/';
         var payloadData = event.data.data || {};

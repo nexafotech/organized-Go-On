@@ -13,7 +13,8 @@ router = APIRouter(prefix="/sync", tags=["synchronization"])
 
 @router.get("/status")
 def get_sync_status(
-    last_version: int = Query(0, ge=0, description="Highest sync event ID previously received by client")
+    last_version: int = Query(0, ge=0, description="Highest sync event ID previously received by client"),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Returns current global entity versions and any mutation events
@@ -25,6 +26,7 @@ def get_sync_status(
 async def stream_sync_events(
     request: Request,
     last_version: Optional[int] = Query(None, description="Last seen event version"),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Server-Sent Events (SSE) real-time event stream.

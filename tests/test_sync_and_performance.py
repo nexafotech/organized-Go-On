@@ -64,14 +64,24 @@ def test_sync_bus_event_dispatch_and_versioning():
     assert event["department"] == "CSE"
     assert "timestamp" in event
 
+def test_sync_status_requires_auth():
+    """Verify /api/v1/sync/status and /stream reject unauthenticated callers."""
+    res_status = client.get("/api/v1/sync/status?last_version=0")
+    assert res_status.status_code == 401
+    res_stream = client.get("/api/v1/sync/stream?last_version=0")
+    assert res_stream.status_code == 401
+
+
 def test_sync_status_endpoint_and_catch_up():
     """Verify /api/v1/sync/status returns global versions and events since client's last seen version."""
+    admin_token = get_auth_token("admin", "ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
     current_ver = sync_bus.global_version
     # Publish 2 events
     sync_bus.publish(entity="timetable", action="UPDATE")
     sync_bus.publish(entity="substitutions", action="CREATE", department="CSE Cyber Security")
 
-    res = client.get(f"/api/v1/sync/status?last_version={current_ver}")
+    res = client.get(f"/api/v1/sync/status?last_version={current_ver}", headers=headers)
     assert res.status_code == 200
     data = res.json()
 
@@ -149,11 +159,14 @@ def test_super_admin_faculty_update_triggers_sync():
     )
     assert update_res.status_code == 200
 
-    # Verify sync event
+    # Verify sync event generated after v_before
     assert sync_bus.global_version > v_before
-    recent = [e for e in sync_bus.event_history if e["entity"] == "faculty" and e["entity_id"] == str(fac_id)]
+    recent = [
+        e for e in sync_bus.event_history
+        if e["id"] > v_before and e["entity"] == "faculty" and e["entity_id"] == str(fac_id)
+    ]
     assert len(recent) > 0
-    assert recent[0]["action"] == "UPDATE"
+    assert recent[-1]["action"] == "UPDATE"
 
     # Revert back
     client.put(f"/api/v1/admin/faculty/{fac_id}", json={"full_name": orig_name}, headers=admin_headers)
@@ -168,30 +181,36 @@ def test_hod_substitution_triggers_sync():
     sync_bus.publish(entity="substitutions", action="CREATE", department="CSE Cyber Security", count=1)
     assert sync_bus.global_version > v_before
 
-    status_res = client.get(f"/api/v1/sync/status?last_version={v_before}")
+    status_res = client.get(f"/api/v1/sync/status?last_version={v_before}", headers=hod_headers)
     assert status_res.status_code == 200
     evts = status_res.json()["events"]
     assert any(e["entity"] == "substitutions" for e in evts)
 
 def test_attendance_submission_triggers_sync():
     """Test 4: Attendance submission triggers sync event and dashboard reflect updated rates."""
+    admin_token = get_auth_token("admin", "ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
     v_before = sync_bus.global_version
     sync_bus.publish(entity="attendance", action="SUBMIT", class_id=4)
     assert sync_bus.global_version > v_before
 
-    status_res = client.get(f"/api/v1/sync/status?last_version={v_before}")
+    status_res = client.get(f"/api/v1/sync/status?last_version={v_before}", headers=headers)
+    assert status_res.status_code == 200
     evts = status_res.json()["events"]
     assert any(e["entity"] == "attendance" and e["action"] == "SUBMIT" for e in evts)
 
 def test_consecutive_rapid_updates_no_loss():
     """Test 5: Rapid consecutive updates ensure all mutations are recorded with monotonic IDs."""
+    admin_token = get_auth_token("admin", "ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
     start_v = sync_bus.global_version
     entities = ["students", "faculty", "timetable", "attendance", "substitutions"]
     for ent in entities:
         sync_bus.publish(entity=ent, action="UPDATE")
 
     assert sync_bus.global_version == start_v + len(entities)
-    status_res = client.get(f"/api/v1/sync/status?last_version={start_v}")
+    status_res = client.get(f"/api/v1/sync/status?last_version={start_v}", headers=headers)
+    assert status_res.status_code == 200
     events = status_res.json()["events"]
     assert len(events) == len(entities)
     # Verify strict ascending order
@@ -200,6 +219,8 @@ def test_consecutive_rapid_updates_no_loss():
 
 def test_disconnected_client_reconnect_catchup():
     """Test 6: Client disconnected during 5 changes catches up completely upon reconnection."""
+    admin_token = get_auth_token("admin", "ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
     client_last_seen = sync_bus.global_version
 
     # Simulate 5 changes occurring while client is disconnected
@@ -210,7 +231,7 @@ def test_disconnected_client_reconnect_catchup():
     sync_bus.publish(entity="support_tickets", action="CREATE", entity_id=404)
 
     # Client reconnects and asks for events since client_last_seen
-    res = client.get(f"/api/v1/sync/status?last_version={client_last_seen}")
+    res = client.get(f"/api/v1/sync/status?last_version={client_last_seen}", headers=headers)
     assert res.status_code == 200
     data = res.json()
     assert len(data["events"]) == 5

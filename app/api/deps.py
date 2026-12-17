@@ -32,11 +32,19 @@ def get_current_user(
         ALLOWED_QUERY_TOKEN_PREFIXES = (
             f"{settings.API_V1_STR}/admin/export",
             f"{settings.API_V1_STR}/app-updates/download",
-            f"{settings.API_V1_STR}/faculty/reports/export",
-            f"{settings.API_V1_STR}/media",
+            f"{settings.API_V1_STR}/admin/app-updates/",
+            f"{settings.API_V1_STR}/admin/students/",
+            f"{settings.API_V1_STR}/faculty/reports/range",
         )
         if any(path.startswith(prefix) for prefix in ALLOWED_QUERY_TOKEN_PREFIXES):
-            token = request.query_params.get("token")
+            if prefix_match_ok := (
+                not path.startswith(f"{settings.API_V1_STR}/admin/students/")
+                or "/photos/" in path
+            ) and (
+                not path.startswith(f"{settings.API_V1_STR}/admin/app-updates/")
+                or path.endswith("/download")
+            ):
+                token = request.query_params.get("token")
 
     if not token:
         raise HTTPException(

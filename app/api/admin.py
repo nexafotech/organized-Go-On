@@ -1,4 +1,5 @@
 import os
+import shutil
 import secrets
 import string
 import uuid
@@ -894,6 +895,8 @@ def update_student(
         user = db.query(User).filter(User.id == student.user_id).first()
 
     changes = []
+    old_roll = student.roll_number
+    old_class_id = student.class_id
 
     # 1. Roll number update with duplicate validation
     if data.roll_number and data.roll_number.strip() != student.roll_number:
@@ -904,10 +907,22 @@ def update_student(
         ).first()
         if existing_st:
             raise HTTPException(status_code=400, detail=f"Roll number '{new_roll}' already exists")
-        changes.append(f"roll_number: {student.roll_number} -> {new_roll}")
+        changes.append(f"roll_number: {old_roll} -> {new_roll}")
         student.roll_number = new_roll
         if user:
             user.login_identifier = new_roll
+        # Rename dataset folder and update FaceEmbedding.image_path references
+        dataset_root = settings.student_face_dataset_path
+        old_dir = os.path.join(dataset_root, old_roll)
+        new_dir = os.path.join(dataset_root, new_roll)
+        if os.path.isdir(old_dir) and not os.path.exists(new_dir):
+            try:
+                shutil.move(old_dir, new_dir)
+            except Exception:
+                pass
+        for emb in db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).all():
+            if emb.image_path and old_roll in emb.image_path:
+                emb.image_path = emb.image_path.replace(f"/{old_roll}/", f"/{new_roll}/")
 
     # 2. Username update with duplicate validation
     if data.username and user and data.username.strip() != user.username:
@@ -990,6 +1005,11 @@ def update_student(
     )
     db.commit()
     db.refresh(student)
+    if old_class_id != student.class_id or old_roll != student.roll_number or data.is_active is not None:
+        if old_class_id is not None:
+            recognition_index.invalidate(old_class_id)
+        if student.class_id is not None and student.class_id != old_class_id:
+            recognition_index.invalidate(student.class_id)
     sync_bus.publish(entity="students", action="UPDATE", entity_id=student.id, department=student.department, class_id=student.class_id)
     if user:
         db.refresh(user)
@@ -1055,6 +1075,7 @@ def disable_student(
 
     _add_audit(db, current_user.id, "DISABLE_STUDENT", f"Disabled student: {student.full_name} (ID {student_id})")
     db.commit()
+    recognition_index.invalidate(student.class_id)
     sync_bus.publish(entity="students", action="DISABLE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {student.full_name} disabled successfully", "student_id": student_id, "is_active": False}
 
@@ -1078,6 +1099,7 @@ def enable_student(
 
     _add_audit(db, current_user.id, "ENABLE_STUDENT", f"Enabled student: {student.full_name} (ID {student_id})")
     db.commit()
+    recognition_index.invalidate(student.class_id)
     sync_bus.publish(entity="students", action="ENABLE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {student.full_name} enabled successfully", "student_id": student_id, "is_active": True}
 
@@ -1108,6 +1130,7 @@ def toggle_student_active(
     action = "ENABLE_STUDENT" if student.is_active else "DISABLE_STUDENT"
     _add_audit(db, current_user.id, action, f"Student ID {student_id} ({student.full_name}) active status set to {student.is_active}")
     db.commit()
+    recognition_index.invalidate(student.class_id)
     sync_bus.publish(entity="students", action="UPDATE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {'enabled' if student.is_active else 'disabled'} successfully", "student_id": student_id, "is_active": student.is_active}
 
@@ -3089,22 +3112,41 @@ def get_dashboard_stats(
     today_sessions = db.query(ClassSession).filter(ClassSession.date == today_str, ClassSession.status != SessionStatus.CANCELLED).count()
     today_attendance = db.query(AttendanceRecord).join(ClassSession).filter(ClassSession.date == today_str, ClassSession.status != SessionStatus.CANCELLED).count()
 
-    subq = (
-        db.query(FaceEmbedding.student_id)
+    from app.api.admin_enrollment import is_path_enrolled_marker
+    from sqlalchemy import func as sa_func
+    from sqlalchemy.orm import joinedload
+
+    engine_env = os.getenv("FACE_RECOGNITION_ENGINE", "scrfd_arcface").strip().lower()
+    if engine_env == "dlib":
+        active_model, active_dim = "dlib_resnet", 128
+    else:
+        active_model, active_dim = "w600k_r50", 512
+
+    active_embs = (
+        db.query(FaceEmbedding.student_id, FaceEmbedding.image_path)
         .join(Student, FaceEmbedding.student_id == Student.id)
-        .filter(Student.is_deleted == False, Student.is_active == True)
-        .group_by(FaceEmbedding.student_id)
-        .having(func.count(FaceEmbedding.id) >= 3)
-        .subquery()
+        .filter(
+            Student.is_deleted == False,
+            Student.is_active == True,
+            FaceEmbedding.model_name == active_model,
+            FaceEmbedding.dimension == active_dim,
+        )
+        .all()
     )
-    biometric_enrolled = db.query(subq).count()
+    _bio_map: Dict[int, List[str]] = {}
+    for sid, ip in active_embs:
+        _bio_map.setdefault(sid, []).append(ip or "")
+    biometric_enrolled = sum(
+        1 for paths in _bio_map.values()
+        if len(paths) >= 3 or any(is_path_enrolled_marker(p) for p in paths)
+    )
 
     total_users = db.query(User).filter(User.is_deleted == False).count()
     active_users = db.query(User).filter(User.is_active == True, User.is_deleted == False).count()
 
     policy = get_active_policy(db)
-    valid_records = (
-        db.query(AttendanceRecord)
+    status_rows = (
+        db.query(AttendanceRecord.status, sa_func.count(AttendanceRecord.id))
         .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
         .join(Student, AttendanceRecord.student_id == Student.id)
         .filter(
@@ -3112,16 +3154,28 @@ def get_dashboard_stats(
             Student.is_deleted == False,
             Student.is_active == True,
         )
+        .group_by(AttendanceRecord.status)
         .all()
     )
-    counts = _status_counts(valid_records, policy)
+    status_map = {st: cnt for st, cnt in status_rows}
+    from app.engines.policy_engine import status_counts_from_map
+    counts = status_counts_from_map(status_map, policy)
     total_records = counts["total"]
     present_count = counts["pure_present"]
     absent_count = counts["absent"]
     od_count = counts["od"]
     overall_percentage = _safe_percentage(counts["present"], total_records)
 
-    recent_logs = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(15).all()
+    recent_logs = (
+        db.query(AuditLog)
+        .options(
+            joinedload(AuditLog.user).joinedload(User.faculty_profile),
+            joinedload(AuditLog.user).joinedload(User.student_profile),
+        )
+        .order_by(AuditLog.timestamp.desc())
+        .limit(15)
+        .all()
+    )
     logs_data = []
     for l in recent_logs:
         actor_name = "System"

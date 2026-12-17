@@ -2301,7 +2301,7 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
   Future<void> _loadImage() async {
     final adminService = Provider.of<AdminService>(context, listen: false);
     final raw = await adminService.fetchStudentPhotoImageBytes(
-        widget.studentId, widget.photo.embeddingId);
+        widget.studentId, widget.photo.photoRef);
     if (!mounted) return;
     if (raw != null && raw.isNotEmpty) {
       setState(() {
@@ -2368,7 +2368,7 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
       final adminService = Provider.of<AdminService>(context, listen: false);
       final ok = await adminService.deleteStudentPhoto(
         studentId: widget.studentId,
-        embeddingId: widget.photo.embeddingId,
+        embeddingId: widget.photo.photoRef,
       );
       if (!mounted) return;
       setState(() => _isDeleting = false);
@@ -2459,7 +2459,9 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
                         Text(
                           widget.photo.createdAt != null
                               ? widget.photo.createdAt!.split('T').first
-                              : 'ID: ${widget.photo.embeddingId}',
+                              : (widget.photo.embeddingId != null
+                                  ? 'ID: ${widget.photo.embeddingId}'
+                                  : 'Disk File'),
                           style: typography.caption
                               .copyWith(fontSize: 10, color: colors.textMuted),
                         ),

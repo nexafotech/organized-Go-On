@@ -72,10 +72,6 @@ def get_student_profile(
         FaceEmbedding.model_name == m_name,
         FaceEmbedding.dimension == m_dim
     ).count()
-    if emb_count == 0:
-        emb_count = db.query(FaceEmbedding).filter(
-            FaceEmbedding.student_id == student.id
-        ).count()
     is_enrolled = emb_count >= 3
     bio_status = "ENROLLED" if is_enrolled else "ENROLLMENT_INCOMPLETE"
 
@@ -209,10 +205,6 @@ def get_student_attendance_report(
         FaceEmbedding.model_name == m_name,
         FaceEmbedding.dimension == m_dim
     ).count()
-    if emb_count == 0:
-        emb_count = db.query(FaceEmbedding).filter(
-            FaceEmbedding.student_id == student.id
-        ).count()
     is_enrolled = emb_count >= 3
     bio_status = "ENROLLED" if is_enrolled else "ENROLLMENT_INCOMPLETE"
 
@@ -664,6 +656,11 @@ def get_enrollment_status(
     A student is fully enrolled ONLY when 3/3 templates are accepted for the active engine.
     """
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
     embeddings = db.query(FaceEmbedding).filter(
         FaceEmbedding.student_id == student.id,
         FaceEmbedding.model_name == engine.model_name,
@@ -735,8 +732,18 @@ async def student_validate_pose(
         engine = RecognitionEngineFactory.get_engine("scrfd_arcface")
     except Exception:
         engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     result = service.validate_image_and_pose(image_bytes, step, engine, mirrored=mirrored)
+    if result.get("status") == "ENGINE_UNAVAILABLE":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.get("message", "Face recognition engine is currently unavailable.")
+        )
     return result
 
 
@@ -760,6 +767,11 @@ async def student_capture_template(
         )
 
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     # 1. Verify step sequence for active engine
     existing_embs = db.query(FaceEmbedding).filter(
@@ -843,7 +855,7 @@ async def student_capture_template(
     face_emb = FaceEmbedding(
         student_id=student.id,
         embedding_json=emb_json,
-        image_path=f"memory:capture_{step_clean.lower()}",
+        image_path=rel_path,
         model_name=engine.model_name,
         model_version=engine.model_version,
         dimension=engine.embedding_dimension,

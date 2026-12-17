@@ -1422,13 +1422,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     isSelected: false,
                     colors: colors,
                     onTap: () {
+                      final studentService =
+                          Provider.of<StudentService>(context, listen: false);
                       Navigator.pop(context);
                       Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => const BiometricEnrollmentScreen(),
                         ),
-                      );
+                      ).then((_) {
+                        if (mounted) {
+                          studentService.loadDashboardData();
+                        }
+                      });
                     },
                   ),
                   _buildDrawerItem(

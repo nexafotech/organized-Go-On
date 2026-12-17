@@ -87,6 +87,9 @@ class ApiClient {
       final response = await _httpClient
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 401) {
+        _processResponse(response, isAuthRequest: !includeAuth);
+      }
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.bodyBytes;
       }
@@ -234,17 +237,18 @@ class ApiClient {
 
   /// Retries transient transport failures, TLS resets, and cold-start 502/503/504 responses
   /// against the single configured backend endpoint with bounded backoff and socket recycling.
-  Future<T> _executeWithRetry<T>(Future<T> Function() call) async {
+  Future<T> _executeWithRetry<T>(
+    Future<T> Function() call, {
+    bool retryOnTimeout = true,
+  }) async {
     final List<Duration> retryDelays = _hasCustomHttpClient
         ? const [
             Duration(milliseconds: 250),
             Duration(milliseconds: 750),
           ]
         : const [
-            Duration(milliseconds: 500),
-            Duration(milliseconds: 1200),
-            Duration(milliseconds: 2500),
-            Duration(seconds: 4),
+            Duration(milliseconds: 250),
+            Duration(milliseconds: 700),
           ];
 
     for (int attempt = 0; attempt <= retryDelays.length; attempt++) {
@@ -273,17 +277,19 @@ class ApiClient {
         throw ApiException(0, kTemporarilyUnavailableMessage);
       } on TimeoutException {
         _recycleDefaultHttpClient();
-        if (attempt < retryDelays.length) {
+        if (retryOnTimeout && attempt < retryDelays.length) {
           await Future.delayed(retryDelays[attempt]);
           continue;
         }
-        throw ApiException(0, kTemporarilyUnavailableMessage);
+        throw ApiException(
+            408, 'Request timed out while waiting for the server. Please try again.');
       } on ApiException catch (e) {
-        final bool isTransientGateway = e.statusCode == 408 ||
-            e.statusCode == 429 ||
-            e.statusCode == 502 ||
-            e.statusCode == 503 ||
-            e.statusCode == 504;
+        final bool isTransientGateway =
+            (retryOnTimeout && e.statusCode == 408) ||
+                e.statusCode == 429 ||
+                e.statusCode == 502 ||
+                e.statusCode == 503 ||
+                e.statusCode == 504;
         if (isTransientGateway && attempt < retryDelays.length) {
           _recycleDefaultHttpClient();
           await Future.delayed(retryDelays[attempt]);
@@ -298,71 +304,87 @@ class ApiClient {
   Future<dynamic> get(String path,
       {Map<String, String>? queryParams,
       bool includeAuth = true,
+      bool retryOnTimeout = true,
       Duration timeout = const Duration(seconds: 15)}) async {
-    return _executeWithRetry(() async {
-      final uri = _buildUri(path, queryParams);
-      final headers = await _getHeaders(includeAuth: includeAuth);
-      final response =
-          await _httpClient.get(uri, headers: headers).timeout(timeout);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    });
+    return _executeWithRetry(
+      () async {
+        final uri = _buildUri(path, queryParams);
+        final headers = await _getHeaders(includeAuth: includeAuth);
+        final response =
+            await _httpClient.get(uri, headers: headers).timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      },
+      retryOnTimeout: retryOnTimeout,
+    );
   }
 
   Future<dynamic> post(String path,
       {dynamic body,
       bool includeAuth = true,
       Duration timeout = const Duration(seconds: 15)}) async {
-    return _executeWithRetry(() async {
-      final uri = _buildUri(path);
-      final headers = await _getHeaders(includeAuth: includeAuth);
-      final String? jsonBody = body != null ? jsonEncode(body) : null;
-      final response = await _httpClient
-          .post(uri, headers: headers, body: jsonBody)
-          .timeout(timeout);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    });
+    return _executeWithRetry(
+      () async {
+        final uri = _buildUri(path);
+        final headers = await _getHeaders(includeAuth: includeAuth);
+        final String? jsonBody = body != null ? jsonEncode(body) : null;
+        final response = await _httpClient
+            .post(uri, headers: headers, body: jsonBody)
+            .timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      },
+      retryOnTimeout: false,
+    );
   }
 
   Future<dynamic> put(String path,
       {dynamic body,
       bool includeAuth = true,
       Duration timeout = const Duration(seconds: 15)}) async {
-    return _executeWithRetry(() async {
-      final uri = _buildUri(path);
-      final headers = await _getHeaders(includeAuth: includeAuth);
-      final String? jsonBody = body != null ? jsonEncode(body) : null;
-      final response = await _httpClient
-          .put(uri, headers: headers, body: jsonBody)
-          .timeout(timeout);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    });
+    return _executeWithRetry(
+      () async {
+        final uri = _buildUri(path);
+        final headers = await _getHeaders(includeAuth: includeAuth);
+        final String? jsonBody = body != null ? jsonEncode(body) : null;
+        final response = await _httpClient
+            .put(uri, headers: headers, body: jsonBody)
+            .timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      },
+      retryOnTimeout: false,
+    );
   }
 
   Future<dynamic> patch(String path,
       {dynamic body,
       bool includeAuth = true,
       Duration timeout = const Duration(seconds: 15)}) async {
-    return _executeWithRetry(() async {
-      final uri = _buildUri(path);
-      final headers = await _getHeaders(includeAuth: includeAuth);
-      final String? jsonBody = body != null ? jsonEncode(body) : null;
-      final response = await _httpClient
-          .patch(uri, headers: headers, body: jsonBody)
-          .timeout(timeout);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    });
+    return _executeWithRetry(
+      () async {
+        final uri = _buildUri(path);
+        final headers = await _getHeaders(includeAuth: includeAuth);
+        final String? jsonBody = body != null ? jsonEncode(body) : null;
+        final response = await _httpClient
+            .patch(uri, headers: headers, body: jsonBody)
+            .timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      },
+      retryOnTimeout: false,
+    );
   }
 
   Future<dynamic> delete(String path,
       {bool includeAuth = true,
       Duration timeout = const Duration(seconds: 15)}) async {
-    return _executeWithRetry(() async {
-      final uri = _buildUri(path);
-      final headers = await _getHeaders(includeAuth: includeAuth);
-      final response =
-          await _httpClient.delete(uri, headers: headers).timeout(timeout);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    });
+    return _executeWithRetry(
+      () async {
+        final uri = _buildUri(path);
+        final headers = await _getHeaders(includeAuth: includeAuth);
+        final response =
+            await _httpClient.delete(uri, headers: headers).timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      },
+      retryOnTimeout: false,
+    );
   }
 
   MediaType _resolveImageMediaType(String pathOrName) {

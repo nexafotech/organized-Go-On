@@ -100,6 +100,8 @@ class _AdminClassAdvisorScreenState extends State<AdminClassAdvisorScreen> {
       backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: colors.hero,
+        foregroundColor: colors.onHero,
+        iconTheme: IconThemeData(color: colors.onHero),
         elevation: 0,
         titleSpacing: 0,
         title: Row(

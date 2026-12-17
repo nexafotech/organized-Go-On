@@ -497,16 +497,7 @@ class AuthService extends ChangeNotifier {
         }
       } catch (_) {
         if (_currentUser != null) {
-          _currentUser = UserModel(
-            id: _currentUser!.id,
-            username: _currentUser!.username,
-            email: _currentUser!.email,
-            role: _currentUser!.role,
-            isActive: _currentUser!.isActive,
-            fullName: _currentUser!.fullName,
-            facultyProfileId: _currentUser!.facultyProfileId,
-            forcePasswordChange: false,
-          );
+          _currentUser = _currentUser!.copyWith(forcePasswordChange: false);
         }
       }
 

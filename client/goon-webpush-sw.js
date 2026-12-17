@@ -77,7 +77,15 @@ self.addEventListener('push', (event) => {
       if (existing && existing.length > 0) {
         return Promise.resolve();
       }
-      return self.registration.showNotification(title, options);
+      return self.registration.showNotification(title, options).then(() => {
+        return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+          for (const client of clients) {
+            try {
+              client.postMessage({ type: 'GO_ON_PUSH_SHOWN', tag: tag });
+            } catch (_) {}
+          }
+        });
+      });
     }).catch(() => self.registration.showNotification(title, options))
   );
 });

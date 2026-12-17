@@ -30,8 +30,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: source,
-        maxWidth: 1920,
-        maxHeight: 1080,
+        maxWidth: 1600,
+        maxHeight: 1600,
         imageQuality: 85,
       );
 

@@ -23,29 +23,12 @@ from app.models.hod import SupportTicket, TicketMessage, FacultySubstitution, Ti
 from app.models.principal import PrincipalApprovalRequest, CollegeAnnouncement, PrincipalPreference
 from app.core.config import settings
 from app.services.recognition_index import recognition_index
+from app.services.face_dataset_service import clear_student_photos_dir
 
 
 def _add_audit(db: Session, actor_user_id: int, action: str, details: str, target: Optional[str] = None):
     log = AuditLog(user_id=actor_user_id, action=action, target=target, details=details)
     db.add(log)
-
-
-def clear_student_photos_dir(roll_number: str) -> int:
-    """Safely removes dataset photos stored for a student on disk."""
-    if not roll_number:
-        return 0
-    safe_roll = roll_number.strip().replace("..", "").replace("/", "_").replace("\\", "_")
-    dataset_dir = getattr(settings, "STUDENT_FACE_DATASET_DIR", "data/student_faces")
-    target_dir = os.path.join(dataset_dir, safe_roll)
-    count = 0
-    if os.path.exists(target_dir) and os.path.isdir(target_dir):
-        try:
-            for root, _, files in os.walk(target_dir):
-                count += len(files)
-            shutil.rmtree(target_dir, ignore_errors=True)
-        except Exception:
-            pass
-    return count
 
 
 def get_user_deletion_diagnostics(db: Session, user: User, current_user: User) -> Dict[str, Any]:
@@ -215,6 +198,7 @@ def remove_user_account(
     emp_id = diag["identifier"]
     orig_username = user.username
     dependencies = diag["dependencies"]
+    affected_class_id = user.student_profile.class_id if user.student_profile else None
 
     # 1. If zero historical records exist, perform a clean physical purge
     if len(dependencies) == 0:
@@ -242,6 +226,8 @@ def remove_user_account(
 
         db.delete(user)
         db.commit()
+        if affected_class_id is not None:
+            recognition_index.invalidate(affected_class_id)
 
         return {
             "message": f"{role_str} account for '{full_name}' ({emp_id}) was permanently erased from the database.",
@@ -309,6 +295,8 @@ def remove_user_account(
     )
 
     db.commit()
+    if affected_class_id is not None:
+        recognition_index.invalidate(affected_class_id)
 
     return {
         "message": f"{role_str} account for '{full_name}' was removed successfully. Historical records ({', '.join(dependencies)}) have been preserved for compliance.",
@@ -346,6 +334,7 @@ def deactivate_user_account(db: Session, user: User, current_user: User) -> Dict
     user.session_token = "REVOKED"
     db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete(synchronize_session=False)
 
+    affected_class_id = user.student_profile.class_id if user.student_profile else None
     if user.student_profile:
         user.student_profile.is_active = False
 
@@ -356,6 +345,8 @@ def deactivate_user_account(db: Session, user: User, current_user: User) -> Dict
         target=user.username
     )
     db.commit()
+    if affected_class_id is not None:
+        recognition_index.invalidate(affected_class_id)
 
     return {
         "message": f"{role_str} account for {user.username} deactivated successfully. Sessions revoked.",
@@ -372,6 +363,7 @@ def reactivate_user_account(db: Session, user: User, current_user: User) -> Dict
     user.is_active = True
     user.session_token = None
 
+    affected_class_id = user.student_profile.class_id if user.student_profile else None
     if user.student_profile:
         user.student_profile.is_active = True
 
@@ -382,6 +374,8 @@ def reactivate_user_account(db: Session, user: User, current_user: User) -> Dict
         target=user.username
     )
     db.commit()
+    if affected_class_id is not None:
+        recognition_index.invalidate(affected_class_id)
 
     return {
         "message": f"{role_str} account for {user.username} reactivated successfully.",

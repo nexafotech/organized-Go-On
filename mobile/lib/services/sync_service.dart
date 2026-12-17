@@ -339,28 +339,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
                   'route': 'support_tickets',
                   if (ticketId != null) 'ticket_id': ticketId,
                 },
-              ).then((webRes) {
-                if (webRes['shown'] != true) {
-                  final ctx = NotificationService().navigatorKey?.currentContext;
-                  if (ctx != null && ctx.mounted) {
-                    NotificationToast.showInAppMessagePopup(
-                      ctx,
-                      overlay: NotificationService().navigatorKey?.currentState?.overlay,
-                      senderName: sender.toString(),
-                      title: title.toString(),
-                      message: msg.toString(),
-                      onOpen: () {
-                        if (ticketId != null) {
-                          NotificationService().navigateForData({
-                            'route': 'support_tickets',
-                            'ticket_id': ticketId,
-                          });
-                        }
-                      },
-                    );
-                  }
-                }
-              });
+              );
             }
           } else {
             final ctx = NotificationService().navigatorKey?.currentContext;

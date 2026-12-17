@@ -113,7 +113,7 @@ def admin_list_attendance(
             st_enum = AttendanceStatus(status.upper())
             query = query.filter(AttendanceRecord.status == st_enum)
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail=f"Invalid attendance status filter '{status}'")
 
     if class_id is not None or subject_id is not None:
         query = query.outerjoin(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id).outerjoin(
@@ -147,9 +147,22 @@ def admin_manual_create_attendance(
     sess = db.query(ClassSession).filter(ClassSession.id == data.session_id).first()
     if not sess:
         raise HTTPException(status_code=404, detail=f"Session ID {data.session_id} not found")
-    st = db.query(Student).filter(Student.id == data.student_id).first()
+    st = db.query(Student).filter(
+        Student.id == data.student_id,
+        Student.is_deleted == False,
+    ).first()
     if not st:
         raise HTTPException(status_code=404, detail=f"Student ID {data.student_id} not found")
+    session_class_id = (
+        sess.timetable_entry.assignment.class_id
+        if (sess.timetable_entry and sess.timetable_entry.assignment)
+        else None
+    )
+    if session_class_id is not None and st.class_id != session_class_id:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Student {st.roll_number} does not belong to this session's class"
+        )
 
     try:
         status_enum = AttendanceStatus(data.status.upper())
@@ -344,11 +357,24 @@ def admin_delete_attendance(
         raise HTTPException(status_code=404, detail="Attendance record not found")
 
     st_roll = rec.student.roll_number if rec.student else f"Student #{rec.student_id}"
+    old_st_val = rec.status.value if hasattr(rec.status, "value") else str(rec.status)
+    db.add(AttendanceAuditHistory(
+        session_id=rec.session_id,
+        attendance_record_id=rec.id,
+        student_id=rec.student_id,
+        action="ADMIN_DELETE",
+        old_status=old_st_val,
+        new_status="DELETED",
+        changed_by_user_id=current_user.id,
+        changed_by_role="ADMIN",
+        reason=f"Admin deleted record #{record_id} ({st_roll})",
+        timestamp=datetime.now(timezone.utc),
+    ))
     audit = AuditLog(
         user_id=current_user.id,
         action="ATTENDANCE_DELETED",
         target=st_roll,
-        details=f"Deleted attendance record #{record_id} ({st_roll}, Status: {rec.status.value}) from session #{rec.session_id}"
+        details=f"Deleted attendance record #{record_id} ({st_roll}, Status: {old_st_val}) from session #{rec.session_id}"
     )
     db.add(audit)
     db.delete(rec)
@@ -380,7 +406,7 @@ def admin_list_sessions(
             st_enum = SessionStatus(status.upper())
             query = query.filter(ClassSession.status == st_enum)
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail=f"Invalid session status filter '{status}'")
     if class_id is not None:
         query = (
             query.join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
@@ -388,13 +414,36 @@ def admin_list_sessions(
             .filter(FacultyAssignment.class_id == class_id)
         )
 
+    from sqlalchemy import func as sa_func
+
     sessions = (
-        query.order_by(
+        query.options(
+            joinedload(ClassSession.faculty),
+            joinedload(ClassSession.timetable_entry)
+            .joinedload(TimetableEntry.assignment)
+            .joinedload(FacultyAssignment.subject),
+            joinedload(ClassSession.timetable_entry)
+            .joinedload(TimetableEntry.assignment)
+            .joinedload(FacultyAssignment.class_section),
+        )
+        .order_by(
             ClassSession.date.desc(),
             ClassSession.id.desc(),
         )
         .all()
     )
+
+    session_ids = [s.id for s in sessions]
+    count_map = {}
+    if session_ids:
+        rows = (
+            db.query(AttendanceRecord.session_id, sa_func.count(AttendanceRecord.id))
+            .filter(AttendanceRecord.session_id.in_(session_ids))
+            .group_by(AttendanceRecord.session_id)
+            .all()
+        )
+        count_map = {sid: cnt for sid, cnt in rows}
+
     result = []
     for s in sessions:
         tt_entry = s.timetable_entry
@@ -410,7 +459,7 @@ def admin_list_sessions(
             "subject_code": assignment.subject.code if assignment and assignment.subject else "N/A",
             "subject_name": assignment.subject.name if assignment and assignment.subject else "N/A",
             "class_name": assignment.class_section.name if assignment and assignment.class_section else "N/A",
-            "attendance_count": len(s.attendance_records or []),
+            "attendance_count": count_map.get(s.id, 0),
             "start_timestamp": s.start_timestamp.isoformat() if s.start_timestamp else None,
             "end_timestamp": s.end_timestamp.isoformat() if s.end_timestamp else None
         })

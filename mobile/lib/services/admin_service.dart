@@ -317,10 +317,10 @@ class AdminService extends ChangeNotifier {
   }
 
   Future<List<int>?> fetchStudentPhotoImageBytes(
-      int studentId, int embeddingId) async {
+      int studentId, Object photoRef) async {
     try {
       final bytes = await _apiClient
-          .getBytes(ApiConfig.adminStudentPhotoImage(studentId, embeddingId));
+          .getBytes(ApiConfig.adminStudentPhotoImage(studentId, photoRef));
       return bytes;
     } catch (_) {
       return null;
@@ -329,7 +329,7 @@ class AdminService extends ChangeNotifier {
 
   Future<bool> deleteStudentPhoto({
     required int studentId,
-    required int embeddingId,
+    required Object embeddingId,
   }) async {
     _isActionLoading = true;
     _errorMessage = null;

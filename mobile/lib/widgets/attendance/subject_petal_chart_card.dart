@@ -604,10 +604,15 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
     }
 
     final periodEntryMap = <int, PeriodEntryModel>{};
+    final periodSubjectEntryMap = <String, PeriodEntryModel>{};
     if (matchingDayEntry != null) {
       for (final p in matchingDayEntry.periods) {
         if (p.periodNumber != null) {
           periodEntryMap[p.periodNumber!] = p;
+          final sc = (p.subjectCode ?? '').trim().toUpperCase();
+          if (sc.isNotEmpty) {
+            periodSubjectEntryMap['${p.periodNumber!}:$sc'] = p;
+          }
         }
       }
     }
@@ -656,7 +661,16 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
           _parseTimeToMinutes(tt.endTime, def.end ~/ 60, def.end % 60);
 
       final periodNum = tt.periodNumber ?? (i + 1);
-      final periodEntry = periodEntryMap[periodNum];
+      final ttCode = (tt.subjectCode ?? '').trim().toUpperCase();
+      final PeriodEntryModel? periodEntry = ttCode.isNotEmpty
+          ? (periodSubjectEntryMap['$periodNum:$ttCode'] ??
+              (() {
+                final fallback = periodEntryMap[periodNum];
+                final fbCode =
+                    (fallback?.subjectCode ?? '').trim().toUpperCase();
+                return (fbCode.isEmpty || fbCode == ttCode) ? fallback : null;
+              })())
+          : periodEntryMap[periodNum];
 
       PeriodAttendanceStatus attendanceStatus;
       PeriodLiveState liveState;

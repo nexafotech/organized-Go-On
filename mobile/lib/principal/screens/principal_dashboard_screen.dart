@@ -3833,11 +3833,16 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                 final t = titleController.text.trim();
                 final c = contentController.text.trim();
                 if (t.isEmpty || c.isEmpty) return;
-                Navigator.pop(ctx);
                 final ps = Provider.of<PrincipalService>(context, listen: false);
                 final ok = await ps.createAnnouncement(title: t, content: c, priority: priority, targetAudience: audience);
-                if (ok && mounted) {
+                if (!mounted) return;
+                if (ok) {
+                  Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Announcement published successfully!')));
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(ps.errorMessage ?? 'Failed to publish announcement')),
+                  );
                 }
               },
               child: const Text('Publish'),
@@ -4027,11 +4032,16 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                   );
                   return;
                 }
-                Navigator.pop(ctx);
                 final ps = Provider.of<PrincipalService>(context, listen: false);
                 final num = await ps.createSupportTicket(title: t, description: d, category: category, priority: priority);
-                if (num != null && mounted) {
+                if (!mounted) return;
+                if (num != null) {
+                  Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Support Ticket $num submitted to Super Admin!')));
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(ps.errorMessage ?? 'Failed to submit support ticket')),
+                  );
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -4156,14 +4166,19 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                Navigator.pop(ctx);
-                await ps.updatePreferences(
+                final ok = await ps.updatePreferences(
                   emailAlerts: emailAlerts,
                   dailyDigest: dailyDigest,
                   shortageThreshold: threshold,
                 );
-                if (mounted) {
+                if (!mounted) return;
+                if (ok) {
+                  Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preferences updated!')));
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(ps.errorMessage ?? 'Failed to update preferences')),
+                  );
                 }
               },
               child: const Text('Save'),

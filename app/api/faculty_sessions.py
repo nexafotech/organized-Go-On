@@ -68,7 +68,11 @@ def _validate_student_in_session(db: Session, session: ClassSession, student_id:
     from app.models.student import Student
     from app.models.academic import TimetableEntry, FacultyAssignment
 
-    student = db.query(Student).filter(Student.id == student_id, Student.is_active == True).first()
+    student = db.query(Student).filter(
+        Student.id == student_id,
+        Student.is_active == True,
+        Student.is_deleted == False,
+    ).first()
     if not student:
         raise HTTPException(status_code=404, detail=f"Student {student_id} not found or not active")
 
@@ -131,7 +135,22 @@ def faculty_get_active_session(
 
     if not active_session:
         from app.models.academic import TimetableEntry, FacultyAssignment, assignment_authorized_faculty
+        from app.models.hod import FacultySubstitution, SubstitutionStatus
         from sqlalchemy import or_
+        sub_tt_ids = [
+            row[0] for row in db.query(FacultySubstitution.timetable_entry_id).filter(
+                FacultySubstitution.date == today_str,
+                FacultySubstitution.substitute_faculty_id == faculty_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+                FacultySubstitution.timetable_entry_id.isnot(None),
+            ).all()
+        ]
+        filters = [
+            FacultyAssignment.faculty_id == faculty_id,
+            assignment_authorized_faculty.c.faculty_id == faculty_id,
+        ]
+        if sub_tt_ids:
+            filters.append(ClassSession.timetable_entry_id.in_(sub_tt_ids))
         active_session = (
             db.query(ClassSession)
             .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
@@ -140,10 +159,7 @@ def faculty_get_active_session(
             .filter(
                 ClassSession.status == SessionStatus.ACTIVE,
                 ClassSession.date == today_str,
-                or_(
-                    FacultyAssignment.faculty_id == faculty_id,
-                    assignment_authorized_faculty.c.faculty_id == faculty_id
-                )
+                or_(*filters)
             )
             .first()
         )
@@ -183,6 +199,12 @@ def faculty_mark_attendance(
         raise HTTPException(status_code=400, detail="Faculty profile not linked")
 
     faculty_id = current_user.faculty_profile.id
+
+    if data.status not in [AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.OD]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid attendance status '{data.status}' for faculty marking. Allowed: PRESENT, ABSENT, OD."
+        )
 
     # For OD: check policy allows faculty to mark OD
     if data.status == AttendanceStatus.OD:
@@ -240,6 +262,7 @@ def faculty_mark_attendance(
         existing.status = AttendanceStatus.OD
         existing.od_reason = data.od_reason
         existing.recognized_via = RecognitionSource.OD_OVERRIDE
+        existing.review_status = ReviewStatus.APPROVED
         existing.last_modified_by_user_id = current_user.id
         existing.updated_at = now_utc
         if not existing.marked_by_user_id:
@@ -265,6 +288,7 @@ def faculty_mark_attendance(
             status=AttendanceStatus.OD,
             od_reason=data.od_reason,
             recognized_via=RecognitionSource.OD_OVERRIDE,
+            review_status=ReviewStatus.APPROVED,
             marked_by_user_id=current_user.id,
             last_modified_by_user_id=current_user.id,
             marked_at=now_utc,

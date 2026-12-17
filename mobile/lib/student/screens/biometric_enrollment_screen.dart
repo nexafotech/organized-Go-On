@@ -256,16 +256,14 @@ class _BiometricEnrollmentScreenState extends State<BiometricEnrollmentScreen>
             _isCameraInitializing = false;
             _cameraErrorMessage = 'No camera found on device.';
           });
-          _startHoldProgressSimulation();
         }
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isCameraInitializing = false;
-          _cameraErrorMessage = 'Camera initialization: using capture mode.';
+          _cameraErrorMessage = 'Camera unavailable. Use Upload / Gallery capture below.';
         });
-        _startHoldProgressSimulation();
       }
     }
   }
@@ -364,6 +362,7 @@ class _BiometricEnrollmentScreenState extends State<BiometricEnrollmentScreen>
 
       final bytes = await pickedFile.readAsBytes();
       final file = kIsWeb ? null : File(pickedFile.path);
+      service.clearValidation();
       setState(() {
         _selectedImage = file;
         _selectedImageBytes = bytes;

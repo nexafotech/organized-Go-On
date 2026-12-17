@@ -193,14 +193,8 @@ def login(
             detail="Account is temporarily locked due to multiple failed login attempts. Please try again later.",
         )
 
-    # 2. Securely verify password using bcrypt hash
+    # 2. Securely verify password using bcrypt hash (strict exact match)
     valid_password = verify_password(login_data.password, user.hashed_password)
-
-    if not valid_password and user.role == UserRole.STUDENT:
-        for variant in [login_data.password.lower(), login_data.password.capitalize()]:
-            if variant != login_data.password and verify_password(variant, user.hashed_password):
-                valid_password = True
-                break
 
     if not valid_password:
         _handle_failed_login(user, db, max_attempts, lock_minutes)
@@ -316,6 +310,7 @@ def login(
 @router.post("/validate-identifier", response_model=ValidateIdentifierResponse)
 def validate_identifier(
     data: ValidateIdentifierRequest,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -324,6 +319,7 @@ def validate_identifier(
     Role-aware: Students/non-faculty accounts will NOT be accepted as FACULTY.
     No sensitive data, passwords, or tokens are exposed.
     """
+    enforce_rate_limit(request, "auth_validate_id", max_requests=30, window_seconds=60)
     clean_id = data.identifier.strip()
     if not clean_id:
         return ValidateIdentifierResponse(
@@ -480,13 +476,8 @@ def login_student(
             detail="Account is temporarily locked due to multiple failed login attempts. Please try again later.",
         )
 
-    # 2. Securely verify password
+    # 2. Securely verify password (strict exact match)
     valid_password = verify_password(login_data.password, user.hashed_password)
-    if not valid_password and user.role == UserRole.STUDENT:
-        for variant in [login_data.password.lower(), login_data.password.capitalize()]:
-            if variant != login_data.password and verify_password(variant, user.hashed_password):
-                valid_password = True
-                break
 
     if not valid_password:
         _handle_failed_login(user, db, max_attempts, lock_minutes)
@@ -737,7 +728,7 @@ def change_password(
         key="am_token",
         value=new_access_token,
         max_age=session_days * 86400,
-        httponly=False,
+        httponly=settings.COOKIE_HTTPONLY,
         secure=settings.COOKIE_SECURE,
         samesite=settings.COOKIE_SAMESITE,
         path="/",

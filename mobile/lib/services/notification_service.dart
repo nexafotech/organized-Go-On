@@ -2099,28 +2099,15 @@ class NotificationService extends ChangeNotifier {
                   ? '${item.id}-${itemUtc.millisecondsSinceEpoch}'
                   : '${item.id}';
               _shownInAppIds.add(item.id);
-              final webRes = await WebPushBridge.showSystemNotification(
+              // Deliver strictly via Browser/OS System Notification API on Web.
+              // Never fall back to embedded/in-app popups when denied, default, or already suppressed.
+              await WebPushBridge.showSystemNotification(
                 title: item.title.isNotEmpty ? item.title : 'Go-On Notification',
                 body: webBody,
                 tag: 'goon-$tagSuffix',
                 route: webRoute,
                 data: navMap,
               );
-              if (webRes['shown'] != true) {
-                final ctx = _navigatorKey?.currentContext;
-                if (ctx != null && ctx.mounted) {
-                  NotificationToast.showInAppMessagePopup(
-                    ctx,
-                    overlay: _navigatorKey?.currentState?.overlay,
-                    senderName: senderLabel,
-                    title: item.title,
-                    message: item.body,
-                    onOpen: () {
-                      navigateForData(navMap);
-                    },
-                  );
-                }
-              }
             } else {
               unawaited(showLocalNotification(item));
               _showForegroundInAppBanner(
@@ -2498,6 +2485,26 @@ class NotificationService extends ChangeNotifier {
 
 
 
+    if (kIsWeb) {
+      final webRoute = (message.data['route']?.toString().trim().isNotEmpty == true)
+          ? message.data['route'].toString().trim()
+          : 'student_attendance';
+      unawaited(
+        WebPushBridge.showSystemNotification(
+          title: title,
+          body: rawBody,
+          tag: 'goon-$notifId',
+          route: webRoute,
+          data: Map<String, dynamic>.from(message.data),
+        ),
+      );
+      if (_pollingApiClient != null) {
+        refreshUnreadCount(_pollingApiClient!);
+        fetchNotifications(_pollingApiClient!, limit: 20);
+      }
+      return;
+    }
+
     unawaited(
       _localNotifications
           .show(
@@ -2619,6 +2626,7 @@ class NotificationService extends ChangeNotifier {
 
         (data['type'] as String?);
 
+    final navState = _navigatorKey?.currentState;
     final context = _navigatorKey?.currentContext;
 
     if (context == null) {
@@ -2653,20 +2661,34 @@ class NotificationService extends ChangeNotifier {
       unawaited(markAsRead(_pollingApiClient ?? ApiClient(), notifId));
     }
 
+    String? currentRole;
+    try {
+      currentRole = Provider.of<AuthService>(context, listen: false).currentUser?.role.toUpperCase();
+    } catch (_) {}
+
+    void pushRoute(Widget screen) {
+      if (navState != null) {
+        navState.push(MaterialPageRoute(builder: (_) => screen));
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+      }
+    }
+
     switch (route) {
 
       case 'student_attendance':
 
       case 'attendance':
 
-        Navigator.of(context).push(
+        if (currentRole != null && currentRole != 'STUDENT') {
+          pushRoute(const FacultyNotificationHistoryScreen());
+          break;
+        }
 
-          MaterialPageRoute(
-
-              builder: (_) => StudentAttendanceReportScreen(
-                    initialDate: data['date']?.toString(),
-                  )),
-
+        pushRoute(
+          StudentAttendanceReportScreen(
+            initialDate: data['date']?.toString(),
+          ),
         );
 
         break;
@@ -2675,11 +2697,12 @@ class NotificationService extends ChangeNotifier {
       case 'substitution_student':
       case 'substitution_student_cancelled':
 
-        Navigator.of(context).push(
+        if (currentRole != null && currentRole != 'STUDENT') {
+          pushRoute(const FacultyNotificationHistoryScreen());
+          break;
+        }
 
-          MaterialPageRoute(builder: (_) => const StudentTimetableScreen()),
-
-        );
+        pushRoute(const StudentTimetableScreen());
 
         break;
 

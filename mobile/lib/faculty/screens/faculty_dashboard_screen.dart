@@ -25,6 +25,7 @@ import 'faculty_session_screen.dart';
 import 'faculty_profile_screen.dart';
 import 'faculty_attendance_screen.dart';
 import 'faculty_class_advisor_screen.dart';
+import 'faculty_class_advisor_entry_screen.dart';
 import 'faculty_attendance_report_screen.dart';
 import 'faculty_attendance_entry_screen.dart';
 import '../../core/services/automation_service.dart';
@@ -366,7 +367,7 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
   FacultyScheduleItem? _getNextUpcomingClass(
       List<FacultyScheduleItem> todayClasses, {ActiveClassSlot? activeSlot}) {
     if (todayClasses.isEmpty) return null;
-    final nowIst = TimezoneUtils.toIst(DateTime.now());
+    final nowIst = _effectiveNow;
     final currentMinutes = nowIst.hour * 60 + nowIst.minute;
 
     FacultyScheduleItem? nextClass;
@@ -388,6 +389,45 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
       }
     }
     return nextClass;
+  }
+
+  ActiveClassSlot? _resolveEffectiveActiveSlot(
+      ActiveClassSlot? activeSlot, List<FacultyScheduleItem> todayClasses) {
+    if (activeSlot != null) return activeSlot;
+    final nowIst = _effectiveNow;
+    final currentMinutes = nowIst.hour * 60 + nowIst.minute;
+    for (final item in todayClasses) {
+      final sp = item.startTime.split(':');
+      final ep = item.endTime.split(':');
+      if (sp.length >= 2 && ep.length >= 2) {
+        final sMin = (int.tryParse(sp[0]) ?? 0) * 60 + (int.tryParse(sp[1]) ?? 0);
+        final eMin = (int.tryParse(ep[0]) ?? 0) * 60 + (int.tryParse(ep[1]) ?? 0);
+        if (currentMinutes >= sMin && currentMinutes < eMin) {
+          return ActiveClassSlot(
+            timetableEntryId: item.id,
+            assignmentId: item.assignmentId,
+            dayOfWeek: item.dayOfWeek,
+            date: TimezoneUtils.todayIst().toIso8601String().substring(0, 10),
+            periodNumber: item.periodNumber,
+            periodName: item.periodName,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            subjectCode: item.subjectCode,
+            subjectName: item.subjectName,
+            className: item.className,
+            classId: 0,
+            subjectId: 0,
+            facultyName: item.facultyName,
+            roomNo: item.roomNo,
+            isSubstituteDuty: item.isSubstituteDuty,
+            originalFacultyName: item.originalFacultyName,
+            substituteFacultyName: item.substituteFacultyName,
+            substitutionId: item.substitutionId,
+          );
+        }
+      }
+    }
+    return null;
   }
 
   Widget _buildFacultyProfileHeader({
@@ -647,7 +687,10 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
         if (pCmp != 0) return pCmp;
         return a.startTime.compareTo(b.startTime);
       });
-    final nextUpcomingClass = _getNextUpcomingClass(todayClasses, activeSlot: activeSlot);
+    final effectiveActiveSlot =
+        _resolveEffectiveActiveSlot(activeSlot, todayClasses);
+    final nextUpcomingClass =
+        _getNextUpcomingClass(todayClasses, activeSlot: effectiveActiveSlot);
 
     return SizedBox.expand(
       child: RefreshIndicator(
@@ -802,7 +845,7 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     typography: typography,
                     user: user,
                     facultyService: facultyService,
-                    activeSlot: activeSlot,
+                    activeSlot: effectiveActiveSlot,
                     nextUpcomingClass: nextUpcomingClass,
                     todayClasses: todayClasses,
                     todayName: todayName,
@@ -2258,7 +2301,7 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     required String todayName,
     required bool isAdvisor,
   }) {
-    final nowIst = TimezoneUtils.toIst(DateTime.now());
+    final nowIst = _effectiveNow;
     final currentTimeStr =
         '${nowIst.hour.toString().padLeft(2, '0')}:${nowIst.minute.toString().padLeft(2, '0')}';
     final currentFormattedTime = TimezoneUtils.format24hTo12h(currentTimeStr);
@@ -2569,45 +2612,55 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: facultyService.activeSessionId != null
-                          ? colors.info
-                          : colors.present,
-                      foregroundColor: facultyService.activeSessionId != null
-                          ? colors.onInfo
-                          : colors.onSuccess,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.pillBorder),
-                      padding:
-                          const EdgeInsets.symmetric(vertical: 13),
-                    ),
-                    icon: Icon(
-                      facultyService.activeSessionId != null
-                          ? Icons.edit_note_rounded
-                          : Icons.add_task_rounded,
-                      size: 20,
-                    ),
-                    label: Text(
-                      facultyService.activeSessionId != null
-                          ? 'RESUME ATTENDANCE SESSION'
-                          : 'START ATTENDANCE SESSION',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5),
-                    ),
-                    onPressed: facultyService.isLoading
-                        ? null
-                        : (facultyService.activeSessionId != null
-                            ? () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) =>
-                                          const FacultySessionScreen()),
-                                );
-                              }
-                            : _startSession),
+                  child: Builder(
+                    builder: (context) {
+                      final isCompleted =
+                          activeSlot.sessionStatus == 'COMPLETED';
+                      final hasActive = facultyService.activeSessionId != null;
+                      return ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isCompleted
+                              ? colors.surfaceMuted
+                              : (hasActive ? colors.info : colors.present),
+                          foregroundColor: isCompleted
+                              ? colors.present
+                              : (hasActive ? colors.onInfo : colors.onSuccess),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.pillBorder),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                        ),
+                        icon: Icon(
+                          isCompleted
+                              ? Icons.check_circle_rounded
+                              : (hasActive
+                                  ? Icons.edit_note_rounded
+                                  : Icons.add_task_rounded),
+                          size: 20,
+                        ),
+                        label: Text(
+                          isCompleted
+                              ? 'ATTENDANCE RECORDED'
+                              : (hasActive
+                                  ? 'RESUME ATTENDANCE SESSION'
+                                  : 'START ATTENDANCE SESSION'),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5),
+                        ),
+                        onPressed: (facultyService.isLoading || isCompleted)
+                            ? null
+                            : (hasActive
+                                ? () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const FacultySessionScreen()),
+                                    );
+                                  }
+                                : _startSession),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -2772,12 +2825,42 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                 Text(
                   todayClasses.isEmpty
                       ? 'Enjoy your day off or review the weekly timetable.'
-                      : 'All scheduled teaching sessions for today have concluded.',
+                      : 'All ${todayClasses.length} scheduled teaching session(s) for today have concluded:',
                   style: TextStyle(
                     color: colors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
+                if (todayClasses.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: todayClasses
+                        .map((c) => c.subjectName)
+                        .toSet()
+                        .map(
+                          (subj) => Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceMuted,
+                              borderRadius: AppRadius.pillBorder,
+                              border: Border.all(color: colors.border),
+                            ),
+                            child: Text(
+                              subj,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   'Current Time: $currentFormattedTime',
@@ -3171,23 +3254,50 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
 
   void _handleSessionAction(FacultyScheduleItem item, {required bool isToday}) {
     if (isToday) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => FacultyAttendanceEntryScreen(
-            timetableEntryId: item.id,
-            date: _getDateForDay(_selectedScheduleDay),
-            dayOfWeek: item.dayOfWeek,
-            periodName: item.periodName.isNotEmpty
-                ? item.periodName
-                : 'Period ${item.periodNumber}',
-            periodTime:
-                '${TimezoneUtils.format24hTo12h(item.startTime)} - ${TimezoneUtils.format24hTo12h(item.endTime)}',
-            subjectCode: item.subjectCode,
-            subjectName: item.subjectName,
-            className: item.className,
-          ),
-        ),
-      );
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
+      final isAdvisorView =
+          _showClassAdvisorSchedule && facultyService.isClassAdvisor;
+      final dateStr = _getDateForDay(_selectedScheduleDay);
+      final periodLabel = item.periodName.isNotEmpty
+          ? item.periodName
+          : 'Period ${item.periodNumber}';
+      final periodTime =
+          '${TimezoneUtils.format24hTo12h(item.startTime)} - ${TimezoneUtils.format24hTo12h(item.endTime)}';
+
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => isAdvisorView
+                  ? FacultyClassAdvisorEntryScreen(
+                      timetableEntryId: item.id,
+                      date: dateStr,
+                      dayOfWeek: item.dayOfWeek,
+                      periodName: periodLabel,
+                      periodNumber: item.periodNumber,
+                      periodTime: periodTime,
+                      subjectCode: item.subjectCode,
+                      subjectName: item.subjectName,
+                      className: item.className,
+                      subjectFacultyName: item.facultyName ?? 'Faculty',
+                    )
+                  : FacultyAttendanceEntryScreen(
+                      timetableEntryId: item.id,
+                      date: dateStr,
+                      dayOfWeek: item.dayOfWeek,
+                      periodName: periodLabel,
+                      periodTime: periodTime,
+                      subjectCode: item.subjectCode,
+                      subjectName: item.subjectName,
+                      className: item.className,
+                    ),
+            ),
+          )
+          .then((_) {
+        if (mounted) {
+          facultyService.loadDashboardData();
+        }
+      });
     } else {
       _showSessionDetailSheet(item);
     }

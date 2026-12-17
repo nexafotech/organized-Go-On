@@ -116,8 +116,8 @@ def _generate_ticket_number(db: Session, prefix: str = "PRIN") -> str:
 @router.get("/dashboard")
 def get_principal_dashboard(
     date_str: Optional[str] = None,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     today_str = date_str if (isinstance(date_str, str) and date_str.strip()) else get_ist_now().strftime("%Y-%m-%d")
@@ -164,9 +164,11 @@ def get_principal_dashboard(
         ClassSession.status != SessionStatus.CANCELLED,
     ).count()
 
-    # College-wide Attendance today for active students using policy
-    today_records = (
-        db.query(AttendanceRecord)
+    from sqlalchemy import func as sa_func
+
+    # College-wide & per-department Attendance today aggregated in SQL
+    dept_att_rows = (
+        db.query(Student.department, AttendanceRecord.status, sa_func.count(AttendanceRecord.id))
         .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
         .join(Student, AttendanceRecord.student_id == Student.id)
         .filter(
@@ -174,63 +176,79 @@ def get_principal_dashboard(
             ClassSession.status != SessionStatus.CANCELLED,
             Student.is_deleted == False,
         )
+        .group_by(Student.department, AttendanceRecord.status)
         .all()
     )
-    if today_records and today_sessions_count > 0:
-        overall_counts = _status_counts(today_records, policy)
-        overall_att_pct = _safe_percentage(overall_counts["present"], overall_counts["total"])
-    else:
-        overall_att_pct = 0.0
+    dept_status_map: dict = {}
+    college_status_map: dict = {}
+    for s_dept, st, cnt in dept_att_rows:
+        college_status_map[st] = college_status_map.get(st, 0) + cnt
+        if s_dept:
+            dmap = dept_status_map.setdefault(s_dept, {})
+            dmap[st] = dmap.get(st, 0) + cnt
+
+    from app.engines.policy_engine import status_counts_from_map
+
+    def _pct_from_map(smap: dict) -> float:
+        if not smap or today_sessions_count == 0:
+            return 0.0
+        c = status_counts_from_map(smap, policy)
+        return _safe_percentage(c["present"], c["total"])
+
+    overall_att_pct = _pct_from_map(college_status_map)
+
+    # Batch department counts
+    fac_counts = dict(
+        db.query(Faculty.department, sa_func.count(Faculty.id))
+        .join(User, Faculty.user_id == User.id)
+        .filter(
+            Faculty.department.isnot(None),
+            Faculty.is_deleted == False,
+            User.is_deleted == False,
+            User.is_active == True,
+            User.role.in_([UserRole.FACULTY, UserRole.HOD]),
+        )
+        .group_by(Faculty.department)
+        .all()
+    )
+    stu_counts = dict(
+        db.query(Student.department, sa_func.count(Student.id))
+        .filter(Student.department.isnot(None), Student.is_deleted == False)
+        .group_by(Student.department)
+        .all()
+    )
+    cls_counts = dict(
+        db.query(Student.department, sa_func.count(sa_func.distinct(ClassSection.id)))
+        .join(Student, Student.class_id == ClassSection.id)
+        .filter(Student.department.isnot(None), Student.is_deleted == False)
+        .group_by(Student.department)
+        .all()
+    )
+    hod_rows = (
+        db.query(Faculty.department, Faculty.full_name)
+        .join(User, Faculty.user_id == User.id)
+        .filter(
+            User.role == UserRole.HOD,
+            Faculty.department.isnot(None),
+            Faculty.is_deleted == False,
+            User.is_deleted == False,
+            User.is_active == True,
+        )
+        .order_by(User.id.asc())
+        .all()
+    )
+    hod_map: dict = {}
+    for h_dept, h_name in hod_rows:
+        hod_map.setdefault(h_dept, h_name)
 
     # Department summaries
     dept_summaries = []
     for dept in depts:
-        f_count = (
-            db.query(Faculty)
-            .join(User, Faculty.user_id == User.id)
-            .filter(
-                Faculty.department == dept,
-                Faculty.is_deleted == False,
-                User.is_deleted == False,
-                User.is_active == True,
-                User.role.in_([UserRole.FACULTY, UserRole.HOD]),
-            )
-            .count()
-        )
-        s_count = db.query(Student).filter(Student.department == dept, Student.is_deleted == False).count()
-        c_count = (
-            db.query(ClassSection.id)
-            .join(Student, Student.class_id == ClassSection.id)
-            .filter(Student.department == dept, Student.is_deleted == False)
-            .distinct()
-            .count()
-        )
-        
-        # HOD
-        hod = (
-            db.query(User)
-            .join(Faculty, Faculty.user_id == User.id)
-            .filter(
-                User.role == UserRole.HOD,
-                Faculty.department == dept,
-                Faculty.is_deleted == False,
-                User.is_deleted == False,
-                User.is_active == True,
-            )
-            .first()
-        )
-        hod_name = hod.faculty_profile.full_name if (hod and hod.faculty_profile) else "Unassigned"
-
-        # Dept attendance today using policy
-        dept_today = [
-            r for r in today_records
-            if r.student and r.student.department == dept
-        ]
-        if dept_today and today_sessions_count > 0:
-            dept_counts = _status_counts(dept_today, policy)
-            dept_att_pct = _safe_percentage(dept_counts["present"], dept_counts["total"])
-        else:
-            dept_att_pct = 0.0
+        f_count = fac_counts.get(dept, 0)
+        s_count = stu_counts.get(dept, 0)
+        c_count = cls_counts.get(dept, 0)
+        hod_name = hod_map.get(dept, "Unassigned")
+        dept_att_pct = _pct_from_map(dept_status_map.get(dept, {}))
 
         dept_summaries.append({
             "department": dept,
@@ -320,8 +338,8 @@ def get_principal_dashboard(
 
 @router.get("/departments")
 def get_principal_departments(
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     student_depts = [
@@ -358,6 +376,7 @@ def get_principal_departments(
                 User.is_deleted == False,
                 User.is_active == True,
             )
+            .order_by(User.id.asc())
             .first()
         )
         hod_profile = hod.faculty_profile if (hod and hod.faculty_profile) else None
@@ -405,13 +424,19 @@ def get_principal_departments(
 @router.get("/departments/{dept_name}")
 def get_department_detail(
     dept_name: str,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     faculty = (
         db.query(Faculty)
         .join(User, Faculty.user_id == User.id)
-        .filter(Faculty.department == dept_name, User.is_active == True, User.role.in_([UserRole.FACULTY, UserRole.HOD]))
+        .filter(
+            Faculty.department == dept_name,
+            Faculty.is_deleted == False,
+            User.is_deleted == False,
+            User.is_active == True,
+            User.role.in_([UserRole.FACULTY, UserRole.HOD]),
+        )
         .all()
     )
     students = (
@@ -439,7 +464,14 @@ def get_department_detail(
     hod = (
         db.query(User)
         .join(Faculty, Faculty.user_id == User.id)
-        .filter(User.role == UserRole.HOD, Faculty.department == dept_name, User.is_active == True)
+        .filter(
+            User.role == UserRole.HOD,
+            Faculty.department == dept_name,
+            Faculty.is_deleted == False,
+            User.is_deleted == False,
+            User.is_active == True,
+        )
+        .order_by(User.id.asc())
         .first()
     )
     hod_profile = hod.faculty_profile if (hod and hod.faculty_profile) else None
@@ -575,8 +607,8 @@ def get_principal_attendance_monitoring(
     status: Optional[str] = None,
     search: Optional[str] = None,
     threshold: Optional[float] = None,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     target_date = date_str or get_ist_now().strftime("%Y-%m-%d")
@@ -617,7 +649,14 @@ def get_principal_attendance_monitoring(
         hod = (
             db.query(User)
             .join(Faculty, Faculty.user_id == User.id)
-            .filter(User.role == UserRole.HOD, Faculty.department == dept, User.is_active == True)
+            .filter(
+                User.role == UserRole.HOD,
+                Faculty.department == dept,
+                Faculty.is_deleted == False,
+                User.is_deleted == False,
+                User.is_active == True,
+            )
+            .order_by(User.id.asc())
             .first()
         )
         hod_profile = hod.faculty_profile if (hod and hod.faculty_profile) else None
@@ -1312,8 +1351,8 @@ class CreateAnnouncementRequest(BaseModel):
 
 @router.get("/communications")
 def get_principal_communications(
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     announcements = (
@@ -1341,8 +1380,8 @@ def get_principal_communications(
 @router.post("/communications")
 def create_principal_announcement(
     data: CreateAnnouncementRequest,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     clean_title = data.title.strip()
@@ -1405,8 +1444,8 @@ def create_principal_announcement(
 @router.post("/support-tickets")
 async def create_principal_support_ticket(
     request: Request,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     content_type = request.headers.get("content-type", "")
@@ -1516,8 +1555,8 @@ async def create_principal_support_ticket(
 @router.get("/support-tickets")
 def get_principal_support_tickets(
     status: Optional[str] = None,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     query = db.query(SupportTicket).filter(
@@ -1583,8 +1622,8 @@ def _find_principal_ticket(db: Session, ticket_id: Any, current_user_id: int, in
 @router.get("/support-tickets/{ticket_id}")
 def get_principal_support_ticket_detail(
     ticket_id: str,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     ticket = _find_principal_ticket(db, ticket_id, current_user.id, institution)
@@ -1642,8 +1681,8 @@ class PrincipalTicketReplyRequest(BaseModel):
 def reply_principal_support_ticket(
     ticket_id: str,
     data: PrincipalTicketReplyRequest,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     ticket = _find_principal_ticket(db, ticket_id, current_user.id, institution)
@@ -1690,8 +1729,8 @@ def reply_principal_support_ticket(
 @router.post("/support-tickets/{ticket_id}/close")
 def close_principal_support_ticket(
     ticket_id: str,
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     ticket = _find_principal_ticket(db, ticket_id, current_user.id, institution)
@@ -1721,7 +1760,7 @@ def close_principal_support_ticket(
 @router.get("/notifications")
 def get_principal_notifications(
     limit: int = 50,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     notifs = (
@@ -1751,7 +1790,7 @@ def get_principal_notifications(
 @router.post("/notifications/{notif_id}/read")
 def mark_principal_notification_read(
     notif_id: int,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     notif = db.query(NotificationLog).filter(
@@ -1770,7 +1809,7 @@ def mark_principal_notification_read(
 
 @router.post("/notifications/read-all")
 def mark_all_principal_notifications_read(
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     db.query(NotificationLog).filter(
@@ -1789,7 +1828,7 @@ def mark_all_principal_notifications_read(
 @router.post("/notifications/{notif_id}/delete")
 def delete_principal_notification(
     notif_id: int,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db),
 ):
     """
@@ -1840,7 +1879,7 @@ def delete_principal_notification(
 @router.get("/audit-logs")
 def get_principal_audit_logs(
     limit: int = 50,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     logs = (
@@ -1873,7 +1912,7 @@ class UpdatePreferencesRequest(BaseModel):
 
 @router.get("/preferences")
 def get_principal_preferences(
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     pref = db.query(PrincipalPreference).filter(PrincipalPreference.user_id == current_user.id).first()
@@ -1894,7 +1933,7 @@ def get_principal_preferences(
 @router.put("/preferences")
 def update_principal_preferences(
     data: UpdatePreferencesRequest,
-    current_user: User = Depends(require_principal),
+    current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
     pref = db.query(PrincipalPreference).filter(PrincipalPreference.user_id == current_user.id).first()
@@ -1934,8 +1973,8 @@ def update_principal_preferences(
 
 @router.get("/profile")
 def get_principal_profile(
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     from app.core.avatars import resolve_faculty_avatar
@@ -1967,8 +2006,8 @@ def get_principal_profile(
 @router.put("/profile")
 def update_principal_profile(
     body: Dict[str, Any],
-    current_user: User = Depends(require_principal),
-    institution: str = Depends(get_current_principal_institution),
+    current_user: User = Depends(require_principal_or_admin),
+    institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
 ):
     import re

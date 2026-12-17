@@ -33,6 +33,7 @@ from datetime import date, datetime
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from fastapi import HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -48,6 +49,7 @@ from app.models.academic import (
     Period,
     Subject,
     TimetableEntry,
+    assignment_authorized_faculty,
 )
 from app.models.attendance import AttendanceRecord, AttendanceStatus, ClassSession, SessionStatus
 from app.models.student import Student
@@ -222,7 +224,17 @@ def resolve_report_scope(
 
     assignments = (
         db.query(FacultyAssignment)
-        .filter(FacultyAssignment.faculty_id == faculty_id, FacultyAssignment.class_id == class_id)
+        .outerjoin(
+            assignment_authorized_faculty,
+            assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+        )
+        .filter(
+            FacultyAssignment.class_id == class_id,
+            or_(
+                FacultyAssignment.faculty_id == faculty_id,
+                assignment_authorized_faculty.c.faculty_id == faculty_id,
+            ),
+        )
         .all()
     )
     if not assignments:

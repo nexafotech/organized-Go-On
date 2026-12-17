@@ -109,7 +109,14 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path in (
+        "/",
+        "/index.html",
+        "/flutter_bootstrap.js",
+        "/flutter_service_worker.js",
+        "/main.dart.js",
+        "/version.json",
+    ):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"

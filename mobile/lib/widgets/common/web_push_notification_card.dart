@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/notifications/web_push_bridge.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/theme/app_tokens.dart';
@@ -89,6 +90,11 @@ class _WebPushNotificationCardState extends State<WebPushNotificationCard> {
     try {
       final res = await WebPushBridge.subscribe();
       if (res['success'] == true) {
+        try {
+          await AppPreferencesService().saveNotificationCategoryPref('browser_enabled', true);
+          final sp = await SharedPreferences.getInstance();
+          await sp.setBool('pref_browser_notifications_enabled', true);
+        } catch (_) {}
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -155,6 +161,11 @@ class _WebPushNotificationCardState extends State<WebPushNotificationCard> {
     setState(() => _isActionInProgress = true);
     try {
       await WebPushBridge.unsubscribe();
+      try {
+        await AppPreferencesService().saveNotificationCategoryPref('browser_enabled', false);
+        final sp = await SharedPreferences.getInstance();
+        await sp.setBool('pref_browser_notifications_enabled', false);
+      } catch (_) {}
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Notifications disabled.')),

@@ -444,6 +444,23 @@ class _StudentAttendanceReportScreenState
       }
     }
 
+    int? parseSlotMinutes(String? raw) {
+      if (raw == null) return null;
+      final clean = raw.trim().toUpperCase();
+      if (clean.isEmpty) return null;
+      final isPm = clean.endsWith('PM');
+      final isAm = clean.endsWith('AM');
+      final timePart = clean.replaceAll(RegExp(r'\s*(AM|PM)$'), '').trim();
+      final parts = timePart.split(':');
+      if (parts.length < 2) return null;
+      int? h = int.tryParse(parts[0]);
+      final int? m = int.tryParse(parts[1]);
+      if (h == null || m == null) return null;
+      if (isPm && h < 12) h += 12;
+      if (isAm && h == 12) h = 0;
+      return h * 60 + m;
+    }
+
     const defaultSlots = [
       {
         'num': 1,
@@ -503,8 +520,10 @@ class _StudentAttendanceReportScreenState
     final startTime = matchedTt?.startTime ?? (defaultSlot['start'] as String);
     final endTime = matchedTt?.endTime ?? (defaultSlot['end'] as String);
     final timeSlot = '$startTime - $endTime';
-    final startM = defaultSlot['startM'] as int;
-    final endM = defaultSlot['endM'] as int;
+    final startM = parseSlotMinutes(matchedTt?.startTime) ??
+        (defaultSlot['startM'] as int);
+    final endM =
+        parseSlotMinutes(matchedTt?.endTime) ?? (defaultSlot['endM'] as int);
 
     // 2. Compute dynamic live class state (Completed / In Progress / Upcoming)
     final now = DateTime.now();

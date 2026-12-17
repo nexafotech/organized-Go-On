@@ -49,6 +49,7 @@ class _FacultyAttendanceEntryScreenState
   }
 
   Future<void> _loadRoster() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -57,11 +58,14 @@ class _FacultyAttendanceEntryScreenState
     try {
       final facultyService =
           Provider.of<FacultyService>(context, listen: false);
-      final response = await facultyService.fetchAttendanceRoster(
-        widget.timetableEntryId,
-        widget.date,
-      );
+      final response = await facultyService
+          .fetchAttendanceRoster(
+            widget.timetableEntryId,
+            widget.date,
+          )
+          .timeout(const Duration(seconds: 16));
 
+      if (!mounted) return;
       setState(() {
         _students.clear();
         for (final s in response.roster) {
@@ -70,15 +74,17 @@ class _FacultyAttendanceEntryScreenState
         _isLoading = false;
       });
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.message;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage =
-            'Unable to load student roster. Please check your connection.';
+            'Unable to load student roster. Please check your connection and tap Retry.';
       });
     }
   }
@@ -385,7 +391,27 @@ class _FacultyAttendanceEntryScreenState
         title: const Text('Mark Attendance'),
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: colors.primary))
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderCard(),
+                  const Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: AppSpacing.md),
+                          Text('Loading student roster...'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : _errorMessage != null
               ? Center(
                   child: Padding(

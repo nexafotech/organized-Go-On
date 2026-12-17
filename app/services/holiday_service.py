@@ -7,7 +7,7 @@ import logging
 from datetime import datetime, date, timezone, timedelta
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, func
 
 from app.models.holiday import Holiday, HolidayType, HolidayScope, HalfDayPeriod, HolidayStatus
 from app.models.user import User, UserRole, Faculty
@@ -158,7 +158,7 @@ class HolidayService:
                 continue
             h_scope = h.scope.value if hasattr(h.scope, "value") else str(h.scope)
             if h_scope != HolidayScope.INSTITUTION.value:
-                if not department or h.department != department:
+                if not department or (h.department or "").strip().lower() != department.strip().lower():
                     continue
 
             h_type_val = h.holiday_type.value if hasattr(h.holiday_type, "value") else str(h.holiday_type)
@@ -195,10 +195,11 @@ class HolidayService:
             Holiday.end_date >= date_str,
         )
         if department:
+            norm_dept = department.strip().lower()
             query = query.filter(
                 or_(
                     Holiday.scope == HolidayScope.INSTITUTION,
-                    Holiday.department == department,
+                    func.lower(func.trim(Holiday.department)) == norm_dept,
                 )
             )
         else:
@@ -226,10 +227,11 @@ class HolidayService:
             Holiday.end_date >= date_str,
         )
         if department:
+            norm_dept = department.strip().lower()
             query = query.filter(
                 or_(
                     Holiday.scope == HolidayScope.INSTITUTION,
-                    Holiday.department == department,
+                    func.lower(func.trim(Holiday.department)) == norm_dept,
                 )
             )
         else:

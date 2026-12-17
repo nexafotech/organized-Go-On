@@ -406,9 +406,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initAdminAuthModal();
 
-    checkAdminAuth();
-
-    adminSyncManager.start();
+    checkAdminAuth().then((isAuthed) => {
+        if (isAuthed) {
+            adminSyncManager.start();
+        }
+    });
 
 
 
@@ -735,6 +737,7 @@ function initAdminAuthModal() {
             showToast("Welcome to Administrator Console", "success");
 
             navigateOnAuth();
+            adminSyncManager.start();
 
         } catch (err) {
 

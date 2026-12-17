@@ -60,6 +60,7 @@ class _WebPushPermissionDialogState extends State<WebPushPermissionDialog> {
   Future<void> _handleEnable() async {
     setState(() => _isSubscribing = true);
     try {
+      await AppPreferencesService().setWebPushPromptDismissed(true);
       final res = await WebPushBridge.subscribe();
       if (!mounted) return;
 

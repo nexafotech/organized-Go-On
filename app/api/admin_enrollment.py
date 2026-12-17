@@ -1,8 +1,10 @@
 import os
 import json
+import numpy as np
 from typing import List, Optional, Dict, Tuple
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Body
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -88,7 +90,11 @@ def admin_get_biometrics_summary(db: Session = Depends(get_db)):
     all_embs = (
         db.query(FaceEmbedding.student_id, FaceEmbedding.image_path)
         .join(Student, FaceEmbedding.student_id == Student.id)
-        .filter(Student.is_deleted == False)
+        .filter(
+            Student.is_deleted == False,
+            FaceEmbedding.model_name == model_name,
+            FaceEmbedding.dimension == dimension,
+        )
         .all()
     )
     student_templates = {}
@@ -156,10 +162,28 @@ def admin_list_biometric_students(
     if class_id is not None:
         query = query.filter(Student.class_id == class_id)
 
+    try:
+        active_engine = RecognitionEngineFactory.get_engine()
+        active_model = active_engine.model_name
+        active_version = active_engine.model_version
+        active_dim = active_engine.embedding_dimension
+        active_detector = active_engine.detector_name
+        active_metric = active_engine.distance_metric
+    except Exception:
+        active_model = "w600k_r50"
+        active_version = "v1"
+        active_dim = 512
+        active_detector = "scrfd_10g_kps"
+        active_metric = "cosine"
+
     students = query.order_by(Student.roll_number.asc()).all()
     result = []
     for st in students:
-        embs = st.face_embeddings or []
+        all_embs = st.face_embeddings or []
+        embs = [
+            e for e in all_embs
+            if e.model_name == active_model and e.dimension == active_dim
+        ]
         t_count = len(embs)
         is_enrolled = t_count >= 3 or any(is_path_enrolled_marker(e.image_path) for e in embs)
 
@@ -168,7 +192,9 @@ def admin_list_biometric_students(
         if enrolled_only is False and is_enrolled:
             continue
 
-        latest_emb = max(embs, key=lambda e: e.created_at or datetime.min) if embs else None
+        latest_emb = max(embs, key=lambda e: e.created_at or datetime.min) if embs else (
+            max(all_embs, key=lambda e: e.created_at or datetime.min) if all_embs else None
+        )
         last_enrolled = latest_emb.created_at.isoformat() if (latest_emb and latest_emb.created_at) else None
 
         result.append(BiometricStudentSummaryOut(
@@ -178,11 +204,11 @@ def admin_list_biometric_students(
             class_name=st.class_section.name if st.class_section else None,
             enrolled=is_enrolled,
             template_count=t_count,
-            model_name=latest_emb.model_name if latest_emb else "dlib_resnet",
-            model_version=latest_emb.model_version if latest_emb else "v1",
-            dimension=latest_emb.dimension if latest_emb else 128,
-            detector_name=latest_emb.detector_name if latest_emb else "dlib_hog",
-            distance_metric=latest_emb.distance_metric if latest_emb else "euclidean",
+            model_name=latest_emb.model_name if latest_emb else active_model,
+            model_version=latest_emb.model_version if latest_emb else active_version,
+            dimension=latest_emb.dimension if latest_emb else active_dim,
+            detector_name=latest_emb.detector_name if latest_emb else active_detector,
+            distance_metric=latest_emb.distance_metric if latest_emb else active_metric,
             quality_score=latest_emb.quality_score if latest_emb else None,
             last_enrollment_at=last_enrolled,
         ))
@@ -282,9 +308,20 @@ async def admin_enroll_student_face(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Image file size exceeds maximum limit of {MAX_ENROLLMENT_SIZE_MB}MB.")
 
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
-    # Detect faces in image
-    locations = engine.detect_faces(image_bytes)
+    from app.engines.recognition.scrfd_arcface import ScrfdArcFaceRecognitionEngine
+    # Detect faces in image once (preserving landmarks when using ScrfdArcFace)
+    detected_faces = None
+    if isinstance(engine, ScrfdArcFaceRecognitionEngine):
+        detected_faces = await run_in_threadpool(engine.detect_faces_with_landmarks, image_bytes)
+        locations = [f["bbox"] for f in detected_faces]
+    else:
+        locations = await run_in_threadpool(engine.detect_faces, image_bytes)
 
     if len(locations) == 0:
         raise HTTPException(
@@ -308,12 +345,19 @@ async def admin_enroll_student_face(
         )
 
     # Extract vector embedding
-    encodings = engine.generate_embeddings(image_bytes, locations)
+    if detected_faces is not None:
+        try:
+            encodings = await run_in_threadpool(
+                engine.generate_embeddings, image_bytes, locations, detected_faces=detected_faces
+            )
+        except TypeError:
+            encodings = await run_in_threadpool(engine.generate_embeddings, image_bytes, locations)
+    else:
+        encodings = await run_in_threadpool(engine.generate_embeddings, image_bytes, locations)
     if not encodings:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Failed to extract facial vector features.")
 
     emb_vec = encodings[0]
-    import numpy as np
     if len(emb_vec) != engine.embedding_dimension or not np.all(np.isfinite(emb_vec)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Extracted facial vector contains invalid or non-finite values.")
     norm = float(np.linalg.norm(emb_vec))
@@ -478,14 +522,15 @@ def validate_and_embed_face(
     filename: str,
     student_id: int,
     roll_number: str,
-    engine
+    engine,
+    defer_save: bool = False,
 ) -> Tuple[FolderEnrollmentResultItem, Optional[FaceEmbedding]]:
     """
-    Validates a single image file through the existing biometric pipeline:
+    Validates a single image file through the active biometric pipeline:
     - Checks size <= 10MB
     - Detects faces: exactly 1 required
     - Checks face resolution >= 20px
-    - Generates 128-d Euclidean embedding with existing engine
+    - Validates finiteness, non-zero norm, and unit normalization before persisting photo to disk
     """
     if len(image_bytes) > MAX_ENROLLMENT_SIZE_MB * 1024 * 1024:
         return (
@@ -498,8 +543,14 @@ def validate_and_embed_face(
             None
         )
 
+    from app.engines.recognition.scrfd_arcface import ScrfdArcFaceRecognitionEngine
+    detected_faces = None
     try:
-        locations = engine.detect_faces(image_bytes)
+        if isinstance(engine, ScrfdArcFaceRecognitionEngine):
+            detected_faces = engine.detect_faces_with_landmarks(image_bytes)
+            locations = [f["bbox"] for f in detected_faces]
+        else:
+            locations = engine.detect_faces(image_bytes)
     except Exception as e:
         return (
             FolderEnrollmentResultItem(
@@ -548,7 +599,13 @@ def validate_and_embed_face(
         )
 
     try:
-        encodings = engine.generate_embeddings(image_bytes, locations)
+        if detected_faces is not None:
+            try:
+                encodings = engine.generate_embeddings(image_bytes, locations, detected_faces=detected_faces)
+            except TypeError:
+                encodings = engine.generate_embeddings(image_bytes, locations)
+        else:
+            encodings = engine.generate_embeddings(image_bytes, locations)
         if not encodings or len(encodings) == 0:
             return (
                 FolderEnrollmentResultItem(
@@ -570,10 +627,7 @@ def validate_and_embed_face(
             None
         )
 
-    rel_path, abs_path = save_student_face_image(roll_number, image_bytes, filename)
-
-    emb_vec = encodings[0]
-    import numpy as np
+    emb_vec = np.asarray(encodings[0], dtype=np.float64)
     if len(emb_vec) != engine.embedding_dimension or not np.all(np.isfinite(emb_vec)):
         return (
             FolderEnrollmentResultItem(
@@ -597,6 +651,10 @@ def validate_and_embed_face(
         )
     if engine.distance_metric == "cosine" and not np.isclose(norm, 1.0, atol=1e-3):
         emb_vec = emb_vec / norm
+
+    rel_path = filename
+    if not defer_save:
+        rel_path, _ = save_student_face_image(roll_number, image_bytes, filename)
 
     emb_json = json.dumps(emb_vec.tolist())
 
@@ -719,13 +777,15 @@ def process_folder_enrollment_batch(
             ))
             continue
 
-        # Purge existing templates and dataset photos if replacing
-        deleted_old = 0
-        if replace and len(existing_embs) > 0:
-            deleted_old = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).delete()
-            clear_student_photos_dir(student.roll_number)
+        if not getattr(engine, "is_available", True):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Face recognition engine is currently unavailable on this server."
+            )
 
+        # Stage validation first so invalid replacements do not purge existing templates
         items: List[FolderEnrollmentResultItem] = []
+        staged_valid_pairs = []
         valid_count = 0
         rejected_count = 0
 
@@ -746,20 +806,32 @@ def process_folder_enrollment_batch(
                 filename=fname,
                 student_id=student.id,
                 roll_number=student.roll_number,
-                engine=engine
+                engine=engine,
+                defer_save=True,
             )
 
             if face_emb is not None:
-                db.add(face_emb)
-                db.flush()
-                item.embedding_id = face_emb.id
+                staged_valid_pairs.append((fname, img_bytes, item, face_emb))
                 valid_count += 1
             else:
                 rejected_count += 1
 
             items.append(item)
 
+        deleted_old = 0
         if valid_count > 0:
+            if replace and len(existing_embs) > 0:
+                deleted_old = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).delete()
+                clear_student_photos_dir(student.roll_number)
+                db.flush()
+
+            for fname, img_bytes, item, face_emb in staged_valid_pairs:
+                rel_path, _ = save_student_face_image(student.roll_number, img_bytes, fname)
+                face_emb.image_path = rel_path
+                db.add(face_emb)
+                db.flush()
+                item.embedding_id = face_emb.id
+
             status_str = "SUCCESS" if rejected_count == 0 else "PARTIAL_SUCCESS"
             successful_students += 1
             total_embeddings_created += valid_count
@@ -1158,16 +1230,28 @@ async def admin_enroll_student_photos(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot enroll biometrics for inactive student.")
 
     engine = RecognitionEngineFactory.get_engine()
-    existing_embs = student.face_embeddings or []
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
+    existing_embs = [
+        e for e in (student.face_embeddings or [])
+        if e.model_name == engine.model_name and e.dimension == engine.embedding_dimension
+    ]
 
-    # If replace=False, load existing template vectors for duplicate detection
+    # If replace=False, load existing active-model template vectors for duplicate detection
     existing_vecs = []
     if not replace:
         for e in existing_embs:
             try:
-                v = json.loads(e.embedding_json)
-                if len(v) == engine.embedding_dimension:
-                    existing_vecs.append(np.array(v, dtype=np.float64))
+                v = np.asarray(json.loads(e.embedding_json), dtype=np.float64)
+                if len(v) == engine.embedding_dimension and np.all(np.isfinite(v)):
+                    nrm = float(np.linalg.norm(v))
+                    if nrm >= 1e-6:
+                        if engine.distance_metric == "cosine" and not np.isclose(nrm, 1.0, atol=1e-3):
+                            v = v / nrm
+                        existing_vecs.append(v)
             except Exception:
                 pass
 
@@ -1204,8 +1288,14 @@ async def admin_enroll_student_photos(
             rejected_count += 1
             continue
 
+        from app.engines.recognition.scrfd_arcface import ScrfdArcFaceRecognitionEngine
+        detected_faces = None
         try:
-            locations = engine.detect_faces(img_bytes)
+            if isinstance(engine, ScrfdArcFaceRecognitionEngine):
+                detected_faces = await run_in_threadpool(engine.detect_faces_with_landmarks, img_bytes)
+                locations = [f["bbox"] for f in detected_faces]
+            else:
+                locations = await run_in_threadpool(engine.detect_faces, img_bytes)
         except Exception as e:
             items.append(MultiPhotoEnrollmentResultItem(
                 filename=fname,
@@ -1250,7 +1340,15 @@ async def admin_enroll_student_photos(
             continue
 
         try:
-            encodings = engine.generate_embeddings(img_bytes, locations)
+            if detected_faces is not None:
+                try:
+                    encodings = await run_in_threadpool(
+                        engine.generate_embeddings, img_bytes, locations, detected_faces=detected_faces
+                    )
+                except TypeError:
+                    encodings = await run_in_threadpool(engine.generate_embeddings, img_bytes, locations)
+            else:
+                encodings = await run_in_threadpool(engine.generate_embeddings, img_bytes, locations)
             if not encodings or len(encodings) == 0:
                 items.append(MultiPhotoEnrollmentResultItem(
                     filename=fname,
@@ -1270,7 +1368,28 @@ async def admin_enroll_student_photos(
             rejected_count += 1
             continue
 
-        new_vec = encodings[0]
+        new_vec = np.asarray(encodings[0], dtype=np.float64)
+        if len(new_vec) != engine.embedding_dimension or not np.all(np.isfinite(new_vec)):
+            items.append(MultiPhotoEnrollmentResultItem(
+                filename=fname,
+                status="ERROR",
+                reason="Extracted facial vector contains invalid or non-finite values.",
+                faces_detected=1
+            ))
+            rejected_count += 1
+            continue
+        vec_norm = float(np.linalg.norm(new_vec))
+        if vec_norm < 1e-6:
+            items.append(MultiPhotoEnrollmentResultItem(
+                filename=fname,
+                status="ERROR",
+                reason="Extracted facial vector has degenerate zero norm.",
+                faces_detected=1
+            ))
+            rejected_count += 1
+            continue
+        if engine.distance_metric == "cosine" and not np.isclose(vec_norm, 1.0, atol=1e-3):
+            new_vec = new_vec / vec_norm
 
         # Duplicate protection check
         is_dup, dup_reason = check_duplicate_photo(
@@ -1412,61 +1531,15 @@ def admin_get_student_photos(
 
     embs = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).order_by(FaceEmbedding.id).all()
     claimed_files = set()
-    changed = False
 
-    # 1. Match existing embeddings with valid paths
+    # 1. Match existing embeddings with valid paths (strictly read-only during GET)
     for e in embs:
         if e.image_path:
             resolved = resolve_photo_path(e.image_path, student.roll_number)
             if resolved and os.path.isfile(resolved):
                 claimed_files.add(os.path.basename(resolved))
 
-    # 2. Repair any memory:capture_* or broken paths if disk files exist
     unclaimed = [f for f in disk_files if f not in claimed_files]
-    for e in embs:
-        if e.image_path and (e.image_path.startswith("memory:capture_") or not resolve_photo_path(e.image_path, student.roll_number)):
-            if unclaimed:
-                matched_fname = unclaimed.pop(0)
-                e.image_path = f"data/student_faces/{student.roll_number}/{matched_fname}"
-                claimed_files.add(matched_fname)
-                db.add(e)
-                changed = True
-
-    # 3. For any remaining physical files on disk without embeddings, enroll them
-    if unclaimed:
-        engine = RecognitionEngineFactory.get_engine()
-        for u_fname in list(unclaimed):
-            u_path = os.path.join(student_dir, u_fname)
-            try:
-                with open(u_path, "rb") as fp:
-                    u_bytes = fp.read()
-                locs = engine.detect_faces(u_bytes)
-                if len(locs) == 1:
-                    u_vecs = engine.generate_embeddings(u_bytes, locs)
-                    if u_vecs:
-                        vec = u_vecs[0]
-                        new_emb = FaceEmbedding(
-                            student_id=student.id,
-                            embedding_json=json.dumps(vec.tolist()),
-                            image_path=f"data/student_faces/{student.roll_number}/{u_fname}",
-                            model_name=engine.model_name,
-                            model_version=engine.model_version,
-                            dimension=engine.embedding_dimension,
-                            detector_name=engine.detector_name,
-                            distance_metric=engine.distance_metric,
-                            quality_score=None
-                        )
-                        db.add(new_emb)
-                        embs.append(new_emb)
-                        claimed_files.add(u_fname)
-                        unclaimed.remove(u_fname)
-                        changed = True
-            except Exception:
-                pass
-
-    if changed:
-        db.commit()
-        recognition_index.invalidate(student.class_id)
 
     photos_out = []
     for e in embs:
@@ -1549,8 +1622,6 @@ def admin_get_student_photo_image(
                         idx = emb_ids.index(emb_id) if emb_id in emb_ids else 0
                         matched_file = disk_files[idx % len(disk_files)]
                         abs_path = os.path.join(student_dir, matched_file)
-                        emb.image_path = f"data/student_faces/{student.roll_number}/{matched_file}"
-                        db.commit()
 
     if not abs_path or not os.path.isfile(abs_path):
         # Check by filename inside student dataset directory
@@ -1600,10 +1671,15 @@ def admin_delete_student_photo(
     else:
         # Delete by filename
         deleted_file = delete_student_photo_file(photo_ref, student.roll_number)
-        # Also delete any embedding referencing this file
+        # Also delete any embedding referencing this file (including prefixed legacy paths)
         embs = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student_id).all()
+        clean_ref = os.path.basename(photo_ref)
         for e in embs:
-            if e.image_path and os.path.basename(e.image_path) == photo_ref:
+            path_val = (e.image_path or "").strip()
+            for pfx in ("upload:", "folder:", "admin:", "admin_folder:"):
+                if path_val.startswith(pfx):
+                    path_val = path_val[len(pfx):]
+            if path_val and os.path.basename(path_val) == clean_ref:
                 db.delete(e)
                 deleted_emb = True
                 target_emb_id = e.id

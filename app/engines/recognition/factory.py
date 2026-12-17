@@ -20,6 +20,10 @@ class HeadlessArcFaceRecognitionEngine(BaseRecognitionEngine):
         return "scrfd_arcface"
 
     @property
+    def is_available(self) -> bool:
+        return bool(self.__dict__.get("detect_faces") or self.__dict__.get("recognize_image"))
+
+    @property
     def embedding_dimension(self) -> int:
         return 512
 
@@ -73,6 +77,10 @@ class HeadlessDlibRecognitionEngine(BaseRecognitionEngine):
     @property
     def engine_name(self) -> str:
         return "dlib"
+
+    @property
+    def is_available(self) -> bool:
+        return bool(self.__dict__.get("detect_faces") or self.__dict__.get("recognize_image"))
 
     @property
     def embedding_dimension(self) -> int:

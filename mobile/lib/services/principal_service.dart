@@ -480,7 +480,9 @@ class PrincipalService extends ChangeNotifier {
 
   Future<bool> markNotificationRead(int notifId) async {
     final idx = _notifications.indexWhere((n) => n['id'] == notifId);
-    if (idx != -1 && _notifications[idx]['is_read'] != true) {
+    final bool wasUnread = idx != -1 && _notifications[idx]['is_read'] != true;
+    final prevUnread = _unreadNotifications;
+    if (wasUnread) {
       _notifications[idx]['is_read'] = true;
       if (_unreadNotifications > 0) _unreadNotifications--;
       notifyListeners();
@@ -489,11 +491,18 @@ class PrincipalService extends ChangeNotifier {
       await _apiClient.post('/api/v1/principal/notifications/$notifId/read');
       return true;
     } catch (e) {
+      if (wasUnread && idx != -1) {
+        _notifications[idx]['is_read'] = false;
+        _unreadNotifications = prevUnread;
+        notifyListeners();
+      }
       return false;
     }
   }
 
   Future<bool> markAllNotificationsRead() async {
+    final prevReadStates = _notifications.map((n) => n['is_read']).toList();
+    final prevUnread = _unreadNotifications;
     for (final n in _notifications) {
       n['is_read'] = true;
     }
@@ -503,6 +512,11 @@ class PrincipalService extends ChangeNotifier {
       await _apiClient.post('/api/v1/principal/notifications/read-all');
       return true;
     } catch (e) {
+      for (int i = 0; i < _notifications.length && i < prevReadStates.length; i++) {
+        _notifications[i]['is_read'] = prevReadStates[i];
+      }
+      _unreadNotifications = prevUnread;
+      notifyListeners();
       return false;
     }
   }

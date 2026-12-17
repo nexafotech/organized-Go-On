@@ -106,6 +106,8 @@ class ActiveClassSlot {
   final String? originalFacultyName;
   final String? substituteFacultyName;
   final int? substitutionId;
+  final int? sessionId;
+  final String? sessionStatus;
 
   ActiveClassSlot({
     required this.timetableEntryId,
@@ -127,6 +129,8 @@ class ActiveClassSlot {
     this.originalFacultyName,
     this.substituteFacultyName,
     this.substitutionId,
+    this.sessionId,
+    this.sessionStatus,
   });
 
   factory ActiveClassSlot.fromJson(Map<String, dynamic> json) {
@@ -150,6 +154,8 @@ class ActiveClassSlot {
       originalFacultyName: json['original_faculty_name'] as String?,
       substituteFacultyName: json['substitute_faculty_name'] as String?,
       substitutionId: json['substitution_id'] as int?,
+      sessionId: json['session_id'] as int?,
+      sessionStatus: json['session_status'] as String?,
     );
   }
 }

@@ -302,6 +302,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen>
       backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: colors.hero,
+        foregroundColor: colors.onHero,
+        iconTheme: IconThemeData(color: colors.onHero),
         elevation: 0,
         title: Row(
           mainAxisSize: MainAxisSize.min,

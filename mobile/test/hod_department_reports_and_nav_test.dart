@@ -620,15 +620,16 @@ void main() {
           expect(navBar, findsOneWidget);
           expect(find.descendant(of: navBar, matching: find.text('Overview')), findsOneWidget);
           expect(find.descendant(of: navBar, matching: find.text('Students')), findsOneWidget);
+          expect(find.descendant(of: navBar, matching: find.text('My Teaching')), findsOneWidget);
           expect(find.descendant(of: navBar, matching: find.text('Timetable')), findsOneWidget);
           expect(find.descendant(of: navBar, matching: find.text('Substitute')), findsOneWidget);
           expect(find.descendant(of: navBar, matching: find.text('Support')), findsNothing);
 
-          // Profile menu must include Export Department Reports, My Teaching, and Support on both mobile & desktop
+          // Profile menu must include Export Department Reports and Support (no duplicate My Teaching)
           await tester.tap(find.byTooltip('Profile & Settings'));
           await tester.pumpAndSettle();
           expect(find.text('Export Department Reports'), findsOneWidget);
-          expect(find.text('My Teaching'), findsOneWidget);
+          expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.text('My Teaching')), findsNothing);
           expect(find.text('Support'), findsOneWidget);
 
           // 1. Open Support from Profile menu
@@ -639,15 +640,13 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
 
-          // 2. Open My Teaching -> Weekly Schedule renders WeeklyMatrixTimetableView (entire week grid)
-          await tester.tap(find.byTooltip('Profile & Settings'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('My Teaching'));
+          // 2. Open My Teaching from bottom NavigationBar -> Weekly Schedule renders WeeklyMatrixTimetableView
+          await tester.tap(find.descendant(of: navBar, matching: find.text('My Teaching')));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Weekly Schedule'));
           await tester.pumpAndSettle();
           expect(find.byType(WeeklyMatrixTimetableView), findsOneWidget);
-          await tester.pageBack();
+          await tester.tap(find.descendant(of: navBar, matching: find.text('Overview')));
           await tester.pumpAndSettle();
 
           // 3. Open Export Department Reports -> opens dedicated HodDepartmentReportsScreen page
