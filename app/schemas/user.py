@@ -2,9 +2,9 @@ from pydantic import BaseModel, EmailStr
 from typing import Optional
 
 class FacultyCreate(BaseModel):
-    username: str
-    email: EmailStr
-    employee_id: str
+    username: Optional[str] = None
+    email: Optional[EmailStr] = None
+    employee_id: Optional[str] = None
     full_name: str
     password: Optional[str] = None
     generate_temporary: bool = False
@@ -101,6 +101,10 @@ class PasswordResetResponse(BaseModel):
     message: str
     temporary_password: Optional[str] = None
     force_password_change: bool = True
+    user_id: Optional[int] = None
+    username: Optional[str] = None
+    login_identifier: Optional[str] = None
+    full_name: Optional[str] = None
 
 class CapacityItem(BaseModel):
     current: int

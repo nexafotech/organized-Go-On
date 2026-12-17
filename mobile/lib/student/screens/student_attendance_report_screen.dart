@@ -8,19 +8,25 @@ import '../../widgets/widgets.dart';
 
 class StudentAttendanceReportScreen extends StatefulWidget {
   final bool showAppBar;
-  const StudentAttendanceReportScreen({Key? key, this.showAppBar = true}) : super(key: key);
+  final String? initialDate;
+  const StudentAttendanceReportScreen({
+    Key? key,
+    this.showAppBar = true,
+    this.initialDate,
+  }) : super(key: key);
 
   @override
-  State<StudentAttendanceReportScreen> createState() => _StudentAttendanceReportScreenState();
+  State<StudentAttendanceReportScreen> createState() =>
+      _StudentAttendanceReportScreenState();
 }
 
 enum AttendanceColorMode {
-  sapphire,    // Signature Sapphire Indigo & Electric Azure (#4F46E5 / #38BDF8)
-  spectrum,    // 7 distinct luxury jewel tones (Indigo, Azure, Violet, Teal, Jade, Magenta, Cobalt)
+  sapphire, // Signature Sapphire Indigo & Electric Azure (#4F46E5 / #38BDF8)
+  spectrum, // 7 distinct luxury jewel tones (Indigo, Azure, Violet, Teal, Jade, Magenta, Cobalt)
   smartHealth, // Attendance Health Tiers (≥85% Mint Green, 75-84% Electric Ocean Azure, <75% Rose Warning)
-  cyan,        // Electric Ice Cyan & Sky Blue (#0284C7 / #38BDF8)
-  emerald,     // Fresh Mint Emerald (#059669 / #34D399)
-  amber,       // Radiant Warm Honey Gold (#F59E0B / #FDE68A)
+  cyan, // Electric Ice Cyan & Sky Blue (#0284C7 / #38BDF8)
+  emerald, // Fresh Mint Emerald (#059669 / #34D399)
+  amber, // Radiant Warm Honey Gold (#F59E0B / #FDE68A)
 }
 
 class SubjectColorTheme {
@@ -324,7 +330,8 @@ class SubjectColorTheme {
   }
 }
 
-class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportScreen> {
+class _StudentAttendanceReportScreenState
+    extends State<StudentAttendanceReportScreen> {
   int? _selectedSubjectId;
   AttendanceColorMode _colorMode = AttendanceColorMode.sapphire;
   bool _showOverallAttendance = false;
@@ -333,12 +340,17 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
   @override
   void initState() {
     super.initState();
+    final initDt = widget.initialDate?.trim();
+    if (initDt != null && initDt.isNotEmpty) {
+      _selectedDate = initDt;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshData();
     });
   }
 
-  DateWiseEntryModel? _resolveActiveDailyEntry(List<DateWiseEntryModel> dateWise) {
+  DateWiseEntryModel? _resolveActiveDailyEntry(
+      List<DateWiseEntryModel> dateWise) {
     if (dateWise.isEmpty) return null;
 
     if (_selectedDate != null) {
@@ -364,10 +376,25 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     try {
       final parts = dateStr.split('-');
       if (parts.length == 3) {
-        final dt = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+        final dt = DateTime(
+            int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
         final now = DateTime.now();
-        final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        final isToday =
+            dt.year == now.year && dt.month == now.month && dt.day == now.day;
+        const months = [
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec'
+        ];
         const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         final weekday = weekdays[dt.weekday - 1];
         final month = months[dt.month - 1];
@@ -384,7 +411,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
       studentService.fetchStudentSummary(),
       studentService.fetchSubjects(),
       studentService.fetchTimetable(),
-      studentService.fetchAttendanceReportFiltered(subjectId: _selectedSubjectId),
+      studentService.fetchAttendanceReportFiltered(
+          subjectId: _selectedSubjectId),
     ]);
   }
 
@@ -405,21 +433,67 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     // 1. Resolve matching timetable item or fallback to period schedule
     TimetableItemModel? matchedTt;
     for (final tt in timetable) {
-      if ((tt.subjectCode != null && tt.subjectCode!.trim().toUpperCase() == sub.subjectCode.trim().toUpperCase()) ||
-          (tt.subjectName != null && tt.subjectName!.trim().toUpperCase() == sub.subjectName.trim().toUpperCase())) {
+      if ((tt.subjectCode != null &&
+              tt.subjectCode!.trim().toUpperCase() ==
+                  sub.subjectCode.trim().toUpperCase()) ||
+          (tt.subjectName != null &&
+              tt.subjectName!.trim().toUpperCase() ==
+                  sub.subjectName.trim().toUpperCase())) {
         matchedTt = tt;
         break;
       }
     }
 
     const defaultSlots = [
-      {'num': 1, 'start': '08:45 AM', 'end': '09:40 AM', 'startM': 525, 'endM': 580},
-      {'num': 2, 'start': '09:40 AM', 'end': '10:35 AM', 'startM': 580, 'endM': 635},
-      {'num': 3, 'start': '10:55 AM', 'end': '11:50 AM', 'startM': 655, 'endM': 710},
-      {'num': 4, 'start': '11:50 AM', 'end': '12:45 PM', 'startM': 710, 'endM': 765},
-      {'num': 5, 'start': '01:45 PM', 'end': '02:40 PM', 'startM': 825, 'endM': 880},
-      {'num': 6, 'start': '02:40 PM', 'end': '03:30 PM', 'startM': 880, 'endM': 930},
-      {'num': 7, 'start': '03:30 PM', 'end': '04:20 PM', 'startM': 930, 'endM': 980},
+      {
+        'num': 1,
+        'start': '08:45 AM',
+        'end': '09:40 AM',
+        'startM': 525,
+        'endM': 580
+      },
+      {
+        'num': 2,
+        'start': '09:40 AM',
+        'end': '10:35 AM',
+        'startM': 580,
+        'endM': 635
+      },
+      {
+        'num': 3,
+        'start': '10:55 AM',
+        'end': '11:50 AM',
+        'startM': 655,
+        'endM': 710
+      },
+      {
+        'num': 4,
+        'start': '11:50 AM',
+        'end': '12:45 PM',
+        'startM': 710,
+        'endM': 765
+      },
+      {
+        'num': 5,
+        'start': '01:45 PM',
+        'end': '02:40 PM',
+        'startM': 825,
+        'endM': 880
+      },
+      {
+        'num': 6,
+        'start': '02:40 PM',
+        'end': '03:30 PM',
+        'startM': 880,
+        'endM': 930
+      },
+      {
+        'num': 7,
+        'start': '03:30 PM',
+        'end': '04:20 PM',
+        'startM': 930,
+        'endM': 980
+      },
     ];
     final slotIndex = index % defaultSlots.length;
     final defaultSlot = defaultSlots[slotIndex];
@@ -451,9 +525,11 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: AppSpacing.md),
+      margin:
+          const EdgeInsets.symmetric(vertical: 6, horizontal: AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.isDark ? colors.glassSurfaceStrong : const Color(0xFFEFF3F8),
+        color:
+            colors.isDark ? colors.glassSurfaceStrong : const Color(0xFFEFF3F8),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: colors.isDark
@@ -516,7 +592,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 if (!liveStatusText.contains('Completed')) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 9, vertical: 3.5),
                     decoration: BoxDecoration(
                       color: liveBadgeColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
@@ -580,9 +657,12 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                       ),
                       const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: colors.isDark ? theme.surfaceTint : const Color(0xFFFFFFFF),
+                          color: colors.isDark
+                              ? theme.surfaceTint
+                              : const Color(0xFFFFFFFF),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: colors.isDark
@@ -639,12 +719,14 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                           decoration: BoxDecoration(
                             color: colors.isDark
                                 ? colors.surfaceElevated
-                                : const Color(0xFFE2E8F0).withValues(alpha: 0.8),
+                                : const Color(0xFFE2E8F0)
+                                    .withValues(alpha: 0.8),
                             borderRadius: BorderRadius.circular(100),
                             border: Border.all(
                               color: colors.isDark
                                   ? Colors.white.withValues(alpha: 0.06)
-                                  : const Color(0xFFCBD5E1).withValues(alpha: 0.6),
+                                  : const Color(0xFFCBD5E1)
+                                      .withValues(alpha: 0.6),
                               width: 0.8,
                             ),
                           ),
@@ -668,7 +750,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                               borderRadius: BorderRadius.circular(100),
                               boxShadow: [
                                 BoxShadow(
-                                  color: theme.primary.withValues(alpha: colors.isDark ? 0.45 : 0.32),
+                                  color: theme.primary.withValues(
+                                      alpha: colors.isDark ? 0.45 : 0.32),
                                   blurRadius: 10,
                                   offset: const Offset(0, 2),
                                   spreadRadius: 0.5,
@@ -686,7 +769,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                                   color: Colors.white.withValues(alpha: 0.92),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.white.withValues(alpha: 0.8),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.8),
                                       blurRadius: 4,
                                     ),
                                   ],
@@ -704,7 +788,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                         Text(
                           '0%',
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                             color: colors.textMuted.withValues(alpha: 0.75),
                           ),
@@ -712,7 +796,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                         Text(
                           '100%',
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                             color: colors.textMuted.withValues(alpha: 0.75),
                           ),
@@ -757,7 +841,9 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
         color: colors.isDark ? theme.surfaceTint : const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colors.isDark ? theme.primary.withValues(alpha: 0.45) : const Color(0xFFC7D7E8),
+          color: colors.isDark
+              ? theme.primary.withValues(alpha: 0.45)
+              : const Color(0xFFC7D7E8),
           width: 1.2,
         ),
         boxShadow: [
@@ -842,28 +928,40 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: !_showOverallAttendance ? colors.primary : Colors.transparent,
+                    color: !_showOverallAttendance
+                        ? colors.primary
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.today_rounded,
-                          size: 14,
-                          color: !_showOverallAttendance ? colors.onPrimary : colors.textMuted,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.today_rounded,
+                              size: 14,
+                              color: !_showOverallAttendance
+                                  ? colors.onPrimary
+                                  : colors.textMuted,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Daily Attendance',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: !_showOverallAttendance
+                                    ? colors.onPrimary
+                                    : colors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Daily Attendance',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: !_showOverallAttendance ? colors.onPrimary : colors.textSecondary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -879,28 +977,40 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: _showOverallAttendance ? colors.primary : Colors.transparent,
+                    color: _showOverallAttendance
+                        ? colors.primary
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.insights_rounded,
-                          size: 14,
-                          color: _showOverallAttendance ? colors.onPrimary : colors.textMuted,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.insights_rounded,
+                              size: 14,
+                              color: _showOverallAttendance
+                                  ? colors.onPrimary
+                                  : colors.textMuted,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Overall Attendance',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _showOverallAttendance
+                                    ? colors.onPrimary
+                                    : colors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Overall Attendance',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _showOverallAttendance ? colors.onPrimary : colors.textSecondary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -921,7 +1031,8 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             child: AttendanceSummaryCard(
               title: 'OVERALL ATTENDANCE',
-              subtitle: 'Min Requirement: ${summary.minimumRequired.toStringAsFixed(0)}%',
+              subtitle:
+                  'Min Requirement: ${summary.minimumRequired.toStringAsFixed(0)}%',
               icon: Icons.insights_rounded,
               percentage: summary.percentage,
               total: summary.total,
@@ -950,11 +1061,20 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     final effectiveDate = _selectedDate ?? (activeDaily?.date ?? todayStr);
     final dateLabel = _formatDateLabel(effectiveDate);
     final dt = DateTime.tryParse(effectiveDate) ?? now;
-    final isToday = dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    final isToday =
+        dt.year == now.year && dt.month == now.month && dt.day == now.day;
     final isFuture = dt.isAfter(DateTime(now.year, now.month, now.day));
 
     // Resolve scheduled teaching periods for this day of week from timetable
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
     final targetDay = days[dt.weekday - 1];
     final studentService = Provider.of<StudentService>(context, listen: false);
     final dayTimetable = studentService.timetable.where((t) {
@@ -967,26 +1087,29 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
         ? 0
         : (dayTimetable.isNotEmpty ? dayTimetable.length : 7);
 
-    int dayPresent = 0;
-    int dayAbsent = 0;
-    int dayOd = 0;
-    int recordedTotal = 0;
-
+    // Build period status map deduplicated by periodNumber
+    final Map<int, String> periodStatusMap = {};
     if (activeDaily != null) {
       for (final p in activeDaily.periods) {
-        final st = p.status.toUpperCase();
-        if (st == 'PRESENT' || st == 'P') {
-          dayPresent++;
-          recordedTotal++;
-        } else if (st == 'ABSENT' || st == 'A') {
-          dayAbsent++;
-          recordedTotal++;
-        } else if (st == 'OD') {
-          dayOd++;
-          recordedTotal++;
+        if (p.periodNumber != null && p.periodNumber! > 0) {
+          final st = p.status.toUpperCase();
+          if (st == 'PRESENT' || st == 'P') {
+            periodStatusMap[p.periodNumber!] = 'PRESENT';
+          } else if (st == 'ABSENT' || st == 'A') {
+            periodStatusMap[p.periodNumber!] = 'ABSENT';
+          } else if (st == 'OD') {
+            periodStatusMap[p.periodNumber!] = 'OD';
+          }
         }
       }
     }
+
+    final int dayPresent =
+        periodStatusMap.values.where((s) => s == 'PRESENT').length;
+    final int dayAbsent =
+        periodStatusMap.values.where((s) => s == 'ABSENT').length;
+    final int dayOd = periodStatusMap.values.where((s) => s == 'OD').length;
+    final int recordedTotal = periodStatusMap.length;
 
     final double dayPercentage;
     final String dayStatus;
@@ -1001,19 +1124,26 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
       dayPercentage = 0.0;
       dayAlertMessage = isToday
           ? 'No attendance recorded yet today.'
-          : (isFuture ? 'Classes have not yet begun for this date.' : 'No attendance recorded for this date.');
+          : (isFuture
+              ? 'Classes have not yet begun for this date.'
+              : 'No attendance recorded for this date.');
     } else if (recordedTotal < scheduledTeachingPeriods) {
       dayStatus = 'PARTIAL';
-      dayPercentage = ((dayPresent + dayOd) / recordedTotal * 100.0).clamp(0.0, 100.0);
+      dayPercentage =
+          ((dayPresent + dayOd) / recordedTotal * 100.0).clamp(0.0, 100.0);
       dayAlertMessage =
           'Provisional: ${dayPresent + dayOd} attended of $recordedTotal recorded (${scheduledTeachingPeriods - recordedTotal} pending).';
     } else {
-      dayPercentage = ((dayPresent + dayOd) / scheduledTeachingPeriods * 100.0).clamp(0.0, 100.0);
+      dayPercentage = ((dayPresent + dayOd) / scheduledTeachingPeriods * 100.0)
+          .clamp(0.0, 100.0);
       if (dayAbsent == 0) {
         dayStatus = (dayPresent + dayOd) > 0 ? 'FULL DAY' : 'OK';
-        dayAlertMessage = 'Full Attendance: All $scheduledTeachingPeriods scheduled periods attended.';
+        dayAlertMessage =
+            'Full Attendance: All $scheduledTeachingPeriods scheduled periods attended.';
       } else {
-        dayStatus = dayPercentage >= (summary?.minimumRequired ?? 75.0) ? 'OK' : 'CRITICAL';
+        dayStatus = dayPercentage >= (summary?.minimumRequired ?? 75.0)
+            ? 'OK'
+            : 'CRITICAL';
         dayAlertMessage =
             'Finalized: ${dayPresent + dayOd} of $scheduledTeachingPeriods periods attended ($dayAbsent absent).';
       }
@@ -1083,13 +1213,15 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
               decoration: BoxDecoration(
                 color: colors.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                border:
+                    Border.all(color: colors.primary.withValues(alpha: 0.25)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.calendar_month_rounded, size: 14, color: colors.primary),
+                  Icon(Icons.calendar_month_rounded,
+                      size: 14, color: colors.primary),
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(
@@ -1193,143 +1325,161 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
 
     final Widget bodyContent = studentService.isLoading && summary == null
         ? const Center(child: CircularProgressIndicator())
-        : RefreshIndicator(
+        : studentService.isNetworkError && summary == null
+            ? ServerConnectionFailureView(
+                isFullScreen: false,
+                onRetry: _refreshData,
+              )
+            : RefreshIndicator(
             color: colors.primary,
-              backgroundColor: colors.surface,
-              onRefresh: _refreshData,
-              child: Stack(
-                children: [
-                  AppScaffold.buildLiquidAmbientCanvas(context),
-                  SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Student Info Header (Apple VisionOS Profile Card)
-                        if (summary != null)
-                          Container(
-                            margin: const EdgeInsets.fromLTRB(AppSpacing.md, 4, AppSpacing.md, 0),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: colors.glassSurfaceStrong,
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: colors.glassBorderStrong,
-                                width: 1.2,
-                              ),
-                              boxShadow: AppGlass.shadow,
+            backgroundColor: colors.surface,
+            onRefresh: _refreshData,
+            child: Stack(
+              children: [
+                AppScaffold.buildLiquidAmbientCanvas(context),
+                SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Student Info Header (Apple VisionOS Profile Card)
+                      if (summary != null)
+                        Container(
+                          margin: const EdgeInsets.fromLTRB(
+                              AppSpacing.md, 4, AppSpacing.md, 0),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: colors.glassSurfaceStrong,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: colors.glassBorderStrong,
+                              width: 1.2,
                             ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: colors.isDark
-                                          ? const [
-                                              Color(0xFF2E2A3C),
-                                              Color(0xFF1E1C27),
-                                            ]
-                                          : const [
-                                              Color(0xFF2B1A13),
-                                              Color(0xFF4A2E20),
-                                            ],
-                                    ),
-                                    border: colors.isDark ? Border.all(color: colors.glassBorderStrong, width: 1.2) : null,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.25),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
+                            boxShadow: AppGlass.shadow,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: colors.isDark
+                                        ? const [
+                                            Color(0xFF2E2A3C),
+                                            Color(0xFF1E1C27),
+                                          ]
+                                        : const [
+                                            Color(0xFF2B1A13),
+                                            Color(0xFF4A2E20),
+                                          ],
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      summary.fullName.isNotEmpty ? summary.fullName[0].toUpperCase() : 'A',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        color: colors.isDark ? colors.textPrimary : const Color(0xFFFFF8F0),
-                                        fontSize: 18,
-                                      ),
+                                  border: colors.isDark
+                                      ? Border.all(
+                                          color: colors.glassBorderStrong,
+                                          width: 1.2)
+                                      : null,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.25),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
+                                child: Center(
                                   child: Text(
-                                    summary.fullName,
+                                    summary.fullName.isNotEmpty
+                                        ? summary.fullName[0].toUpperCase()
+                                        : 'A',
                                     style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      color: colors.textPrimary,
-                                      letterSpacing: -0.3,
+                                      fontWeight: FontWeight.w900,
+                                      color: colors.isDark
+                                          ? colors.textPrimary
+                                          : const Color(0xFFFFF8F0),
+                                      fontSize: 18,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  summary.fullName,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.textPrimary,
+                                    letterSpacing: -0.3,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      const SizedBox(height: 12),
+
+                      // Attendance Summary Card (Daily Attendance by default, Overall on switch)
+                      _buildAttendanceHeroCard(colors, summary, dateWise),
+
+                      const SizedBox(height: 12),
+
+                      // Daily Schedule Breakdown (Target Reference UI) or Subject Cards if viewing Overall Attendance
+                      if (!_showOverallAttendance)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md),
+                          child: DailyScheduleCard(
+                            entry: activeDaily,
+                            timetable: studentService.timetable,
+                            subjects: subjects,
+                            dateLabel: dateLabel,
+                            selectedDate: DateTime.tryParse(effectiveDate),
+                          ),
+                        )
+                      else if (subjects.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xxl),
+                          child: Center(
+                            child: Text(
+                              'No subject attendance data available.',
+                              style: TextStyle(color: colors.textSecondary),
                             ),
                           ),
+                        )
+                      else
+                        ...subjects.asMap().entries.map((entry) {
+                          return _buildSubjectCard(
+                            entry.value,
+                            entry.key,
+                            studentService.timetable,
+                          );
+                        }),
 
-                        const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
 
-                        // Attendance Summary Card (Daily Attendance by default, Overall on switch)
-                        _buildAttendanceHeroCard(colors, summary, dateWise),
-
-                        const SizedBox(height: 12),
-
-                        // Daily Schedule Breakdown (Target Reference UI) or Subject Cards if viewing Overall Attendance
-                        if (!_showOverallAttendance)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                            child: DailyScheduleCard(
-                              entry: activeDaily,
-                              timetable: studentService.timetable,
-                              subjects: subjects,
-                              dateLabel: dateLabel,
-                              selectedDate: DateTime.tryParse(effectiveDate),
-                            ),
-                          )
-                        else if (subjects.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(AppSpacing.xxl),
-                            child: Center(
-                              child: Text(
-                                'No subject attendance data available.',
-                                style: TextStyle(color: colors.textSecondary),
-                              ),
-                            ),
-                          )
-                        else
-                          ...subjects.asMap().entries.map((entry) {
-                            return _buildSubjectCard(
-                              entry.value,
-                              entry.key,
-                              studentService.timetable,
-                            );
-                          }),
-
-                        const SizedBox(height: AppSpacing.md),
-
-                        // Attendance Legend
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                          child: AttendanceLegend(isStudent: true),
-                        ),
-                        // Adequate bottom clearance ensuring content scrolls completely above floating navigation bar
-                        const SizedBox(height: 110),
-                      ],
-                    ),
+                      // Attendance Legend
+                      const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                        child: AttendanceLegend(isStudent: true),
+                      ),
+                      // Adequate bottom clearance ensuring content scrolls completely above floating navigation bar
+                      const SizedBox(height: 110),
+                    ],
                   ),
-                ],
-              ),
-            );
+                ),
+              ],
+            ),
+          );
 
     if (!widget.showAppBar) {
       return bodyContent;

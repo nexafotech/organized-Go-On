@@ -19,7 +19,9 @@ class HighConfidenceMatch {
       rollNumber: json['roll_number'] as String? ?? '',
       fullName: (json['full_name'] ?? json['name']) as String? ?? '',
       distance: (json['distance'] as num?)?.toDouble() ?? 0.0,
-      confidence: (json['confidence'] ?? json['derived_score'] as num?)?.toDouble() ?? 0.0,
+      confidence:
+          (json['confidence'] ?? json['derived_score'] as num?)?.toDouble() ??
+              0.0,
     );
   }
 }
@@ -45,7 +47,9 @@ class CandidateStudent {
       rollNumber: json['roll_number'] as String? ?? '',
       fullName: (json['full_name'] ?? json['name']) as String? ?? '',
       distance: (json['distance'] as num?)?.toDouble() ?? 0.0,
-      confidence: (json['confidence'] ?? json['derived_score'] as num?)?.toDouble() ?? 0.0,
+      confidence:
+          (json['confidence'] ?? json['derived_score'] as num?)?.toDouble() ??
+              0.0,
     );
   }
 }
@@ -117,7 +121,8 @@ class RecognitionResultModel {
     }
 
     // 4. Fallback from results array if list fields were not present/empty
-    if (json['results'] is List && (highList.isEmpty && uncertainList.isEmpty)) {
+    if (json['results'] is List &&
+        (highList.isEmpty && uncertainList.isEmpty)) {
       final results = json['results'] as List;
       for (var r in results) {
         if (r is Map<String, dynamic>) {

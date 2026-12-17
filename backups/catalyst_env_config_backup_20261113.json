@@ -1,0 +1,12 @@
+{
+  "project_id": "80167000000041010",
+  "org_id": "60091639007",
+  "production_appsail_url": "https://goonapi.catalystappsail.in",
+  "development_appsail_url": "https://goonapp.development.catalystappsail.in",
+  "backup_timestamp": "2026-11-13T11:09:00+05:30",
+  "records": {
+    "users": 218,
+    "students": 179,
+    "attendance_records": 3409
+  }
+}

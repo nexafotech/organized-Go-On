@@ -37,7 +37,8 @@ class FakeAuthService extends ChangeNotifier implements AuthService {
   @override
   bool get sessionExpired => _mockSessionExpired;
   @override
-  bool get isNetworkError => _mockErrorMessage != null && !_mockSessionExpired && _mockUser == null;
+  bool get isNetworkError =>
+      _mockErrorMessage != null && !_mockSessionExpired && _mockUser == null;
 
   void configure({
     UserModel? user,
@@ -131,7 +132,9 @@ void main() {
   }
 
   group('Adaptive Splash Screen Visual & Theme Verification', () {
-    testWidgets('Renders clean light splash image and white background in light mode', (tester) async {
+    testWidgets(
+        'Renders clean light splash image and white background in light mode',
+        (tester) async {
       fakeAuth.configure(user: null); // logged out
 
       await tester.pumpWidget(createSplashWidget(themeMode: ThemeMode.light));
@@ -149,7 +152,9 @@ void main() {
       expect(imageWidget.fit, BoxFit.contain);
     });
 
-    testWidgets('Renders dark splash image and obsidian dark background in dark mode', (tester) async {
+    testWidgets(
+        'Renders dark splash image and obsidian dark background in dark mode',
+        (tester) async {
       fakeAuth.configure(user: null);
 
       await tester.pumpWidget(createSplashWidget(themeMode: ThemeMode.dark));
@@ -167,7 +172,9 @@ void main() {
       expect(imageWidget.fit, BoxFit.contain);
     });
 
-    testWidgets('Adaptive layout adapts across different device sizes without overflow', (tester) async {
+    testWidgets(
+        'Adaptive layout adapts across different device sizes without overflow',
+        (tester) async {
       fakeAuth.configure(user: null);
 
       // Test small phone size (360 x 640)
@@ -204,7 +211,9 @@ void main() {
       expect(fakeAuth.restoreSessionCallCount, 1);
     });
 
-    testWidgets('Authenticated student routes directly to StudentDashboardScreen', (tester) async {
+    testWidgets(
+        'Authenticated student routes directly to StudentDashboardScreen',
+        (tester) async {
       final student = UserModel(
         id: 10,
         username: '23CS01',
@@ -224,7 +233,9 @@ void main() {
       expect(fakeAuth.restoreSessionCallCount, 1);
     });
 
-    testWidgets('Authenticated faculty routes directly to FacultyDashboardScreen', (tester) async {
+    testWidgets(
+        'Authenticated faculty routes directly to FacultyDashboardScreen',
+        (tester) async {
       final faculty = UserModel(
         id: 20,
         username: 'FAC01',
@@ -245,7 +256,8 @@ void main() {
       expect(fakeAuth.restoreSessionCallCount, 1);
     });
 
-    testWidgets('Authenticated administrator routes to AdminStudentFaceScreen', (tester) async {
+    testWidgets('Authenticated administrator routes to AdminStudentFaceScreen',
+        (tester) async {
       final admin = UserModel(
         id: 1,
         username: 'ADMIN01',
@@ -265,8 +277,10 @@ void main() {
       expect(fakeAuth.restoreSessionCallCount, 1);
     });
 
-    testWidgets('Expired session routes securely to LoginScreen', (tester) async {
-      fakeAuth.configure(user: null, sessionExpired: true, hasStoredToken: true);
+    testWidgets('Expired session routes securely to LoginScreen',
+        (tester) async {
+      fakeAuth.configure(
+          user: null, sessionExpired: true, hasStoredToken: true);
 
       await tester.pumpWidget(createSplashWidget());
       await tester.pump();
@@ -277,10 +291,13 @@ void main() {
       expect(fakeAuth.restoreSessionCallCount, 1);
     });
 
-    testWidgets('Network failure with stored session displays retry banner without loop or session wipe', (tester) async {
+    testWidgets(
+        'Network failure with stored session displays retry banner without loop or session wipe',
+        (tester) async {
       fakeAuth.configure(
         user: null,
-        errorMessage: 'Unable to reach the server. Check your connection or server address.',
+        errorMessage:
+            "We're temporarily unable to connect. Please try again shortly.",
         sessionExpired: false,
         hasStoredToken: true,
       );
@@ -289,14 +306,14 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      // Must remain on SplashScreen and show retry banner
+      // Must remain on SplashScreen and show clean connection failure view
       expect(find.byType(SplashScreen), findsOneWidget);
-      expect(find.text('Unable to reach the server. Check your connection or server address.'), findsOneWidget);
+      expect(find.text('Unable to Connect'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Go to Sign In'), findsOneWidget);
+      expect(find.text('Back to Login'), findsOneWidget);
 
-      // Tapping "Go to Sign In" takes user to LoginScreen
-      await tester.tap(find.text('Go to Sign In'));
+      // Tapping "Back to Login" takes user to LoginScreen
+      await tester.tap(find.text('Back to Login'));
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
     });

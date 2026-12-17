@@ -48,7 +48,9 @@ class PeriodCard extends StatelessWidget {
         : (isLocked ? colors.glassSurfaceSubtle : colors.glassSurface);
     final gradient = isCurrent
         ? AppGlass.heroSpecularGradient
-        : (isLocked ? AppGlass.subtleSpecularGradient : AppGlass.specularGradient);
+        : (isLocked
+            ? AppGlass.subtleSpecularGradient
+            : AppGlass.specularGradient);
     final border = isCurrent
         ? Border.all(color: colors.accent.withValues(alpha: 0.38), width: 1.2)
         : Border.all(color: colors.glassBorder, width: 1.0);
@@ -77,7 +79,8 @@ class PeriodCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: badgeBg,
                       borderRadius: AppRadius.smallBorder,
@@ -102,7 +105,8 @@ class PeriodCard extends StatelessWidget {
               ),
               if (isCurrent)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: colors.heroChip,
                     borderRadius: AppRadius.pillBorder,
@@ -154,7 +158,8 @@ class PeriodCard extends StatelessWidget {
             Row(
               children: [
                 if (faculty != null) ...[
-                  Icon(Icons.person_outline_rounded, size: AppIconSize.statusChip, color: fgSub),
+                  Icon(Icons.person_outline_rounded,
+                      size: AppIconSize.statusChip, color: fgSub),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
@@ -170,7 +175,8 @@ class PeriodCard extends StatelessWidget {
                     child: Text('•', style: TextStyle(color: fgSub)),
                   ),
                 if (room != null) ...[
-                  Icon(Icons.room_outlined, size: AppIconSize.statusChip, color: fgSub),
+                  Icon(Icons.room_outlined,
+                      size: AppIconSize.statusChip, color: fgSub),
                   const SizedBox(width: 4),
                   Text(
                     room!,

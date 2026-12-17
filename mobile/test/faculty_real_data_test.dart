@@ -77,7 +77,9 @@ class RealDataMockFaculty extends ChangeNotifier implements FacultyService {
 }
 
 void main() {
-  testWidgets('FacultyDashboardScreen renders with real faculty data on 1024x489 viewport', (tester) async {
+  testWidgets(
+      'FacultyDashboardScreen renders with real faculty data on 1024x489 viewport',
+      (tester) async {
     await tester.binding.setSurfaceSize(const Size(1024, 489));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -100,11 +102,27 @@ void main() {
 
     expect(find.text('Faculty Dashboard'), findsOneWidget);
     expect(find.text('Welcome Back!'), findsOneWidget);
-    expect(find.text('Mathu T'), findsOneWidget);
-    expect(find.text('Current Scheduled Slot'), findsOneWidget);
-    expect(find.text('NO ACTIVE CLASS'), findsOneWidget);
+    expect(find.text('Mathu T'), findsWidgets);
+    expect(find.text('CURRENT PERIOD'), findsOneWidget);
     expect(find.text('Attendance Reports & Matrix'), findsOneWidget);
     expect(find.text('Mark Attendance'), findsOneWidget);
-    expect(find.text('No teaching sessions scheduled for today.'), findsOneWidget);
+    final todayName = const [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ][DateTime.now().weekday - 1];
+    final hasTodayClass = mockFaculty.schedule
+        .any((s) => s.dayOfWeek.toUpperCase() == todayName.toUpperCase());
+
+    if (hasTodayClass) {
+      expect(find.text('Cloud Computing'), findsWidgets);
+    } else {
+      expect(find.text('FREE DAY'), findsOneWidget);
+      expect(find.text('No classes scheduled today'), findsOneWidget);
+    }
   });
 }

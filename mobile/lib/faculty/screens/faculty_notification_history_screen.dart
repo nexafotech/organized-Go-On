@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_tokens.dart';
@@ -27,13 +28,15 @@ class _FacultyNotificationHistoryScreenState
   @override
   void initState() {
     super.initState();
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     _hasInitialLoaded = notifService.notifications.isNotEmpty;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadNotifications();
     });
     // Periodically refresh relative time labels (e.g. 'Just now' -> '1m ago')
-    _relativeTimeRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _relativeTimeRefreshTimer =
+        Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) {
         setState(() {});
       }
@@ -47,7 +50,8 @@ class _FacultyNotificationHistoryScreenState
   }
 
   Future<void> _loadNotifications() async {
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     try {
       await notifService.fetchNotifications(_apiClient);
       await notifService.refreshUnreadCount(_apiClient);
@@ -62,12 +66,14 @@ class _FacultyNotificationHistoryScreenState
 
   Future<void> _handleMarkRead(NotificationItem item) async {
     if (item.isRead) return;
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     await notifService.markAsRead(_apiClient, item.id);
   }
 
   Future<void> _handleMarkAllRead() async {
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     final count = await notifService.markAllAsRead(_apiClient);
     if (mounted && count > 0) {
       NotificationToast.showSuccess(
@@ -78,7 +84,8 @@ class _FacultyNotificationHistoryScreenState
   }
 
   Future<void> _handleTogglePin(NotificationItem item) async {
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     if (item.isPinned) {
       final success = await notifService.unpinNotification(_apiClient, item.id);
       if (mounted && success) {
@@ -99,7 +106,8 @@ class _FacultyNotificationHistoryScreenState
   }
 
   Future<void> _handleDelete(NotificationItem item) async {
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     if (notifService.isNotificationPinned(item.id)) {
       if (mounted) {
         NotificationToast.showPinnedWarning(context);
@@ -118,13 +126,18 @@ class _FacultyNotificationHistoryScreenState
   }
 
   Future<void> _handleDeleteAllUnpinned() async {
-    final notifService = Provider.of<NotificationService>(context, listen: false);
+    final notifService =
+        Provider.of<NotificationService>(context, listen: false);
     final colors = context.colors;
 
     if (notifService.isBulkDeleting) return;
 
-    final unpinnedCount = notifService.notifications.where((n) => !n.isPinned && !n.isDeleted).length;
-    final pinnedCount = notifService.notifications.where((n) => n.isPinned && !n.isDeleted).length;
+    final unpinnedCount = notifService.notifications
+        .where((n) => !n.isPinned && !n.isDeleted)
+        .length;
+    final pinnedCount = notifService.notifications
+        .where((n) => n.isPinned && !n.isDeleted)
+        .length;
 
     if (unpinnedCount == 0) {
       if (mounted) {
@@ -161,7 +174,8 @@ class _FacultyNotificationHistoryScreenState
                   color: colors.error.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.delete_sweep_rounded, color: colors.error, size: 24),
+                child: Icon(Icons.delete_sweep_rounded,
+                    color: colors.error, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -201,7 +215,8 @@ class _FacultyNotificationHistoryScreenState
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.push_pin_rounded, size: 16, color: colors.warning),
+                    Icon(Icons.push_pin_rounded,
+                        size: 16, color: colors.warning),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -236,7 +251,8 @@ class _FacultyNotificationHistoryScreenState
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
               child: Text(
                 'Delete ($unpinnedCount)',
@@ -249,7 +265,8 @@ class _FacultyNotificationHistoryScreenState
     );
 
     if (confirmed == true && mounted) {
-      final result = await notifService.deleteAllUnpinnedNotifications(_apiClient);
+      final result =
+          await notifService.deleteAllUnpinnedNotifications(_apiClient);
       if (mounted) {
         if (result['success'] == true) {
           final deleted = result['deleted_count'] ?? unpinnedCount;
@@ -275,7 +292,8 @@ class _FacultyNotificationHistoryScreenState
     }
     final route = item.targetRoute;
     if (route != null && mounted) {
-      final notifService = Provider.of<NotificationService>(context, listen: false);
+      final notifService =
+          Provider.of<NotificationService>(context, listen: false);
       notifService.navigateForData(item.parsedData);
     }
   }
@@ -327,7 +345,8 @@ class _FacultyNotificationHistoryScreenState
 
               // Title bar with close button
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: Row(
                   children: [
                     Container(
@@ -369,7 +388,8 @@ class _FacultyNotificationHistoryScreenState
                       color: colors.textSecondary,
                       onPressed: () => Navigator.of(ctx).pop(),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                     ),
                   ],
                 ),
@@ -390,11 +410,13 @@ class _FacultyNotificationHistoryScreenState
                         children: [
                           if (isHigh)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: colors.error.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: colors.error.withValues(alpha: 0.3)),
+                                border: Border.all(
+                                    color: colors.error.withValues(alpha: 0.3)),
                               ),
                               child: Text(
                                 'HIGH PRIORITY',
@@ -407,16 +429,20 @@ class _FacultyNotificationHistoryScreenState
                             ),
                           if (item.isPinned)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: colors.warning.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: colors.warning.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                    color:
+                                        colors.warning.withValues(alpha: 0.4)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.push_pin_rounded, size: 11, color: colors.warning),
+                                  Icon(Icons.push_pin_rounded,
+                                      size: 11, color: colors.warning),
                                   const SizedBox(width: 4),
                                   Text(
                                     'PINNED',
@@ -430,24 +456,125 @@ class _FacultyNotificationHistoryScreenState
                               ),
                             ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: colors.surface,
+                              color: _getStatusBadgeColor(item.status, colors).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: colors.border.withValues(alpha: 0.2)),
+                              border: Border.all(
+                                  color: _getStatusBadgeColor(item.status, colors).withValues(alpha: 0.3)),
                             ),
                             child: Text(
-                              item.status.toUpperCase(),
+                              _formatDeliveryStatus(item.status),
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                                color: _getStatusBadgeColor(item.status, colors),
                               ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 14),
+
+                      // Faculty Attribution Card
+                      if (item.facultyName != null && item.facultyName!.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withValues(alpha: 0.15),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.person_pin_rounded,
+                                    size: 20, color: colors.primary),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Marked by Faculty',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      item.facultyName!,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    if (item.facultyEmployeeId != null &&
+                                        item.facultyEmployeeId!.isNotEmpty)
+                                      Text(
+                                        'Employee ID: ${item.facultyEmployeeId}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Stored delivery note if push failed
+                      if (item.errorMessage != null &&
+                          item.errorMessage!.isNotEmpty &&
+                          item.status.toUpperCase() == 'FAILED') ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: colors.warning.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: colors.warning.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.info_outline_rounded,
+                                  size: 16, color: colors.warning),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Delivery Note: Stored securely in your in-app notification box. Cloud push was unavailable (${item.errorMessage}).',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
 
                       // Title
                       Text(
@@ -474,11 +601,13 @@ class _FacultyNotificationHistoryScreenState
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.schedule_rounded, size: 16, color: colors.primary),
+                                Icon(Icons.schedule_rounded,
+                                    size: 16, color: colors.primary),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Standard Indian Time (IST)',
@@ -490,7 +619,8 @@ class _FacultyNotificationHistoryScreenState
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        TimezoneUtils.formatIstDateTime(item.createdAt),
+                                        TimezoneUtils.formatIstDateTime(
+                                            item.createdAt),
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -501,9 +631,11 @@ class _FacultyNotificationHistoryScreenState
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.1),
+                                    color:
+                                        colors.primary.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -523,7 +655,8 @@ class _FacultyNotificationHistoryScreenState
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  Icon(Icons.done_all_rounded, size: 14, color: colors.present),
+                                  Icon(Icons.done_all_rounded,
+                                      size: 14, color: colors.present),
                                   const SizedBox(width: 8),
                                   Text(
                                     'Read: ${TimezoneUtils.formatIstDateTime(item.readAt)}',
@@ -540,6 +673,101 @@ class _FacultyNotificationHistoryScreenState
                       ),
                       const SizedBox(height: 16),
 
+                      if (item.isForwarded) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.purple.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.forward_to_inbox_rounded, size: 18, color: Colors.purple),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Forwarded by ${item.forwardedBy ?? "Department HOD"}',
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.purple),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (item.forwardingNote != null && item.forwardingNote!.trim().isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.purple.withValues(alpha: 0.2)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'HOD NOTE / REMARKS',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: colors.textSecondary),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.forwardingNote!,
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if (item.originalSender != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Original Author: ${item.originalSender} (${item.originalSenderRole ?? "Administration"})',
+                                  style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: colors.textSecondary),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ] else if (item.messageType == 'department_message') ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: (colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: (colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)).withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.campaign_rounded, size: 22, color: colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Official Department Message',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'From: ${item.messageSenderName ?? "HOD"} (HOD — ${item.messageDepartment ?? "Department"})',
+                                      style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       // Message Body
                       Text(
                         'Message',
@@ -578,19 +806,22 @@ class _FacultyNotificationHistoryScreenState
                           },
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
                               color: channelColor.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: channelColor.withValues(alpha: 0.25)),
+                              border: Border.all(
+                                  color: channelColor.withValues(alpha: 0.25)),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.open_in_new_rounded, size: 15, color: channelColor),
+                                Icon(Icons.open_in_new_rounded,
+                                    size: 15, color: channelColor),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Linked destination: ${item.targetRoute ?? ''}',
+                                    item.targetRoute == 'student_attendance' ? 'View My Attendance Details' : 'Linked destination: ${item.targetRoute ?? ''}',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -598,7 +829,8 @@ class _FacultyNotificationHistoryScreenState
                                     ),
                                   ),
                                 ),
-                                Icon(Icons.arrow_forward_ios_rounded, size: 12, color: channelColor),
+                                Icon(Icons.arrow_forward_ios_rounded,
+                                    size: 12, color: channelColor),
                               ],
                             ),
                           ),
@@ -614,7 +846,9 @@ class _FacultyNotificationHistoryScreenState
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  border: Border(top: BorderSide(color: colors.border.withValues(alpha: 0.15))),
+                  border: Border(
+                      top: BorderSide(
+                          color: colors.border.withValues(alpha: 0.15))),
                 ),
                 child: Row(
                   children: [
@@ -624,7 +858,8 @@ class _FacultyNotificationHistoryScreenState
                           Navigator.of(ctx).pop();
                           _handleDelete(item);
                         },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon:
+                            const Icon(Icons.delete_outline_rounded, size: 18),
                         label: const Text('Delete'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: colors.error,
@@ -644,14 +879,18 @@ class _FacultyNotificationHistoryScreenState
                         _handleTogglePin(item);
                       },
                       icon: Icon(
-                        item.isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                        item.isPinned
+                            ? Icons.push_pin_outlined
+                            : Icons.push_pin_rounded,
                         size: 16,
                       ),
                       label: Text(item.isPinned ? 'Unpin' : 'Pin'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: colors.warning,
-                        side: BorderSide(color: colors.warning.withValues(alpha: 0.5)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        side: BorderSide(
+                            color: colors.warning.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -665,6 +904,45 @@ class _FacultyNotificationHistoryScreenState
         );
       },
     );
+  }
+
+
+  String _formatDeliveryStatus(String status) {
+    switch (status.toUpperCase()) {
+      case 'PROVIDER_ACCEPTED':
+      case 'FCM_ACCEPTED':
+      case 'SENT':
+        return 'PUSH DELIVERED';
+      case 'STORED':
+      case 'RECORDED':
+        return 'STORED IN-APP';
+      case 'SIMULATED':
+        return 'SIMULATED';
+      case 'DELIVERY_CONFIRMED':
+        return 'DELIVERED';
+      case 'FAILED':
+        return 'IN-APP (PUSH FAILED)';
+      default:
+        return status.toUpperCase();
+    }
+  }
+
+  Color _getStatusBadgeColor(String status, AppColors colors) {
+    switch (status.toUpperCase()) {
+      case 'PROVIDER_ACCEPTED':
+      case 'FCM_ACCEPTED':
+      case 'SENT':
+      case 'DELIVERY_CONFIRMED':
+        return colors.present;
+      case 'STORED':
+      case 'RECORDED':
+      case 'SIMULATED':
+        return colors.primary;
+      case 'FAILED':
+        return colors.warning;
+      default:
+        return colors.textSecondary;
+    }
   }
 
   String _formatTimeAgo(DateTime dt) {
@@ -721,7 +999,8 @@ class _FacultyNotificationHistoryScreenState
     final colors = context.colors;
     final notifService = Provider.of<NotificationService>(context);
 
-    final activeNotifications = notifService.notifications.where((n) => !n.isDeleted).toList();
+    final activeNotifications =
+        notifService.notifications.where((n) => !n.isDeleted).toList();
     final int allCount = activeNotifications.length;
     final int unreadCount = activeNotifications.where((n) => !n.isRead).length;
 
@@ -745,7 +1024,8 @@ class _FacultyNotificationHistoryScreenState
               if (unreadCount > 0) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: colors.primary,
                     borderRadius: BorderRadius.circular(10),
@@ -787,7 +1067,8 @@ class _FacultyNotificationHistoryScreenState
             tooltip: 'Delete all unpinned notifications',
             padding: const EdgeInsets.all(5),
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-            onPressed: notifService.isBulkDeleting ? null : _handleDeleteAllUnpinned,
+            onPressed:
+                notifService.isBulkDeleting ? null : _handleDeleteAllUnpinned,
           ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, size: 20),
@@ -824,7 +1105,7 @@ class _FacultyNotificationHistoryScreenState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Swipe: ⇦ delete • pin ⇨',
+                    'Swipe: left to delete • right to pin',
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -852,7 +1133,8 @@ class _FacultyNotificationHistoryScreenState
     );
   }
 
-  Widget _buildFilterChip(int index, String label, int count, AppColors colors) {
+  Widget _buildFilterChip(
+      int index, String label, int count, AppColors colors) {
     final isSelected = _selectedFilterIndex == index;
     return InkWell(
       onTap: () {
@@ -913,7 +1195,9 @@ class _FacultyNotificationHistoryScreenState
     NotificationService notifService,
     AppColors colors,
   ) {
-    if ((notifService.isLoading || !_hasInitialLoaded) && notifService.notifications.isEmpty && notifService.errorMessage == null) {
+    if ((notifService.isLoading || !_hasInitialLoaded) &&
+        notifService.notifications.isEmpty &&
+        notifService.errorMessage == null) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -930,45 +1214,58 @@ class _FacultyNotificationHistoryScreenState
     }
 
     if (notifService.errorMessage != null && items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.cloud_off_rounded, size: 54, color: colors.warning),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Unable to load notifications',
-                style: TextStyle(
-                  color: colors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                notifService.errorMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: colors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton.icon(
-                onPressed: _loadNotifications,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Retry'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
+      return ServerConnectionFailureView(
+        isFullScreen: false,
+        onRetry: () async => _loadNotifications(),
       );
     }
 
     if (items.isEmpty) {
+      if (kIsWeb) {
+        return ListView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          children: [
+            const WebPushNotificationCard(),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _selectedFilterIndex == 1
+                        ? Icons.mark_email_read_rounded
+                        : Icons.notifications_none_rounded,
+                    size: 64,
+                    color: colors.textMuted.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    _selectedFilterIndex == 1
+                        ? 'No unread notifications'
+                        : 'No notifications yet',
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _selectedFilterIndex == 1
+                        ? 'All your notifications have been marked as read.'
+                        : 'Class updates and announcements will appear here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -1012,9 +1309,12 @@ class _FacultyNotificationHistoryScreenState
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      itemCount: items.length,
+      itemCount: items.length + (kIsWeb ? 1 : 0),
       itemBuilder: (context, index) {
-        final item = items[index];
+        if (kIsWeb && index == 0) {
+          return const WebPushNotificationCard();
+        }
+        final item = items[kIsWeb ? index - 1 : index];
         return _buildNotificationCard(item, notifService, colors);
       },
     );
@@ -1115,7 +1415,8 @@ class _FacultyNotificationHistoryScreenState
         }
       },
       child: GlassCard(
-        variant: item.isRead ? GlassCardVariant.standard : GlassCardVariant.elevated,
+        variant:
+            item.isRead ? GlassCardVariant.standard : GlassCardVariant.elevated,
         enableBlur: false,
         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -1139,7 +1440,8 @@ class _FacultyNotificationHistoryScreenState
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
                             color: channelColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
@@ -1166,7 +1468,8 @@ class _FacultyNotificationHistoryScreenState
                         ),
                         if (item.isPinned)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
                               color: colors.warning.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
@@ -1178,7 +1481,8 @@ class _FacultyNotificationHistoryScreenState
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.push_pin_rounded, size: 11, color: colors.warning),
+                                Icon(Icons.push_pin_rounded,
+                                    size: 11, color: colors.warning),
                                 const SizedBox(width: 3),
                                 Text(
                                   'PINNED',
@@ -1191,9 +1495,51 @@ class _FacultyNotificationHistoryScreenState
                               ],
                             ),
                           ),
-                        if (item.isHighPriority)
+                        if (item.isForwarded)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.purple.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.forward_to_inbox_rounded, size: 9, color: Colors.purple),
+                                SizedBox(width: 2),
+                                Text(
+                                  'FORWARDED',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.purple,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (item.messageType == 'department_message')
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: (colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: (colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E)).withValues(alpha: 0.35)),
+                            ),
+                            child: Text(
+                              'DEPT',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: colors.isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E),
+                              ),
+                            ),
+                          ),
+                        if (item.isHighPriority)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 2),
                             decoration: BoxDecoration(
                               color: colors.error.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(4),
@@ -1215,7 +1561,8 @@ class _FacultyNotificationHistoryScreenState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Tooltip(
-                        message: TimezoneUtils.formatIstDateTime(item.createdAt),
+                        message:
+                            TimezoneUtils.formatIstDateTime(item.createdAt),
                         child: Text(
                           _formatTimeAgo(item.createdAt),
                           style: TextStyle(
@@ -1250,7 +1597,8 @@ class _FacultyNotificationHistoryScreenState
                           color: colors.textSecondary,
                         ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                        constraints:
+                            const BoxConstraints(minWidth: 24, minHeight: 24),
                         tooltip: 'Options',
                         onSelected: (action) {
                           switch (action) {
@@ -1277,7 +1625,8 @@ class _FacultyNotificationHistoryScreenState
                             value: 'details',
                             child: Row(
                               children: [
-                                Icon(Icons.info_outline_rounded, size: 16, color: colors.primary),
+                                Icon(Icons.info_outline_rounded,
+                                    size: 16, color: colors.primary),
                                 const SizedBox(width: 8),
                                 const Text('View Details'),
                               ],
@@ -1288,7 +1637,9 @@ class _FacultyNotificationHistoryScreenState
                             child: Row(
                               children: [
                                 Icon(
-                                  item.isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+                                  item.isPinned
+                                      ? Icons.push_pin_outlined
+                                      : Icons.push_pin_rounded,
                                   size: 16,
                                   color: colors.warning,
                                 ),
@@ -1302,7 +1653,8 @@ class _FacultyNotificationHistoryScreenState
                               value: 'read',
                               child: Row(
                                 children: [
-                                  Icon(Icons.done_rounded, size: 16, color: colors.primary),
+                                  Icon(Icons.done_rounded,
+                                      size: 16, color: colors.primary),
                                   const SizedBox(width: 8),
                                   const Text('Mark as Read'),
                                 ],
@@ -1313,14 +1665,23 @@ class _FacultyNotificationHistoryScreenState
                             child: Row(
                               children: [
                                 Icon(
-                                  item.isPinned ? Icons.lock_outline_rounded : Icons.delete_outline_rounded,
+                                  item.isPinned
+                                      ? Icons.lock_outline_rounded
+                                      : Icons.delete_outline_rounded,
                                   size: 16,
-                                  color: item.isPinned ? colors.textSecondary : colors.error,
+                                  color: item.isPinned
+                                      ? colors.textSecondary
+                                      : colors.error,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  item.isPinned ? 'Protected (Pinned)' : 'Delete',
-                                  style: TextStyle(color: item.isPinned ? colors.textSecondary : colors.error),
+                                  item.isPinned
+                                      ? 'Protected (Pinned)'
+                                      : 'Delete',
+                                  style: TextStyle(
+                                      color: item.isPinned
+                                          ? colors.textSecondary
+                                          : colors.error),
                                 ),
                               ],
                             ),
@@ -1352,7 +1713,8 @@ class _FacultyNotificationHistoryScreenState
                       item.title,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: item.isRead ? FontWeight.w600 : FontWeight.bold,
+                        fontWeight:
+                            item.isRead ? FontWeight.w600 : FontWeight.bold,
                         color: colors.textPrimary,
                       ),
                     ),
@@ -1379,7 +1741,8 @@ class _FacultyNotificationHistoryScreenState
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: () => _showNotificationDetails(item),
-                  icon: Icon(Icons.arrow_forward_rounded, size: 14, color: channelColor),
+                  icon: Icon(Icons.arrow_forward_rounded,
+                      size: 14, color: channelColor),
                   label: Text(
                     'Tap to view',
                     style: TextStyle(
@@ -1389,7 +1752,8 @@ class _FacultyNotificationHistoryScreenState
                     ),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),

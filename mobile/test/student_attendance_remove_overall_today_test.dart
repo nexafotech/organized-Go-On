@@ -27,18 +27,48 @@ void main() {
     final mockEntry = DateWiseEntryModel(
       date: '2026-10-19',
       periods: [
-        PeriodEntryModel(periodNumber: 1, status: 'PRESENT', subjectCode: 'FDS', subjectName: 'Foundations of Data Science'),
-        PeriodEntryModel(periodNumber: 2, status: 'ABSENT', subjectCode: 'DMC', subjectName: 'Discrete Mathematics for Computing'),
-        PeriodEntryModel(periodNumber: 3, status: 'NO_RECORD', subjectCode: 'FDS LAB', subjectName: 'Foundations of Data Science Laboratory'),
-        PeriodEntryModel(periodNumber: 4, status: 'NO_RECORD', subjectCode: 'FDS LAB', subjectName: 'Foundations of Data Science Laboratory'),
-        PeriodEntryModel(periodNumber: 5, status: 'NO_RECORD', subjectCode: 'DPCO', subjectName: 'Digital Principles & Computer Organization'),
-        PeriodEntryModel(periodNumber: 6, status: 'NO_RECORD', subjectCode: 'OOPS', subjectName: 'Object Oriented Programming Systems'),
-        PeriodEntryModel(periodNumber: 7, status: 'ABSENT', subjectCode: 'DS', subjectName: 'Data Structures'),
+        PeriodEntryModel(
+            periodNumber: 1,
+            status: 'PRESENT',
+            subjectCode: 'FDS',
+            subjectName: 'Foundations of Data Science'),
+        PeriodEntryModel(
+            periodNumber: 2,
+            status: 'ABSENT',
+            subjectCode: 'DMC',
+            subjectName: 'Discrete Mathematics for Computing'),
+        PeriodEntryModel(
+            periodNumber: 3,
+            status: 'NO_RECORD',
+            subjectCode: 'FDS LAB',
+            subjectName: 'Foundations of Data Science Laboratory'),
+        PeriodEntryModel(
+            periodNumber: 4,
+            status: 'NO_RECORD',
+            subjectCode: 'FDS LAB',
+            subjectName: 'Foundations of Data Science Laboratory'),
+        PeriodEntryModel(
+            periodNumber: 5,
+            status: 'NO_RECORD',
+            subjectCode: 'DPCO',
+            subjectName: 'Digital Principles & Computer Organization'),
+        PeriodEntryModel(
+            periodNumber: 6,
+            status: 'NO_RECORD',
+            subjectCode: 'OOPS',
+            subjectName: 'Object Oriented Programming Systems'),
+        PeriodEntryModel(
+            periodNumber: 7,
+            status: 'ABSENT',
+            subjectCode: 'DS',
+            subjectName: 'Data Structures'),
       ],
       dailyResult: 'PARTIAL',
     );
 
-    testWidgets('DailyScheduleCard does NOT render Overall today or target 75% in Light Theme', (tester) async {
+    testWidgets(
+        'DailyScheduleCard does NOT render Overall today or target 75% in Light Theme',
+        (tester) async {
       await tester.pumpWidget(
         buildWrapper(
           themeMode: ThemeMode.light,
@@ -77,7 +107,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('DailyScheduleCard does NOT render Overall today or target 75% in Dark Theme', (tester) async {
+    testWidgets(
+        'DailyScheduleCard does NOT render Overall today or target 75% in Dark Theme',
+        (tester) async {
       await tester.pumpWidget(
         buildWrapper(
           themeMode: ThemeMode.dark,
@@ -104,7 +136,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Reclaims vertical space cleanly without extra margins or blank space', (tester) async {
+    testWidgets(
+        'Reclaims vertical space cleanly without extra margins or blank space',
+        (tester) async {
       await tester.pumpWidget(
         buildWrapper(
           child: Column(

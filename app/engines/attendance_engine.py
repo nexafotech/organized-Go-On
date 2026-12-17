@@ -1,20 +1,248 @@
 from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import logging
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from fastapi import HTTPException, status
 
-from app.models.user import Faculty
+from app.models.user import Faculty, User, UserRole
 from app.models.academic import TimetableEntry, FacultyAssignment, ClassSection, Subject, Period, assignment_authorized_faculty
 from app.models.student import Student
-from app.models.attendance import ClassSession, AttendanceRecord, SessionStatus, AttendanceStatus, RecognitionSource, ReviewStatus
+from app.models.attendance import ClassSession, AttendanceRecord, AttendanceAuditHistory, SessionStatus, AttendanceStatus, RecognitionSource, ReviewStatus
 from app.models.audit import AuditLog
+from app.services.sync_bus import sync_bus
 from app.engines.timetable_engine import get_active_and_upcoming_class, get_ist_now, format_time_12h
+from app.models.hod import FacultySubstitution, SubstitutionStatus
 from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_assignment_department(
+    db: Session,
+    assignment: Optional[FacultyAssignment],
+) -> Optional[str]:
+    """Resolve department for a faculty assignment without assuming ClassSection.department."""
+    if not assignment:
+        return None
+    if assignment.faculty and getattr(assignment.faculty, "department", None):
+        return assignment.faculty.department
+    if assignment.class_id:
+        dept_row = (
+            db.query(Student.department)
+            .filter(
+                Student.class_id == assignment.class_id,
+                Student.is_active == True,
+                Student.is_deleted == False,
+                Student.department.isnot(None),
+            )
+            .first()
+        )
+        if dept_row and dept_row[0]:
+            return dept_row[0]
+    return None
+
+
+def _check_slot_holiday_exemption(
+    db: Session,
+    date_str: str,
+    assignment: Optional[FacultyAssignment],
+    period: Optional[Period],
+) -> Tuple[bool, Optional[str]]:
+    """Checks if a timetable slot is exempt due to an active College or Department holiday."""
+    from app.services.holiday_service import HolidayService
+    class_dept = _resolve_assignment_department(db, assignment)
+    is_holiday, holiday = HolidayService.is_slot_holiday_exempt(
+        db=db,
+        date_str=date_str,
+        department=class_dept,
+        period_number=period.period_number if period else None,
+    )
+    if is_holiday and holiday:
+        return True, f"Holiday Declared: {holiday.title} (Attendance Exempt)"
+    return False, None
+
+
+def resolve_attendance_marker(
+    rec: AttendanceRecord,
+    sess: Optional[ClassSession] = None,
+    db: Optional[Session] = None
+) -> Tuple[str, Optional[str], Optional[int]]:
+    """
+    Authoritatively resolves the original marking faculty or user of an attendance record.
+    Returns: (display_name, employee_id, faculty_id)
+    - If marked by a user with a faculty profile: returns (faculty.full_name, faculty.employee_id, faculty.id)
+    - If marked by an admin: returns (f"Admin ({user.username})", None, None)
+    - If marked by HOD/Principal: returns (f"{role} ({user.username})", None, None)
+    - If rec.marked_by_user is not loaded but rec.marked_by_user_id exists: queries User if db provided
+    - If no marked_by_user_id exists on record, checks sess.submitted_by_faculty or sess.faculty
+    - If no historical link exists: returns ("Unknown historical marker", None, None)
+    Never fabricates fake names.
+    """
+    if rec is None:
+        return ("Unknown historical marker", None, None)
+
+    user = getattr(rec, "marked_by_user", None)
+    if not user and getattr(rec, "marked_by_user_id", None) and db is not None:
+        user = db.query(User).filter(User.id == rec.marked_by_user_id).first()
+
+    if user:
+        if getattr(user, "faculty_profile", None):
+            fac = user.faculty_profile
+            return (fac.full_name, fac.employee_id, fac.id)
+        role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
+        if role_val in ("ADMIN", "HOD", "PRINCIPAL"):
+            return (f"{role_val.capitalize()} ({user.username})", None, None)
+        return (user.username, None, None)
+
+    s = sess or getattr(rec, "session", None)
+    if not s and getattr(rec, "session_id", None) and db is not None:
+        s = db.query(ClassSession).filter(ClassSession.id == rec.session_id).first()
+
+    if s:
+        if getattr(s, "submitted_by_faculty", None):
+            fac = s.submitted_by_faculty
+            return (fac.full_name, fac.employee_id, fac.id)
+        if getattr(s, "faculty", None):
+            fac = s.faculty
+            return (fac.full_name, fac.employee_id, fac.id)
+
+    return ("Unknown historical marker", None, None)
+
+
+def resolve_attendance_modifier(
+    rec: AttendanceRecord,
+    db: Optional[Session] = None
+) -> Optional[str]:
+    """
+    Authoritatively resolves the last modifier of an attendance record.
+    Returns: display_name or None
+    """
+    if rec is None:
+        return None
+    user = getattr(rec, "last_modified_by", None)
+    if not user and getattr(rec, "last_modified_by_user_id", None) and db is not None:
+        user = db.query(User).filter(User.id == rec.last_modified_by_user_id).first()
+
+    if user:
+        if getattr(user, "faculty_profile", None):
+            return user.faculty_profile.full_name
+        role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
+        if role_val in ("ADMIN", "HOD", "PRINCIPAL"):
+            return f"{role_val.capitalize()} ({user.username})"
+        return user.username
+    return None
+
+def get_confirmed_substitution_for_slot(
+    db: Session,
+    timetable_entry_id: Optional[int],
+    date_str: str,
+    period_id: Optional[int] = None,
+    class_id: Optional[int] = None
+) -> Optional[FacultySubstitution]:
+    """
+    Finds an active, confirmed FacultySubstitution for a timetable slot on a specific date.
+    Matches primarily by timetable_entry_id, with fallback to (date, period_id, class_id).
+    """
+    if timetable_entry_id:
+        sub = (
+            db.query(FacultySubstitution)
+            .filter(
+                FacultySubstitution.date == date_str,
+                FacultySubstitution.timetable_entry_id == timetable_entry_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+            )
+            .first()
+        )
+        if sub:
+            return sub
+
+    if period_id and class_id:
+        sub = (
+            db.query(FacultySubstitution)
+            .filter(
+                FacultySubstitution.date == date_str,
+                FacultySubstitution.period_id == period_id,
+                FacultySubstitution.class_id == class_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+            )
+            .first()
+        )
+        if sub:
+            return sub
+
+    return None
+
+
+def is_faculty_authorized_for_timetable_slot(
+    db: Session,
+    entry: TimetableEntry,
+    date_str: str,
+    faculty_id: int
+) -> Tuple[bool, Optional[str]]:
+    """
+    Authoritatively evaluates whether faculty_id is authorized to manage attendance for this slot on date_str.
+    Returns (True, None) if authorized, or (False, rejection_reason) if rejected.
+    """
+    sub = get_confirmed_substitution_for_slot(
+        db,
+        timetable_entry_id=entry.id,
+        date_str=date_str,
+        period_id=entry.period_id,
+        class_id=(entry.assignment.class_id if entry.assignment else None)
+    )
+    if sub:
+        if sub.substitute_faculty_id == faculty_id:
+            return (True, None)
+        elif sub.absent_faculty_id == faculty_id:
+            sub_name = sub.substitute_faculty.full_name if sub.substitute_faculty else "Assigned substitute"
+            return (False, f"You are marked absent for this class on {date_str}. Confirmed substitute {sub_name} is assigned to mark attendance.")
+        else:
+            return (False, "You are not authorized to mark attendance for this class.")
+
+    # Check cross-department authorization for HOD-role faculty
+    from app.models.user import Faculty, UserRole
+    from app.models.student import Student
+    faculty = db.query(Faculty).filter(Faculty.id == faculty_id).first()
+    if faculty and faculty.user and faculty.user.role == UserRole.HOD:
+        hod_dept = (faculty.department or '').strip()
+        class_id = entry.assignment.class_id if entry.assignment else None
+        if class_id:
+            dept_match = db.query(Student.id).filter(
+                Student.class_id == class_id,
+                Student.department == hod_dept,
+                Student.is_deleted == False,
+            ).first()
+            if not dept_match and (not sub or sub.department != hod_dept):
+                return (False, f"HOD is not authorized to teach classes outside '{hod_dept}'.")
+
+    # No confirmed substitution: check regular assignment authorization
+    if entry.assignment and entry.assignment.is_faculty_authorized(faculty_id):
+        return (True, None)
+
+    return (False, "You are not authorized to mark attendance for this class.")
+
+
+def is_faculty_authorized_for_session(
+    db: Session,
+    session: ClassSession,
+    faculty_id: int
+) -> Tuple[bool, Optional[str]]:
+    """
+    Evaluates whether faculty_id is authorized to view or manage an existing ClassSession.
+    """
+    if session.submitted_by_faculty_id == faculty_id:
+        return (True, None)
+    if session.timetable_entry:
+        return is_faculty_authorized_for_timetable_slot(
+            db, session.timetable_entry, session.date, faculty_id
+        )
+    if session.faculty_id == faculty_id:
+        return (True, None)
+    return (False, "You are not authorized to manage attendance for this session.")
+
+
 
 def start_class_session(
     db: Session,
@@ -35,10 +263,11 @@ def start_class_session(
         raw_entry = db.query(TimetableEntry).filter(TimetableEntry.id == timetable_entry_id).first()
         if not raw_entry:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Timetable slot not found")
-        if not raw_entry.assignment or not raw_entry.assignment.is_faculty_authorized(faculty_id):
+        is_auth, reject_reason = is_faculty_authorized_for_timetable_slot(db, raw_entry, date_str, faculty_id)
+        if not is_auth:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not authorized to manage attendance for this timetable slot."
+                detail=reject_reason or "You are not authorized to manage attendance for this timetable slot."
             )
         tt_entry_id = raw_entry.id
     else:
@@ -53,6 +282,24 @@ def start_class_session(
         ac = status_info["active_class"]
         tt_entry_id = ac["timetable_entry_id"]
         date_str = ac["date"]
+
+    # Holiday exemption check
+    from app.services.holiday_service import HolidayService
+    check_entry = db.query(TimetableEntry).filter(TimetableEntry.id == tt_entry_id).first()
+    if check_entry:
+        c_dept = _resolve_assignment_department(db, check_entry.assignment)
+        p_num = check_entry.period.period_number if check_entry.period else None
+        is_exempt, h_obj = HolidayService.is_slot_holiday_exempt(
+            db=db,
+            date_str=date_str,
+            department=c_dept,
+            period_number=p_num,
+        )
+        if is_exempt:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot start session: '{h_obj.title}' is an active holiday for this session."
+            )
 
     # 2. Check for existing active or completed session for this timetable entry and date
     existing_session = db.query(ClassSession).filter(
@@ -70,18 +317,21 @@ def start_class_session(
                 detail="A session for this class slot has already been completed today."
             )
 
-    # 3. Check if faculty already has another ACTIVE session running
+    # 3. Check if faculty already has another ACTIVE session running today
     other_active = db.query(ClassSession).filter(
         ClassSession.faculty_id == faculty_id,
+        ClassSession.date == date_str,
         ClassSession.status == SessionStatus.ACTIVE
     ).first()
     if other_active:
         return other_active
 
     # 4. Create new ACTIVE session
+    sched_faculty_id = raw_entry.assignment.faculty_id if (timetable_entry_id and raw_entry and raw_entry.assignment and raw_entry.assignment.faculty_id) else faculty_id
     new_session = ClassSession(
         timetable_entry_id=tt_entry_id,
-        faculty_id=faculty_id,
+        faculty_id=sched_faculty_id,
+        submitted_by_faculty_id=faculty_id,
         date=date_str,
         status=SessionStatus.ACTIVE,
         start_timestamp=datetime.now(timezone.utc)
@@ -100,14 +350,10 @@ def get_session_details_with_roster(db: Session, session_id: int, faculty_id: Op
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class session not found")
 
-    if faculty_id is not None and session.faculty_id != faculty_id:
-        is_auth = (
-            session.timetable_entry
-            and session.timetable_entry.assignment
-            and session.timetable_entry.assignment.is_faculty_authorized(faculty_id)
-        )
+    if faculty_id is not None:
+        is_auth, reject_reason = is_faculty_authorized_for_session(db, session, faculty_id)
         if not is_auth:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not authorized to manage attendance for this timetable slot.")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reject_reason or "You are not authorized to manage attendance for this timetable slot.")
 
     tt_entry = session.timetable_entry
     assignment = tt_entry.assignment if tt_entry else None
@@ -120,7 +366,8 @@ def get_session_details_with_roster(db: Session, session_id: int, faculty_id: Op
     if class_sec:
         students = db.query(Student).filter(
             Student.class_id == class_sec.id,
-            Student.is_active == True
+            Student.is_active == True,
+            Student.is_deleted == False,
         ).order_by(Student.roll_number.asc()).all()
 
     # Load existing attendance records for this session
@@ -144,6 +391,8 @@ def get_session_details_with_roster(db: Session, session_id: int, faculty_id: Op
         elif att_status == "UNCERTAIN":
             uncertain_count += 1
 
+        marker_name, marker_emp, marker_fid = resolve_attendance_marker(att, session, db) if att else (None, None, None)
+        modifier_name = resolve_attendance_modifier(att, db) if att else None
         student_roster.append({
             "student_id": st.id,
             "roll_number": st.roll_number,
@@ -152,6 +401,11 @@ def get_session_details_with_roster(db: Session, session_id: int, faculty_id: Op
             "attendance_status": att_status,
             "confidence": att.confidence if att else None,
             "recognized_via": att.recognized_via.value if att else None,
+            "marked_by_name": marker_name,
+            "marked_by_employee_id": marker_emp,
+            "marked_by_faculty_id": marker_fid,
+            "last_modified_by_name": modifier_name,
+            "last_modified_at": att.updated_at.isoformat() if att and att.updated_at else None,
             "marked_at": att.marked_at.isoformat() if att and att.marked_at else None
         })
 
@@ -164,6 +418,10 @@ def get_session_details_with_roster(db: Session, session_id: int, faculty_id: Op
         "status": session.status.value,
         "faculty_id": session.faculty_id,
         "faculty_name": session.faculty.full_name if session.faculty else None,
+        "submitted_by_faculty_id": session.submitted_by_faculty_id,
+        "submitted_by_faculty_name": session.submitted_by_faculty.full_name if session.submitted_by_faculty else (session.faculty.full_name if session.faculty else None),
+        "last_modified_by_user_id": session.last_modified_by_user_id,
+        "last_modified_at": session.last_modified_at.isoformat() if session.last_modified_at else None,
         "subject_code": subject.code if subject else "N/A",
         "subject_name": subject.name if subject else "N/A",
         "class_name": class_sec.name if class_sec else "N/A",
@@ -197,14 +455,9 @@ def record_manual_attendance(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if session.faculty_id != faculty_id:
-        is_auth = (
-            session.timetable_entry
-            and session.timetable_entry.assignment
-            and session.timetable_entry.assignment.is_faculty_authorized(faculty_id)
-        )
-        if not is_auth:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not authorized to manage attendance for this timetable slot.")
+    is_auth, reject_reason = is_faculty_authorized_for_session(db, session, faculty_id)
+    if not is_auth:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reject_reason or "You are not authorized to manage attendance for this timetable slot.")
 
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot mark attendance: Session is not ACTIVE")
@@ -219,13 +472,36 @@ def record_manual_attendance(
         AttendanceRecord.student_id == student_id
     ).first()
 
+    faculty = db.query(Faculty).filter(Faculty.id == faculty_id).first()
+    faculty_user_id = faculty.user_id if faculty else None
+    now_utc = datetime.now(timezone.utc)
+
     if existing_record:
+        old_status = existing_record.status.value if hasattr(existing_record.status, "value") else str(existing_record.status)
+        new_status_str = status_val.value if hasattr(status_val, "value") else str(status_val)
+        if old_status != new_status_str:
+            audit = AttendanceAuditHistory(
+                session_id=session_id,
+                attendance_record_id=existing_record.id,
+                student_id=student_id,
+                action="STATUS_CHANGE",
+                old_status=old_status,
+                new_status=new_status_str,
+                changed_by_user_id=faculty_user_id,
+                changed_by_role="FACULTY",
+                timestamp=now_utc
+            )
+            db.add(audit)
         existing_record.status = status_val
         existing_record.recognized_via = RecognitionSource.MANUAL
         existing_record.review_status = ReviewStatus.APPROVED
-        existing_record.marked_at = datetime.now(timezone.utc)
+        existing_record.last_modified_by_user_id = faculty_user_id
+        existing_record.updated_at = now_utc
+        if not existing_record.marked_by_user_id:
+            existing_record.marked_by_user_id = faculty_user_id
         record = existing_record
     else:
+        new_status_str = status_val.value if hasattr(status_val, "value") else str(status_val)
         record = AttendanceRecord(
             session_id=session_id,
             student_id=student_id,
@@ -233,9 +509,32 @@ def record_manual_attendance(
             confidence=100.0,
             recognized_via=RecognitionSource.MANUAL,
             review_status=ReviewStatus.APPROVED,
-            marked_at=datetime.now(timezone.utc)
+            marked_by_user_id=faculty_user_id,
+            last_modified_by_user_id=faculty_user_id,
+            marked_at=now_utc,
+            updated_at=now_utc
         )
         db.add(record)
+        db.flush()
+        audit = AttendanceAuditHistory(
+            session_id=session_id,
+            attendance_record_id=record.id,
+            student_id=student_id,
+            action="INITIAL_SUBMISSION",
+            old_status=None,
+            new_status=new_status_str,
+            changed_by_user_id=faculty_user_id,
+            changed_by_role="FACULTY",
+            timestamp=now_utc
+        )
+        db.add(audit)
+
+    if not session.submitted_by_faculty_id:
+        session.submitted_by_faculty_id = faculty_id
+    if not session.first_submitted_at:
+        session.first_submitted_at = now_utc
+    session.last_modified_by_user_id = faculty_user_id
+    session.last_modified_at = now_utc
 
     db.commit()
     db.refresh(record)
@@ -250,14 +549,9 @@ def complete_class_session(db: Session, session_id: int, faculty_id: int) -> Cla
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if session.faculty_id != faculty_id:
-        is_auth = (
-            session.timetable_entry
-            and session.timetable_entry.assignment
-            and session.timetable_entry.assignment.is_faculty_authorized(faculty_id)
-        )
-        if not is_auth:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not authorized to manage attendance for this timetable slot.")
+    is_auth, reject_reason = is_faculty_authorized_for_session(db, session, faculty_id)
+    if not is_auth:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reject_reason or "You are not authorized to manage attendance for this timetable slot.")
 
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Cannot complete session in state {session.status.value}")
@@ -295,9 +589,13 @@ def admin_correct_attendance(
 
     old_status_str = record.status.value if record else "UNMARKED"
 
+    now_utc = datetime.now(timezone.utc)
     if record:
         record.status = new_status
-        record.marked_at = datetime.now(timezone.utc)
+        record.last_modified_by_user_id = admin_user_id
+        record.updated_at = now_utc
+        if not record.marked_by_user_id:
+            record.marked_by_user_id = admin_user_id
     else:
         record = AttendanceRecord(
             session_id=session_id,
@@ -306,9 +604,31 @@ def admin_correct_attendance(
             confidence=100.0,
             recognized_via=RecognitionSource.MANUAL,
             review_status=ReviewStatus.APPROVED,
-            marked_at=datetime.now(timezone.utc)
+            marked_by_user_id=admin_user_id,
+            last_modified_by_user_id=admin_user_id,
+            marked_at=now_utc,
+            updated_at=now_utc
         )
         db.add(record)
+        db.flush()
+
+    # Log to AttendanceAuditHistory
+    audit_hist = AttendanceAuditHistory(
+        session_id=session_id,
+        attendance_record_id=record.id,
+        student_id=student_id,
+        action="ADMIN_CORRECTION",
+        old_status=old_status_str,
+        new_status=new_status.value if hasattr(new_status, "value") else str(new_status),
+        changed_by_user_id=admin_user_id,
+        changed_by_role="ADMIN",
+        reason=reason,
+        timestamp=now_utc
+    )
+    db.add(audit_hist)
+
+    session.last_modified_by_user_id = admin_user_id
+    session.last_modified_at = now_utc
 
     # Log to AuditLog
     audit_entry = AuditLog(
@@ -322,15 +642,24 @@ def admin_correct_attendance(
     db.refresh(record)
 
     try:
-        NotificationService.send_attendance_marking_notifications(
-            db=db,
-            session_id=session_id,
-            records_data=[{
-                "student_id": student_id,
-                "status": new_status.value,
-                "od_reason": reason if new_status == AttendanceStatus.OD else None,
-            }],
-        )
+        if old_status_str and old_status_str != "UNMARKED" and old_status_str != new_status.value:
+            NotificationService.send_attendance_status_change_notification(
+                db=db,
+                record=record,
+                old_status=old_status_str,
+                new_status=new_status,
+                actor_name="Administrator",
+            )
+        elif old_status_str != new_status.value:
+            NotificationService.send_attendance_marking_notifications(
+                db=db,
+                session_id=session_id,
+                records_data=[{
+                    "student_id": student_id,
+                    "status": new_status.value,
+                    "od_reason": reason if new_status == AttendanceStatus.OD else None,
+                }],
+            )
     except Exception as e:
         logger.error(f"Failed to send admin attendance correction notification: {e}", exc_info=True)
 
@@ -396,7 +725,21 @@ def get_faculty_available_attendance_periods(
         start = entry.period.start_time
         end = entry.period.end_time
 
-        if is_yesterday:
+        # Check holiday exemption
+        from app.services.holiday_service import HolidayService
+        class_dept = _resolve_assignment_department(db, entry.assignment)
+        is_holiday, holiday = HolidayService.is_slot_holiday_exempt(
+            db=db,
+            date_str=date_str,
+            department=class_dept,
+            period_number=entry.period.period_number if entry.period else None,
+        )
+
+        if is_holiday:
+            status_str = 'HOLIDAY_EXEMPT'
+            can_mark = False
+            lock_reason = f'Holiday Declared: {holiday.title} (Attendance Exempt)'
+        elif is_yesterday:
             if has_records or (session and session.status == SessionStatus.COMPLETED):
                 status_str = "ALREADY_MARKED"
                 can_mark = False
@@ -445,6 +788,74 @@ def get_faculty_available_attendance_periods(
 
     today_periods = [_get_entry_status(e, today_date_str, is_yesterday=False) for e in today_entries]
     yesterday_periods = [_get_entry_status(e, yesterday_date_str, is_yesterday=True) for e in yesterday_entries]
+
+    # Process confirmed substitutions for today and yesterday
+    for target_date_str, target_day_name, p_list, is_yest in [
+        (today_date_str, today_day, today_periods, False),
+        (yesterday_date_str, yesterday_day, yesterday_periods, True)
+    ]:
+        # A. Slots where faculty was absent and substituted out
+        absent_subs = (
+            db.query(FacultySubstitution)
+            .filter(
+                FacultySubstitution.date == target_date_str,
+                FacultySubstitution.absent_faculty_id == faculty_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED
+            )
+            .all()
+        )
+        for s in absent_subs:
+            sub_fac_name = s.substitute_faculty.full_name if s.substitute_faculty else "Assigned substitute"
+            for p in p_list:
+                if (p.get("timetable_entry_id") == s.timetable_entry_id) or (p.get("period_id") == s.period_id and p.get("class_id") == s.class_id):
+                    p["can_mark"] = False
+                    p["status"] = "SUBSTITUTED_OUT"
+                    p["lock_reason"] = f"Class substituted by {sub_fac_name}."
+                    p["is_substituted_out"] = True
+                    p["substitute_faculty_name"] = sub_fac_name
+                    p["substitution_id"] = s.id
+
+        # B. Slots where faculty is serving as substitute duty
+        duty_subs = (
+            db.query(FacultySubstitution)
+            .filter(
+                FacultySubstitution.date == target_date_str,
+                FacultySubstitution.substitute_faculty_id == faculty_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED
+            )
+            .all()
+        )
+        for s in duty_subs:
+            # Find matching TimetableEntry
+            te = None
+            if s.timetable_entry_id:
+                te = db.query(TimetableEntry).filter(TimetableEntry.id == s.timetable_entry_id).first()
+            if not te:
+                te = (
+                    db.query(TimetableEntry)
+                    .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+                    .filter(
+                        func.lower(TimetableEntry.day_of_week) == target_day_name.lower(),
+                        TimetableEntry.period_id == s.period_id,
+                        FacultyAssignment.class_id == s.class_id
+                    )
+                    .first()
+                )
+            if te:
+                # Avoid duplicating if already present
+                if not any(p.get("timetable_entry_id") == te.id for p in p_list):
+                    entry_dict = _get_entry_status(te, target_date_str, is_yesterday=is_yest)
+                    orig_name = s.absent_faculty.full_name if s.absent_faculty else "Scheduled Faculty"
+                    sub_name = s.substitute_faculty.full_name if s.substitute_faculty else "Substitute"
+                    entry_dict["is_substitute_duty"] = True
+                    entry_dict["original_faculty_name"] = orig_name
+                    entry_dict["substitute_faculty_name"] = sub_name
+                    entry_dict["faculty_name"] = f"{sub_name} (Substitute for {orig_name})"
+                    entry_dict["substitution_id"] = s.id
+                    p_list.append(entry_dict)
+
+        # Sort list by period_number
+        p_list.sort(key=lambda x: x.get("period_number", 0))
 
     return {
         "today_date": today_date_str,
@@ -504,10 +915,32 @@ def get_faculty_periods_for_date(
                 FacultyAssignment.faculty_id == faculty_id,
                 assignment_authorized_faculty.c.faculty_id == faculty_id
             ),
-            TimetableEntry.day_of_week == day_name
+            func.lower(TimetableEntry.day_of_week) == day_name.lower()
         )
         .distinct()
         .order_by(Period.period_number.asc())
+        .all()
+    )
+
+    # Fetch confirmed substitutions for requested date
+    absent_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.date == date_str,
+            FacultySubstitution.absent_faculty_id == faculty_id,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED
+        )
+        .all()
+    )
+    absent_entry_ids = {s.timetable_entry_id for s in absent_subs if s.timetable_entry_id}
+
+    duty_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.date == date_str,
+            FacultySubstitution.substitute_faculty_id == faculty_id,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED
+        )
         .all()
     )
 
@@ -528,7 +961,20 @@ def get_faculty_periods_for_date(
         start = entry.period.start_time
         end = entry.period.end_time
 
-        if not is_today:
+        from app.services.holiday_service import HolidayService
+        class_dept = _resolve_assignment_department(db, entry.assignment)
+        is_holiday, holiday = HolidayService.is_slot_holiday_exempt(
+            db=db,
+            date_str=date_str,
+            department=class_dept,
+            period_number=entry.period.period_number if entry.period else None,
+        )
+
+        if is_holiday:
+            status_str = 'HOLIDAY_EXEMPT'
+            can_mark = False
+            lock_reason = f'Holiday Declared: {holiday.title} (Attendance Exempt)'
+        elif not is_today:
             if has_records or (session and session.status == SessionStatus.COMPLETED):
                 status_str = "ALREADY_MARKED"
                 can_mark = True
@@ -572,6 +1018,90 @@ def get_faculty_periods_for_date(
             "session_id": session_id
         })
 
+    # Add substitute duties for this date
+    for s in duty_subs:
+        te = None
+        if s.timetable_entry_id:
+            te = db.query(TimetableEntry).filter(TimetableEntry.id == s.timetable_entry_id).first()
+        if not te:
+            te = (
+                db.query(TimetableEntry)
+                .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+                .filter(
+                    func.lower(TimetableEntry.day_of_week) == day_name.lower(),
+                    TimetableEntry.period_id == s.period_id,
+                    FacultyAssignment.class_id == s.class_id
+                )
+                .first()
+            )
+        if te and not any(p.get("timetable_entry_id") == te.id for p in periods):
+            session = db.query(ClassSession).filter(
+                ClassSession.timetable_entry_id == te.id,
+                ClassSession.date == date_str
+            ).first()
+            session_id = session.id if session else None
+            has_records = False
+            if session:
+                has_records = db.query(AttendanceRecord).filter(
+                    AttendanceRecord.session_id == session.id
+                ).count() > 0
+
+            start = te.period.start_time
+            end = te.period.end_time
+            from app.services.holiday_service import HolidayService
+            class_dept = _resolve_assignment_department(db, te.assignment)
+            is_holiday, holiday = HolidayService.is_slot_holiday_exempt(
+                db=db,
+                date_str=date_str,
+                department=class_dept,
+                period_number=te.period.period_number if te.period else None,
+            )
+            if is_holiday:
+                can_mark = False
+                status_str = 'HOLIDAY_EXEMPT'
+                lock_reason = f'Holiday Declared: {holiday.title} (Attendance Exempt)'
+            elif not is_today:
+                can_mark = True
+                status_str = "ALREADY_MARKED" if (has_records or (session and session.status == SessionStatus.COMPLETED)) else "AVAILABLE"
+                lock_reason = None
+            else:
+                if current_time_str >= start:
+                    can_mark = True
+                    status_str = "ALREADY_MARKED" if (has_records or (session and session.status == SessionStatus.COMPLETED)) else "AVAILABLE"
+                    lock_reason = None
+                else:
+                    can_mark = False
+                    status_str = "LOCKED"
+                    lock_reason = f"Attendance opens at {format_time_12h(start)}"
+
+            orig_name = s.absent_faculty.full_name if s.absent_faculty else "Scheduled Faculty"
+            sub_name = s.substitute_faculty.full_name if s.substitute_faculty else "Substitute"
+            periods.append({
+                "timetable_entry_id": te.id,
+                "period_id": te.period.id,
+                "period_number": te.period.period_number,
+                "period_name": te.period.name,
+                "start_time": start,
+                "end_time": end,
+                "subject_code": te.assignment.subject.code,
+                "subject_name": te.assignment.subject.name,
+                "class_id": te.assignment.class_section.id,
+                "class_name": te.assignment.class_section.name,
+                "date": date_str,
+                "day_of_week": te.day_of_week,
+                "faculty_name": f"{sub_name} (Substitute for {orig_name})",
+                "status": status_str,
+                "can_mark": can_mark,
+                "lock_reason": lock_reason,
+                "session_id": session_id,
+                "is_substitute_duty": True,
+                "original_faculty_name": orig_name,
+                "substitute_faculty_name": sub_name,
+                "substitution_id": s.id
+            })
+
+    periods.sort(key=lambda x: x.get("period_number", 0))
+
     return {
         "date": date_str,
         "day_of_week": day_name,
@@ -586,7 +1116,8 @@ def get_faculty_attendance_roster(
     faculty_id: int,
     timetable_entry_id: int,
     date_str: str,
-    dt: Optional[datetime] = None
+    dt: Optional[datetime] = None,
+    is_admin: bool = False,
 ) -> Dict[str, Any]:
     """
     Validates eligibility and returns the student roster for marking attendance.
@@ -636,12 +1167,14 @@ def get_faculty_attendance_roster(
             detail=f"Timetable slot #{timetable_entry_id} is scheduled for {entry.day_of_week}, which does not match date {date_str} ({req_day_name})."
         )
 
-    # 4. Validate faculty authorization
-    if not entry.assignment or not entry.assignment.is_faculty_authorized(faculty_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to mark attendance for this class."
-        )
+    # 4. Validate faculty authorization (Admin bypasses slot ownership check)
+    if not is_admin:
+        is_auth, reject_reason = is_faculty_authorized_for_timetable_slot(db, entry, date_str, faculty_id)
+        if not is_auth:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=reject_reason or "You are not authorized to mark attendance for this class."
+            )
 
     # 5. If date is today, validate period has started
     current_time_str = dt.strftime("%H:%M")
@@ -655,7 +1188,8 @@ def get_faculty_attendance_roster(
     # 6. Check existing session and records
     session = db.query(ClassSession).filter(
         ClassSession.timetable_entry_id == entry.id,
-        ClassSession.date == date_str
+        ClassSession.date == date_str,
+        ClassSession.status != SessionStatus.CANCELLED,
     ).first()
 
     attendance_map = {}
@@ -672,7 +1206,7 @@ def get_faculty_attendance_roster(
     class_sec = entry.assignment.class_section
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_sec.id, Student.is_active == True)
+        .filter(Student.class_id == class_sec.id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -689,6 +1223,21 @@ def get_faculty_attendance_roster(
             "od_reason": rec.od_reason if rec else None
         })
 
+    # Check substitution info for roster header
+    sub = get_confirmed_substitution_for_slot(db, entry.id, date_str, entry.period_id, class_sec.id)
+    fac_display_name = entry.assignment.display_faculty_name
+    is_sub_duty = False
+    orig_fac = None
+    sub_fac = None
+    sub_id = None
+    if sub:
+        is_sub_duty = (sub.substitute_faculty_id == faculty_id)
+        orig_fac = sub.absent_faculty.full_name if sub.absent_faculty else None
+        sub_fac = sub.substitute_faculty.full_name if sub.substitute_faculty else None
+        sub_id = sub.id
+        if is_sub_duty:
+            fac_display_name = f"{sub_fac} (Substitute for {orig_fac})"
+
     return {
         "timetable_entry_id": entry.id,
         "date": date_str,
@@ -702,13 +1251,17 @@ def get_faculty_attendance_roster(
         "subject_name": entry.assignment.subject.name,
         "class_id": class_sec.id,
         "class_name": class_sec.name,
-        "faculty_name": entry.assignment.display_faculty_name,
+        "faculty_name": fac_display_name,
         "status": "ALREADY_MARKED" if already_marked else "AVAILABLE",
         "can_mark": True,
         "lock_reason": None,
         "session_id": session_id,
         "already_marked": already_marked,
-        "roster": roster
+        "roster": roster,
+        "is_substitute_duty": is_sub_duty,
+        "original_faculty_name": orig_fac,
+        "substitute_faculty_name": sub_fac,
+        "substitution_id": sub_id
     }
 
 
@@ -719,7 +1272,8 @@ def submit_faculty_attendance(
     timetable_entry_id: int,
     date_str: str,
     records: List[Any],
-    dt: Optional[datetime] = None
+    dt: Optional[datetime] = None,
+    is_admin: bool = False,
 ) -> Dict[str, Any]:
     """
     Submits attendance for a completed timetable period.
@@ -772,12 +1326,14 @@ def submit_faculty_attendance(
             detail=f"Timetable slot #{timetable_entry_id} is scheduled for {entry.day_of_week}, which does not match date {date_str} ({req_day_name})."
         )
 
-    # 4. Validate faculty authorization
-    if not entry.assignment or not entry.assignment.is_faculty_authorized(faculty_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to mark attendance for this class."
-        )
+    # 4. Validate faculty authorization (Admin bypasses slot ownership check)
+    if not is_admin:
+        is_auth, reject_reason = is_faculty_authorized_for_timetable_slot(db, entry, date_str, faculty_id)
+        if not is_auth:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=reject_reason or "You are not authorized to mark attendance for this class."
+            )
 
     # 5. If date is today, re-validate period start time
     current_time_str = dt.strftime("%H:%M")
@@ -793,7 +1349,8 @@ def submit_faculty_attendance(
     valid_student_ids = {
         s.id for s in db.query(Student.id).filter(
             Student.class_id == class_id,
-            Student.is_active == True
+            Student.is_active == True,
+            Student.is_deleted == False,
         ).all()
     }
     for r in records:
@@ -807,25 +1364,33 @@ def submit_faculty_attendance(
     # 7. Find or create ClassSession
     existing_session = db.query(ClassSession).filter(
         ClassSession.timetable_entry_id == entry.id,
-        ClassSession.date == date_str
+        ClassSession.date == date_str,
+        ClassSession.status != SessionStatus.CANCELLED,
     ).first()
 
+    sched_faculty_id = entry.assignment.faculty_id if (entry.assignment and entry.assignment.faculty_id) else faculty_id
     existing_record_count = 0
     if existing_session:
         session = existing_session
         session.status = SessionStatus.COMPLETED
         session.end_timestamp = datetime.now(timezone.utc)
+        session.submitted_by_faculty_id = faculty_id
+        session.last_modified_by_user_id = user_id
+        if sched_faculty_id:
+            session.faculty_id = sched_faculty_id
         existing_record_count = db.query(AttendanceRecord).filter(
             AttendanceRecord.session_id == session.id
         ).count()
     else:
         session = ClassSession(
             timetable_entry_id=entry.id,
-            faculty_id=faculty_id,
+            faculty_id=sched_faculty_id,
+            submitted_by_faculty_id=faculty_id,
             date=date_str,
             status=SessionStatus.COMPLETED,
             start_timestamp=datetime.now(timezone.utc),
-            end_timestamp=datetime.now(timezone.utc)
+            end_timestamp=datetime.now(timezone.utc),
+            last_modified_by_user_id=user_id
         )
         db.add(session)
         db.flush()
@@ -848,13 +1413,32 @@ def submit_faculty_attendance(
         ).first()
 
         if existing_record:
+            old_status = existing_record.status.value if hasattr(existing_record.status, "value") else str(existing_record.status)
+            new_status_str = st_val.value if hasattr(st_val, "value") else str(st_val)
+            if old_status != new_status_str:
+                audit = AttendanceAuditHistory(
+                    session_id=session.id,
+                    attendance_record_id=existing_record.id,
+                    student_id=sid,
+                    action="STATUS_CHANGE",
+                    old_status=old_status,
+                    new_status=new_status_str,
+                    changed_by_user_id=user_id,
+                    changed_by_role="FACULTY",
+                    timestamp=now_utc
+                )
+                db.add(audit)
             existing_record.status = st_val
             existing_record.od_reason = od_r
             existing_record.recognized_via = source
             existing_record.review_status = ReviewStatus.APPROVED
-            existing_record.marked_by_user_id = user_id
-            existing_record.marked_at = now_utc
+            # Preserve original marker
+            if not existing_record.marked_by_user_id:
+                existing_record.marked_by_user_id = user_id
+            existing_record.last_modified_by_user_id = user_id
+            existing_record.updated_at = now_utc
         else:
+            new_status_str = st_val.value if hasattr(st_val, "value") else str(st_val)
             rec = AttendanceRecord(
                 session_id=session.id,
                 student_id=sid,
@@ -864,9 +1448,31 @@ def submit_faculty_attendance(
                 review_status=ReviewStatus.APPROVED,
                 od_reason=od_r,
                 marked_by_user_id=user_id,
-                marked_at=now_utc
+                last_modified_by_user_id=user_id,
+                marked_at=now_utc,
+                updated_at=now_utc
             )
             db.add(rec)
+            db.flush()
+            audit = AttendanceAuditHistory(
+                session_id=session.id,
+                attendance_record_id=rec.id,
+                student_id=sid,
+                action="INITIAL_SUBMISSION",
+                old_status=None,
+                new_status=new_status_str,
+                changed_by_user_id=user_id,
+                changed_by_role="FACULTY",
+                timestamp=now_utc
+            )
+            db.add(audit)
+
+    if not session.submitted_by_faculty_id:
+        session.submitted_by_faculty_id = faculty_id
+    if not session.first_submitted_at:
+        session.first_submitted_at = now_utc
+    session.last_modified_by_user_id = user_id
+    session.last_modified_at = now_utc
 
     # 9. Audit Logging
     audit_action = "FACULTY_ATTENDANCE_CORRECTED" if existing_record_count > 0 else "FACULTY_ATTENDANCE_SUBMITTED"
@@ -884,12 +1490,15 @@ def submit_faculty_attendance(
     db.add(audit_log)
     db.commit()
     db.refresh(session)
+    sync_bus.publish(entity="attendance", action="SUBMIT", session_id=session.id, class_id=class_id)
 
     try:
         NotificationService.send_attendance_marking_notifications(
             db=db,
             session_id=session.id,
             records_data=records,
+            faculty_id=faculty_id,
+            acting_user_id=user_id,
         )
     except Exception as e:
         logger.error(f"Failed to send faculty attendance notifications: {e}", exc_info=True)
@@ -942,7 +1551,7 @@ def get_class_advisor_available_periods(
             .join(Period, TimetableEntry.period_id == Period.id)
             .filter(
                 FacultyAssignment.class_id == class_sec.id,
-                TimetableEntry.day_of_week == day_name
+                func.lower(TimetableEntry.day_of_week) == day_name.lower()
             )
             .order_by(Period.period_number.asc())
             .all()
@@ -968,7 +1577,12 @@ def get_class_advisor_available_periods(
         is_morning = period_num in (1, 2, 3, 4)
         session_type = "MORNING" if is_morning else "AFTERNOON"
 
-        if is_yesterday:
+        is_holiday, holiday_msg = _check_slot_holiday_exemption(db, date_str, entry.assignment, entry.period)
+        if is_holiday:
+            status_str = "HOLIDAY_EXEMPT"
+            can_mark = False
+            lock_reason = holiday_msg
+        elif is_yesterday:
             if has_records:
                 status_str = "ALREADY_MARKED"
                 can_mark = True
@@ -1095,7 +1709,7 @@ def get_class_advisor_periods_for_date(
         .join(Period, TimetableEntry.period_id == Period.id)
         .filter(
             FacultyAssignment.class_id == class_sec.id,
-            TimetableEntry.day_of_week == day_name
+            func.lower(TimetableEntry.day_of_week) == day_name.lower()
         )
         .order_by(Period.period_number.asc())
         .all()
@@ -1122,7 +1736,12 @@ def get_class_advisor_periods_for_date(
         is_morning = period_num in (1, 2, 3, 4)
         session_type = "MORNING" if is_morning else "AFTERNOON"
 
-        if not is_today:
+        is_holiday, holiday_msg = _check_slot_holiday_exemption(db, date_str, entry.assignment, entry.period)
+        if is_holiday:
+            status_str = "HOLIDAY_EXEMPT"
+            can_mark = False
+            lock_reason = holiday_msg
+        elif not is_today:
             if has_records:
                 status_str = "ALREADY_MARKED"
                 can_mark = True
@@ -1284,7 +1903,7 @@ def get_class_advisor_attendance_roster(
     # 7. Student roster
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_sec.id, Student.is_active == True)
+        .filter(Student.class_id == class_sec.id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -1474,13 +2093,31 @@ def submit_class_advisor_attendance(
         ).first()
 
         if existing_rec:
+            old_status = existing_rec.status.value if hasattr(existing_rec.status, "value") else str(existing_rec.status)
+            new_status_str = st_val.value if hasattr(st_val, "value") else str(st_val)
+            if old_status != new_status_str:
+                audit = AttendanceAuditHistory(
+                    session_id=session.id,
+                    attendance_record_id=existing_rec.id,
+                    student_id=sid,
+                    action="STATUS_CHANGE",
+                    old_status=old_status,
+                    new_status=new_status_str,
+                    changed_by_user_id=user_id,
+                    changed_by_role="CLASS_ADVISOR",
+                    timestamp=now_utc
+                )
+                db.add(audit)
             existing_rec.status = st_val
             existing_rec.od_reason = od_r
             existing_rec.recognized_via = source
             existing_rec.review_status = ReviewStatus.APPROVED
-            existing_rec.marked_by_user_id = user_id
+            if not existing_rec.marked_by_user_id:
+                existing_rec.marked_by_user_id = user_id
+            existing_rec.last_modified_by_user_id = user_id
             existing_rec.updated_at = now_utc
         else:
+            new_status_str = st_val.value if hasattr(st_val, "value") else str(st_val)
             rec = AttendanceRecord(
                 session_id=session.id,
                 student_id=sid,
@@ -1490,10 +2127,31 @@ def submit_class_advisor_attendance(
                 review_status=ReviewStatus.APPROVED,
                 od_reason=od_r,
                 marked_by_user_id=user_id,
+                last_modified_by_user_id=user_id,
                 marked_at=now_utc,
                 updated_at=now_utc
             )
             db.add(rec)
+            db.flush()
+            audit = AttendanceAuditHistory(
+                session_id=session.id,
+                attendance_record_id=rec.id,
+                student_id=sid,
+                action="INITIAL_SUBMISSION",
+                old_status=None,
+                new_status=new_status_str,
+                changed_by_user_id=user_id,
+                changed_by_role="CLASS_ADVISOR",
+                timestamp=now_utc
+            )
+            db.add(audit)
+
+    if not session.submitted_by_faculty_id:
+        session.submitted_by_faculty_id = faculty_id
+    if not session.first_submitted_at:
+        session.first_submitted_at = now_utc
+    session.last_modified_by_user_id = user_id
+    session.last_modified_at = now_utc
 
     # 9. Audit Logging
     audit_action = "CLASS_ADVISOR_ATTENDANCE_CORRECTED" if len(existing_records) > 0 else "CLASS_ADVISOR_ATTENDANCE_ADDED"
@@ -1513,12 +2171,15 @@ def submit_class_advisor_attendance(
     db.add(audit_log)
     db.commit()
     db.refresh(session)
+    sync_bus.publish(entity="attendance", action="SUBMIT", session_id=session.id, class_id=class_sec.id if class_sec else None)
 
     try:
         NotificationService.send_attendance_marking_notifications(
             db=db,
             session_id=session.id,
             records_data=records,
+            faculty_id=faculty_id,
+            acting_user_id=user_id,
         )
     except Exception as e:
         logger.error(f"Failed to send class advisor attendance notifications: {e}", exc_info=True)
@@ -1555,7 +2216,7 @@ def get_class_daily_summary(db: Session, class_id: int, date_str: str) -> Dict[s
 
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_id, Student.is_active == True)
+        .filter(Student.class_id == class_id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -1566,12 +2227,39 @@ def get_class_daily_summary(db: Session, class_id: int, date_str: str) -> Dict[s
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
         .filter(
             FacultyAssignment.class_id == class_id,
-            ClassSession.date == date_str
+            ClassSession.date == date_str,
+            ClassSession.status != SessionStatus.CANCELLED,
         )
         .all()
     )
 
+    # Determine actual scheduled morning/afternoon period counts for this class on date_str's weekday
+    sched_morning_count = 4
+    sched_afternoon_count = 3
+    try:
+        day_name = datetime.strptime(date_str, "%Y-%m-%d").strftime("%A")
+        sched_rows = (
+            db.query(Period.period_number)
+            .join(TimetableEntry, TimetableEntry.period_id == Period.id)
+            .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+            .filter(
+                FacultyAssignment.class_id == class_id,
+                func.lower(TimetableEntry.day_of_week) == day_name.lower(),
+            )
+            .distinct()
+            .all()
+        )
+        if sched_rows:
+            sched_morning_count = sum(1 for (pnum,) in sched_rows if pnum in (1, 2, 3, 4))
+            sched_afternoon_count = sum(1 for (pnum,) in sched_rows if pnum in (5, 6, 7))
+    except Exception:
+        pass
+
     session_ids = [s.id for s in sessions]
+    session_pnum_map = {
+        s.id: (s.timetable_entry.period.period_number if (s.timetable_entry and s.timetable_entry.period) else None)
+        for s in sessions
+    }
     records = []
     if session_ids:
         records = (
@@ -1580,15 +2268,16 @@ def get_class_daily_summary(db: Session, class_id: int, date_str: str) -> Dict[s
             .all()
         )
 
-    student_records_map = {s.id: [] for s in students}
+    student_period_map: Dict[int, Dict[int, Dict[str, Any]]] = {s.id: {} for s in students}
     for rec in records:
-        if rec.student_id in student_records_map:
-            pnum = rec.session.timetable_entry.period.period_number if (rec.session and rec.session.timetable_entry and rec.session.timetable_entry.period) else None
-            student_records_map[rec.student_id].append({
-                "period_number": pnum,
-                "status": rec.status.value,
-                "od_reason": rec.od_reason
-            })
+        if rec.student_id in student_period_map:
+            pnum = session_pnum_map.get(rec.session_id)
+            if pnum is not None:
+                student_period_map[rec.student_id][pnum] = {
+                    "period_number": pnum,
+                    "status": rec.status.value,
+                    "od_reason": rec.od_reason,
+                }
 
     full_day_present_count = 0
     half_day_present_count = 0
@@ -1599,20 +2288,31 @@ def get_class_daily_summary(db: Session, class_id: int, date_str: str) -> Dict[s
 
     student_summaries = []
     for s in students:
-        s_recs = student_records_map.get(s.id, [])
-        derived = derive_daily_half_day_status(s_recs, policy)
+        s_recs = list(student_period_map.get(s.id, {}).values())
+        derived = derive_daily_half_day_status(
+            s_recs,
+            policy,
+            scheduled_morning_count=sched_morning_count,
+            scheduled_afternoon_count=sched_afternoon_count,
+        )
         daily_res = derived["daily_result"]
 
-        if daily_res == "FULL DAY PRESENT":
+        if daily_res in ("FULL DAY PRESENT", "FULL DAY PRESENT (ON-DUTY)"):
             full_day_present_count += 1
-        elif daily_res == "HALF-DAY PRESENT":
-            half_day_present_count += 1
         elif daily_res == "FULL DAY ABSENT":
             full_day_absent_count += 1
-        elif daily_res == "OD":
+        elif daily_res in (
+            "OD",
+            "FULL DAY ON-DUTY",
+            "HALF DAY ON-DUTY (MORNING)",
+            "HALF DAY ON-DUTY (AFTERNOON)",
+            "HALF DAY ON-DUTY",
+        ):
             od_count += 1
         elif daily_res == "NOT ENTERED":
             not_entered_count += 1
+        elif daily_res.startswith("HALF DAY PRESENT"):
+            half_day_present_count += 1
         else:
             partial_count += 1
 

@@ -27,7 +27,9 @@ void main() {
       expect(dt.minute, equals(55));
     });
 
-    test('3. parseUtc parses explicit timezone offset without double conversion', () {
+    test(
+        '3. parseUtc parses explicit timezone offset without double conversion',
+        () {
       // 13:25:28 IST (+05:30) is 07:55:28 UTC
       const istStr = '2026-10-15T13:25:28.304365+05:30';
       final dt = TimezoneUtils.parseUtc(istStr);
@@ -43,7 +45,8 @@ void main() {
 
       final nullResult = TimezoneUtils.parseUtc(null);
       expect(nullResult.isUtc, isTrue);
-      expect(nowUtc.difference(nullResult).inSeconds.abs(), lessThanOrEqualTo(2));
+      expect(
+          nowUtc.difference(nullResult).inSeconds.abs(), lessThanOrEqualTo(2));
 
       final emptyResult = TimezoneUtils.parseUtc('');
       expect(emptyResult.isUtc, isTrue);
@@ -69,7 +72,8 @@ void main() {
       final fixedClock = DateTime.utc(2026, 10, 15, 12, 0, 30);
       final notifTime = DateTime.utc(2026, 10, 15, 12, 0, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('Just now'));
     });
 
@@ -77,7 +81,8 @@ void main() {
       final fixedClock = DateTime.utc(2026, 10, 15, 12, 5, 0);
       final notifTime = DateTime.utc(2026, 10, 15, 12, 0, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('5m ago'));
     });
 
@@ -85,7 +90,8 @@ void main() {
       final fixedClock = DateTime.utc(2026, 10, 15, 14, 0, 0);
       final notifTime = DateTime.utc(2026, 10, 15, 12, 0, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('2h ago'));
     });
 
@@ -93,24 +99,32 @@ void main() {
       final fixedClock = DateTime.utc(2026, 10, 16, 14, 0, 0);
       final notifTime = DateTime.utc(2026, 10, 15, 12, 0, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('1d ago'));
     });
 
-    test('10. formatRelativeTime - clock skew tolerance within 15 seconds returns "Just now"', () {
+    test(
+        '10. formatRelativeTime - clock skew tolerance within 15 seconds returns "Just now"',
+        () {
       // Device clock is 10 seconds behind server clock
       final fixedClock = DateTime.utc(2026, 10, 15, 12, 0, 0);
       final notifTime = DateTime.utc(2026, 10, 15, 12, 0, 10);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('Just now'));
     });
 
-    test('11. formatRelativeTime - future scheduled notification returns "Upcoming"', () {
+    test(
+        '11. formatRelativeTime - future scheduled notification returns "Upcoming"',
+        () {
       final fixedClock = DateTime.utc(2026, 10, 15, 12, 0, 0);
-      final notifTime = DateTime.utc(2026, 10, 15, 13, 0, 0); // 1 hour in future
+      final notifTime =
+          DateTime.utc(2026, 10, 15, 13, 0, 0); // 1 hour in future
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('Upcoming'));
     });
 
@@ -120,7 +134,8 @@ void main() {
       // Current time is 12:15 AM IST on 16 Oct (18:45 UTC on 15 Oct)
       final fixedClock = DateTime.utc(2026, 10, 15, 18, 45, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('30m ago'));
 
       // Check IST formatting across midnight boundary
@@ -134,7 +149,8 @@ void main() {
       final notifTime = DateTime.utc(2026, 10, 16, 0, 5, 0);
       final fixedClock = DateTime.utc(2026, 10, 16, 0, 15, 0);
 
-      final result = TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
+      final result =
+          TimezoneUtils.formatRelativeTime(notifTime, clockNow: fixedClock);
       expect(result, equals('10m ago'));
 
       final istStr = TimezoneUtils.formatIstDateTime(notifTime);
@@ -152,14 +168,16 @@ void main() {
       expect(TimezoneUtils.formatIstTime(morningTime), equals('9:10 AM IST'));
     });
 
-    test('15. NotificationItem.fromJson correctly integrates TimezoneUtils', () {
+    test('15. NotificationItem.fromJson correctly integrates TimezoneUtils',
+        () {
       final json = {
         'id': 101,
         'user_id': 5,
         'notification_type': 'TIMETABLE',
         'channel_id': 'GO_ON_NEXT_CLASS',
         'title': 'Go-On • Next Class',
-        'body': 'Your next class is Data Structures Laboratory — Period 4 at 12:00 PM.',
+        'body':
+            'Your next class is Data Structures Laboratory — Period 4 at 12:00 PM.',
         'status': 'SENT',
         'is_read': false,
         'is_pinned': true,
@@ -175,7 +193,9 @@ void main() {
       expect(item.isPinned, isTrue);
     });
 
-    test('16. NotificationItem handles naive backend created_at without offset corruption', () {
+    test(
+        '16. NotificationItem handles naive backend created_at without offset corruption',
+        () {
       final json = {
         'id': 102,
         'user_id': 5,

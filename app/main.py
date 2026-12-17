@@ -1,14 +1,14 @@
 import os
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base, init_db
 from app.api import api_router
 
-# Ensure DB tables are created and migrated
-init_db(engine)
+# Module-level DB init deferred to lifespan to guarantee instant container cold-start
+# (Lifespan handler initializes tables and migrations safely)
 
 import asyncio
 import logging
@@ -30,6 +30,7 @@ async def next_class_reminder_scheduler_loop():
             try:
                 NotificationService.process_due_scheduled_notifications(db)
                 NotificationService.check_and_send_next_class_reminders(db)
+                NotificationService.sync_active_college_announcements(db)
             finally:
                 db.close()
         except asyncio.CancelledError:
@@ -39,8 +40,34 @@ async def next_class_reminder_scheduler_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Ensure database schema, tables, and indexes are initialized
+    try:
+        from app.core.database import init_db
+        init_db()
+    except Exception as exc:
+        scheduler_logger.warning("Database schema init warning: %s", exc)
+
     # Startup: Launch background scheduler task
     task = asyncio.create_task(next_class_reminder_scheduler_loop())
+    if (os.getenv("FACE_MODEL_BASE_URL") or "").strip():
+        import threading
+        def _prewarm_face_engine():
+            try:
+                from app.engines.recognition.factory import RecognitionEngineFactory
+                RecognitionEngineFactory.get_engine()
+            except Exception as exc:
+                scheduler_logger.warning("Face engine prewarm warning: %s", exc)
+        threading.Thread(target=_prewarm_face_engine, name="face-engine-prewarm", daemon=True).start()
+    try:
+        from app.core.database import SessionLocal
+        from app.services.notification_service import NotificationService
+        startup_db = SessionLocal()
+        try:
+            NotificationService.sync_active_college_announcements(startup_db)
+        finally:
+            startup_db.close()
+    except Exception as exc:
+        scheduler_logger.warning("Startup announcement sync error: %s", exc)
     yield
     # Shutdown: Cancel background scheduler task
     task.cancel()
@@ -74,6 +101,32 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
+    # Avoid duplicate Access-Control-Allow-Origin headers when deployed on Zoho Catalyst AppSail.
+    # Catalyst ZGS edge gateway automatically injects its own Access-Control-Allow-Origin header
+    # for sibling Catalyst serverless domains. Multiple headers violate W3C Fetch specification.
+    if os.getenv("X_ZOHO_CATALYST_LISTEN_PORT"):
+        origin = request.headers.get("origin", "")
+        if origin and ("catalystserverless" in origin or "catalystappsail" in origin):
+            if "access-control-allow-origin" in response.headers:
+                del response.headers["access-control-allow-origin"]
+            if "access-control-allow-credentials" in response.headers:
+                del response.headers["access-control-allow-credentials"]
+
+    return response
+
 # Mount Static Files
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
@@ -84,6 +137,15 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 from app.api.admin_web import router as admin_web_router
 app.include_router(admin_web_router)
+
+from app.api.admin_export import router as admin_export_router
+app.include_router(admin_export_router)
+
+from fastapi.responses import JSONResponse
+
+@app.get("/openapi.json", include_in_schema=False)
+def root_openapi_alias():
+    return JSONResponse(content=app.openapi())
 
 from fastapi import Response, status
 from sqlalchemy import text
@@ -134,3 +196,6 @@ else:
             with open(template_path, "r", encoding="utf-8") as f:
                 return f.read()
         return "<h1>Go-On Attendance System API Backend</h1><p>Visit <a href='/docs'>/docs</a> for API documentation.</p>"
+
+
+

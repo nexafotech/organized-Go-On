@@ -14,7 +14,8 @@ class RecognitionReviewScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<RecognitionReviewScreen> createState() => _RecognitionReviewScreenState();
+  State<RecognitionReviewScreen> createState() =>
+      _RecognitionReviewScreenState();
 }
 
 class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
@@ -56,7 +57,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
     final confirmedIds = _getFinalConfirmedStudentIds();
     if (confirmedIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No students selected for attendance confirmation')),
+        const SnackBar(
+            content: Text('No students selected for attendance confirmation')),
       );
       return;
     }
@@ -73,7 +75,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Attendance recorded for ${confirmedIds.length} student(s)'),
+          content:
+              Text('Attendance recorded for ${confirmedIds.length} student(s)'),
           backgroundColor: colors.present,
         ),
       );
@@ -116,10 +119,14 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildSummaryBadge('Faces', '${result.facesDetected}', colors.textPrimary),
-                _buildSummaryBadge('High Match', '${result.highConfidenceMatches.length}', colors.present),
-                _buildSummaryBadge('Uncertain', '${result.uncertainMatches.length}', colors.warning),
-                _buildSummaryBadge('Unknown', '${result.unknownFacesCount}', colors.error),
+                _buildSummaryBadge(
+                    'Faces', '${result.facesDetected}', colors.textPrimary),
+                _buildSummaryBadge('High Match',
+                    '${result.highConfidenceMatches.length}', colors.present),
+                _buildSummaryBadge('Uncertain',
+                    '${result.uncertainMatches.length}', colors.warning),
+                _buildSummaryBadge(
+                    'Unknown', '${result.unknownFacesCount}', colors.error),
               ],
             ),
           ),
@@ -129,7 +136,9 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
                 color: colors.errorBg,
-                border: Border(bottom: BorderSide(color: colors.error.withValues(alpha: 0.3))),
+                border: Border(
+                    bottom:
+                        BorderSide(color: colors.error.withValues(alpha: 0.3))),
               ),
               child: Row(
                 children: [
@@ -153,7 +162,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                 if (result.highConfidenceMatches.isNotEmpty) ...[
                   Row(
                     children: [
-                      Icon(Icons.check_circle_rounded, color: colors.present, size: 20),
+                      Icon(Icons.check_circle_rounded,
+                          color: colors.present, size: 20),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
@@ -168,17 +178,22 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   ...result.highConfidenceMatches.map((m) {
-                    final isChecked = _selectedHighConfidenceIds.contains(m.studentId);
+                    final isChecked =
+                        _selectedHighConfidenceIds.contains(m.studentId);
                     return GlassCard(
                       variant: GlassCardVariant.standard,
                       enableBlur: false, // Smooth scroll list rule
                       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
-                      borderColor: isChecked ? colors.present.withValues(alpha: 0.4) : colors.glassBorder,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm, vertical: 4),
+                      borderColor: isChecked
+                          ? colors.present.withValues(alpha: 0.4)
+                          : colors.glassBorder,
                       child: CheckboxListTile(
                         value: isChecked,
                         activeColor: colors.present,
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.cardBorder),
                         title: Text(
                           m.fullName,
                           style: typography.bodyMedium.copyWith(
@@ -191,17 +206,21 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                             Flexible(
                               child: Text(
                                 'Roll: ${m.rollNumber}',
-                                style: typography.caption.copyWith(color: colors.textMuted),
+                                style: typography.caption
+                                    .copyWith(color: colors.textMuted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: colors.presentBg,
                                 borderRadius: AppRadius.pillBorder,
-                                border: Border.all(color: colors.present.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                    color:
+                                        colors.present.withValues(alpha: 0.4)),
                               ),
                               child: Text(
                                 '${m.confidence.toStringAsFixed(1)}% match',
@@ -233,7 +252,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                 if (result.uncertainMatches.isNotEmpty) ...[
                   Row(
                     children: [
-                      Icon(Icons.help_outline_rounded, color: colors.warning, size: 20),
+                      Icon(Icons.help_outline_rounded,
+                          color: colors.warning, size: 20),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
@@ -248,12 +268,14 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   ...result.uncertainMatches.map((u) {
-                    final selectedCandidateId = _uncertainSelections[u.faceIndex];
+                    final selectedCandidateId =
+                        _uncertainSelections[u.faceIndex];
                     return GlassCard(
                       variant: GlassCardVariant.standard,
                       enableBlur: false, // Smooth scroll list rule
                       margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                      padding:
+                          const EdgeInsets.all(AppSpacing.cardInnerPadding),
                       borderColor: colors.warning.withValues(alpha: 0.4),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,7 +283,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: colors.warningBg,
                                   borderRadius: AppRadius.smallBorder,
@@ -287,7 +310,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           if (u.candidates.isEmpty)
-                            Text('No close candidates found', style: TextStyle(color: colors.textMuted))
+                            Text('No close candidates found',
+                                style: TextStyle(color: colors.textMuted))
                           else
                             RadioGroup<int?>(
                               groupValue: selectedCandidateId,
@@ -309,7 +333,8 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                                       ),
                                       subtitle: Text(
                                         'Confidence: ${candidate.confidence.toStringAsFixed(1)}%',
-                                        style: typography.caption.copyWith(color: colors.textMuted),
+                                        style: typography.caption
+                                            .copyWith(color: colors.textMuted),
                                       ),
                                       value: candidate.studentId,
                                       activeColor: colors.primary,
@@ -341,12 +366,14 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                     padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
                     child: Row(
                       children: [
-                        Icon(Icons.person_off_rounded, color: colors.error, size: 24),
+                        Icon(Icons.person_off_rounded,
+                            color: colors.error, size: 24),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Text(
                             '${result.unknownFacesCount} face(s) were detected but could not be matched against enrolled student records.',
-                            style: typography.bodySmall.copyWith(color: colors.error),
+                            style: typography.bodySmall
+                                .copyWith(color: colors.error),
                           ),
                         ),
                       ],
@@ -373,22 +400,27 @@ class _RecognitionReviewScreenState extends State<RecognitionReviewScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.present,
-                    foregroundColor: Colors.white,
+                    foregroundColor: colors.onSuccess,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
                   ),
                   icon: _isConfirming
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: colors.onSuccess),
                         )
                       : const Icon(Icons.check_circle_rounded),
                   label: Text(
                     _isConfirming
                         ? 'Confirming...'
                         : 'Confirm Attendance ($confirmedCount Selected)',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        letterSpacing: 0.5),
                   ),
                   onPressed: _isConfirming ? null : _submitConfirmation,
                 ),

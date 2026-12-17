@@ -6,8 +6,10 @@ import 'package:attendance_marker_mobile/models/faculty_attendance_model.dart';
 import 'package:attendance_marker_mobile/models/faculty_report_model.dart';
 import 'package:attendance_marker_mobile/services/faculty_service.dart';
 
-class MockFacultyServiceForResponsiveTest extends ChangeNotifier implements FacultyService {
-  final FacultyAuthorizedReportOptionsModel mockOptions = FacultyAuthorizedReportOptionsModel(
+class MockFacultyServiceForResponsiveTest extends ChangeNotifier
+    implements FacultyService {
+  final FacultyAuthorizedReportOptionsModel mockOptions =
+      FacultyAuthorizedReportOptionsModel(
     facultyId: 1,
     facultyName: 'Dr. Advisor',
     isClassAdvisor: true,
@@ -34,7 +36,8 @@ class MockFacultyServiceForResponsiveTest extends ChangeNotifier implements Facu
     ],
   );
 
-  final FacultyHistoricalMatrixModel mockHistoricalMatrix = FacultyHistoricalMatrixModel(
+  final FacultyHistoricalMatrixModel mockHistoricalMatrix =
+      FacultyHistoricalMatrixModel(
     classId: 1,
     className: 'II Year CSE Cyber Security - Class 1',
     subjectId: null,
@@ -120,7 +123,8 @@ class MockFacultyServiceForResponsiveTest extends ChangeNotifier implements Facu
   );
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     return mockOptions;
   }
 
@@ -151,7 +155,9 @@ void main() {
 
   group('Class Adviser Attendance Screen Responsive & Overflow Audit', () {
     for (final entry in testViewports.entries) {
-      testWidgets('Renders Historical Matrix on ${entry.key} without RenderFlex overflow', (tester) async {
+      testWidgets(
+          'Renders Historical Matrix on ${entry.key} without RenderFlex overflow',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -201,7 +207,9 @@ void main() {
       });
     }
 
-    testWidgets('Renders with 1.35x accessibility text scale on mobile without overflow', (tester) async {
+    testWidgets(
+        'Renders with 1.35x accessibility text scale on mobile without overflow',
+        (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

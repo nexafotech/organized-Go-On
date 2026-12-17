@@ -8,26 +8,33 @@ import 'package:attendance_marker_mobile/models/faculty_attendance_model.dart';
 import 'package:attendance_marker_mobile/models/faculty_report_model.dart';
 import 'package:attendance_marker_mobile/services/faculty_service.dart';
 
-class MockFacultyServiceForDownloadTests extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForDownloadTests extends ChangeNotifier
+    implements FacultyService {
   int pdfDownloadCallCount = 0;
   int excelDownloadCallCount = 0;
   bool shouldThrowNoRecords = false;
   bool shouldThrowNetworkError = false;
 
-  final FacultyAuthorizedReportOptionsModel mockOptions = FacultyAuthorizedReportOptionsModel(
+  final FacultyAuthorizedReportOptionsModel mockOptions =
+      FacultyAuthorizedReportOptionsModel(
     facultyId: 1,
     facultyName: 'Dr. John Doe',
     isClassAdvisor: true,
     attendanceStartDate: '2026-10-01',
     currentDate: '2026-10-20',
-    advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+    advisedClass:
+        AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
     classes: [
       AuthorizedClassOptionModel(
         id: 1,
         name: 'II Year CSE Cyber Security - Class 1',
         isAdvisorForClass: true,
         subjects: [
-          AuthorizedSubjectOptionModel(id: 101, code: '23CS301', name: 'Data Structures', isTeaching: true),
+          AuthorizedSubjectOptionModel(
+              id: 101,
+              code: '23CS301',
+              name: 'Data Structures',
+              isTeaching: true),
         ],
       ),
     ],
@@ -81,7 +88,8 @@ class MockFacultyServiceForDownloadTests extends ChangeNotifier implements Facul
   );
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     return mockOptions;
   }
 
@@ -129,10 +137,12 @@ class MockFacultyServiceForDownloadTests extends ChangeNotifier implements Facul
     int? subjectId,
   }) async {
     if (shouldThrowNoRecords) {
-      throw ApiException(404, 'No attendance records were found between $fromDate and $toDate.');
+      throw ApiException(404,
+          'No attendance records were found between $fromDate and $toDate.');
     }
     if (shouldThrowNetworkError) {
-      throw ApiException(0, 'Unable to reach the server. Check your connection.');
+      throw ApiException(
+          0, 'Unable to reach the server. Check your connection.');
     }
     pdfDownloadCallCount++;
     return [0x25, 0x50, 0x44, 0x46]; // %PDF
@@ -146,10 +156,12 @@ class MockFacultyServiceForDownloadTests extends ChangeNotifier implements Facul
     int? subjectId,
   }) async {
     if (shouldThrowNoRecords) {
-      throw ApiException(404, 'No attendance records were found between $fromDate and $toDate.');
+      throw ApiException(404,
+          'No attendance records were found between $fromDate and $toDate.');
     }
     if (shouldThrowNetworkError) {
-      throw ApiException(0, 'Unable to reach the server. Check your connection.');
+      throw ApiException(
+          0, 'Unable to reach the server. Check your connection.');
     }
     excelDownloadCallCount++;
     return [0x50, 0x4B, 0x03, 0x04]; // PK zip (XLSX)
@@ -172,7 +184,9 @@ void main() {
   }
 
   group('Real PDF and Excel Download Verification Tests', () {
-    testWidgets('1. Generate PDF button fetches real PDF bytes and saves with meaningful filename', (tester) async {
+    testWidgets(
+        '1. Generate PDF button fetches real PDF bytes and saves with meaningful filename',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -195,11 +209,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(service.pdfDownloadCallCount, 1);
-      expect(find.textContaining('PDF generated: go-on_attendance_'), findsOneWidget);
+      expect(find.textContaining('PDF generated: Go-On_attendance_'),
+          findsOneWidget);
       expect(find.textContaining('Saved to:'), findsOneWidget);
     });
 
-    testWidgets('2. Export Excel button fetches real XLSX bytes and saves with meaningful filename', (tester) async {
+    testWidgets(
+        '2. Export Excel button fetches real XLSX bytes and saves with meaningful filename',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -222,11 +239,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(service.excelDownloadCallCount, 1);
-      expect(find.textContaining('Excel generated: go-on_attendance_'), findsOneWidget);
+      expect(find.textContaining('Excel generated: Go-On_attendance_'),
+          findsOneWidget);
       expect(find.textContaining('Saved to:'), findsOneWidget);
     });
 
-    testWidgets('3. Empty attendance records in date range displays clean error and does not produce dummy files', (tester) async {
+    testWidgets(
+        '3. Empty attendance records in date range displays clean error and does not produce dummy files',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -248,10 +268,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.textContaining('No attendance records were found'), findsOneWidget);
+      expect(find.textContaining('No attendance records were found'),
+          findsOneWidget);
     });
 
-    testWidgets('4. Network failure displays retryable error notification', (tester) async {
+    testWidgets('4. Network failure displays retryable error notification',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -276,13 +298,18 @@ void main() {
       expect(find.textContaining('Unable to reach the server'), findsOneWidget);
     });
 
-    test('5. SaveFileResult data model correctly preserves file path and open capability', () {
+    test(
+        '5. SaveFileResult data model correctly preserves file path and open capability',
+        () {
       const result = SaveFileResult(
         success: true,
-        fileName: 'go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
-        path: '/storage/emulated/0/Download/go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
+        fileName:
+            'go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
+        path:
+            '/storage/emulated/0/Download/go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
         uriString: 'content://media/external/downloads/100',
-        userDisplayPath: 'Downloads/go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
+        userDisplayPath:
+            'Downloads/go-on_attendance_Class1_all_subjects_2026-10-14_to_2026-10-20.pdf',
         canOpen: true,
       );
 

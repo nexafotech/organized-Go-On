@@ -5,15 +5,18 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../utils/timezone_utils.dart';
 import '../../widgets/widgets.dart';
+import '../../core/utils/file_saver.dart';
 
 class AdminNotificationScreen extends StatefulWidget {
   const AdminNotificationScreen({Key? key}) : super(key: key);
 
   @override
-  State<AdminNotificationScreen> createState() => _AdminNotificationScreenState();
+  State<AdminNotificationScreen> createState() =>
+      _AdminNotificationScreenState();
 }
 
-class _AdminNotificationScreenState extends State<AdminNotificationScreen> with SingleTickerProviderStateMixin {
+class _AdminNotificationScreenState extends State<AdminNotificationScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final ApiClient _apiClient = ApiClient();
 
@@ -60,6 +63,57 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
     _titleController.dispose();
     _bodyController.dispose();
     super.dispose();
+  }
+
+  
+  Future<void> _exportNotifications(String format) async {
+    final scaffold = ScaffoldMessenger.of(context);
+    scaffold.showSnackBar(
+      SnackBar(
+        content: Text('Generating ${format.toUpperCase()} export...'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+
+    try {
+      final path = '/admin/export/notifications/$format';
+      final bytes = await _apiClient.getBytes(path);
+      if (bytes.isEmpty) {
+        throw Exception('Received empty export file from server');
+      }
+
+      final ext = format == 'excel' ? 'xlsx' : 'pdf';
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'go_on_notifications_$timestamp.$ext';
+      final mimeType = format == 'excel'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/pdf';
+
+      final result = await saveFile(bytes, fileName, mimeType: mimeType);
+      if (result.success) {
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text('File downloaded: ${result.destinationDisplay}'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+      } else {
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text(
+                'Export failed: ${result.errorMessage ?? "Could not save file"}'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    } catch (e) {
+      scaffold.showSnackBar(
+        SnackBar(
+          content: Text('Export failed: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 
   Future<void> _loadSettings() async {
@@ -161,7 +215,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
         body: {
           'audience': _audience,
           'target_type': _targetType,
-          'target_id': _targetType == 'ALL' ? null : _targetIdController.text.trim(),
+          'target_id':
+              _targetType == 'ALL' ? null : _targetIdController.text.trim(),
           'channel': _channel,
           'priority': _priority,
           'route': _route,
@@ -172,7 +227,21 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
 
       if (res is Map<String, dynamic>) {
         final count = res['recipients_count'] ?? 0;
-        _showSnackbar('Broadcast sent to $count recipient(s)!');
+        final status = (res['status'] ?? '').toString().toUpperCase();
+        final serverMsg = res['message']?.toString();
+        if (status == 'FAILED') {
+          _showSnackbar(
+            serverMsg ?? 'Push dispatch failed ($status). Check Firebase config.',
+            isError: true,
+          );
+        } else if (status == 'NOT_CONFIGURED' && (count is num && count <= 0)) {
+          _showSnackbar(
+            serverMsg ?? 'Push dispatch failed ($status). Check Firebase config.',
+            isError: true,
+          );
+        } else {
+          _showSnackbar(serverMsg ?? 'Broadcast sent to $count recipient(s)!');
+        }
         _titleController.clear();
         _bodyController.clear();
         _loadLogs();
@@ -187,7 +256,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
   Future<void> _loadLogs() async {
     setState(() => _isLoadingLogs = true);
     try {
-      final res = await _apiClient.get('${ApiConfig.adminNotificationLogs}?limit=50');
+      final res =
+          await _apiClient.get('${ApiConfig.adminNotificationLogs}?limit=50');
       if (res is List) {
         setState(() => _logs = res);
       }
@@ -240,10 +310,50 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
             const SizedBox(width: 10),
             Text(
               'Notification Terminal',
-              style: typography.titleMedium.copyWith(color: colors.onHero, fontWeight: FontWeight.bold),
+              style: typography.titleMedium
+                  .copyWith(color: colors.onHero, fontWeight: FontWeight.bold),
             ),
           ],
         ),
+        actions: [
+          PopupMenuButton<String>(
+            icon: Icon(Icons.file_download_outlined, color: colors.onHero),
+            tooltip: 'Export Registry',
+            onSelected: (format) => _exportNotifications(format),
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'pdf',
+                child: Row(
+                  children: [
+                    const Icon(Icons.picture_as_pdf_outlined, color: Colors.redAccent, size: 20),
+                    const SizedBox(width: 8),
+                    Text('Export PDF', style: typography.bodyMedium),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'excel',
+                child: Row(
+                  children: [
+                    const Icon(Icons.table_chart_outlined, color: Colors.green, size: 20),
+                    const SizedBox(width: 8),
+                    Text('Export Excel (.xlsx)', style: typography.bodyMedium),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            color: colors.onHero,
+            tooltip: 'Refresh',
+            onPressed: () {
+              _loadSettings();
+              _loadLogs();
+            },
+          ),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: colors.accent,
@@ -294,14 +404,16 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                     const SizedBox(width: 10),
                     Text(
                       'Role-Specific Next-Class Engine',
-                      style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                      style: typography.titleMedium
+                          .copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Independent reminder settings for Students and Faculty using timetable source of truth in Asia/Kolkata timezone.',
-                  style: typography.caption.copyWith(color: colors.textSecondary),
+                  style:
+                      typography.caption.copyWith(color: colors.textSecondary),
                 ),
               ],
             ),
@@ -318,11 +430,13 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.school_rounded, color: colors.primary, size: 22),
+                        Icon(Icons.school_rounded,
+                            color: colors.primary, size: 22),
                         const SizedBox(width: 8),
                         Text(
                           'Student Reminders',
-                          style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                          style: typography.titleMedium
+                              .copyWith(fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -337,7 +451,11 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Lead Time Before Class:', style: typography.bodyMedium),
+                    Expanded(
+                      child: Text('Lead Time Before Class:',
+                          style: typography.bodyMedium),
+                    ),
+                    const SizedBox(width: 8),
                     DropdownButton<int>(
                       value: _studentLeadMinutes,
                       dropdownColor: colors.surface,
@@ -349,7 +467,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                       }).toList(),
                       onChanged: _studentEnabled
                           ? (val) {
-                              if (val != null) setState(() => _studentLeadMinutes = val);
+                              if (val != null)
+                                setState(() => _studentLeadMinutes = val);
                             }
                           : null,
                     ),
@@ -368,15 +487,22 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(Icons.person_pin_rounded, color: colors.primary, size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Faculty Reminders',
-                          style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.person_pin_rounded,
+                              color: colors.primary, size: 22),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Faculty Reminders',
+                              style: typography.titleMedium
+                                  .copyWith(fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     Switch(
                       value: _facultyEnabled,
@@ -389,7 +515,11 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Lead Time Before Class:', style: typography.bodyMedium),
+                    Expanded(
+                      child: Text('Lead Time Before Class:',
+                          style: typography.bodyMedium),
+                    ),
+                    const SizedBox(width: 8),
                     DropdownButton<int>(
                       value: _facultyLeadMinutes,
                       dropdownColor: colors.surface,
@@ -401,7 +531,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                       }).toList(),
                       onChanged: _facultyEnabled
                           ? (val) {
-                              if (val != null) setState(() => _facultyLeadMinutes = val);
+                              if (val != null)
+                                setState(() => _facultyLeadMinutes = val);
                             }
                           : null,
                     ),
@@ -454,9 +585,13 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('1. Target Audience', style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+                Text('1. Target Audience',
+                    style: typography.titleMedium
+                        .copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     ChoiceChip(
                       label: const Text('Students'),
@@ -466,7 +601,6 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                         _route = 'student_timetable';
                       }),
                     ),
-                    const SizedBox(width: 8),
                     ChoiceChip(
                       label: const Text('Faculty'),
                       selected: _audience == 'FACULTY',
@@ -475,7 +609,22 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                         _route = 'faculty_attendance';
                       }),
                     ),
-                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: const Text('HOD'),
+                      selected: _audience == 'HOD',
+                      onSelected: (val) => setState(() {
+                        _audience = 'HOD';
+                        _route = 'notifications';
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Principal'),
+                      selected: _audience == 'PRINCIPAL',
+                      onSelected: (val) => setState(() {
+                        _audience = 'PRINCIPAL';
+                        _route = 'notifications';
+                      }),
+                    ),
                     ChoiceChip(
                       label: const Text('All Users'),
                       selected: _audience == 'ALL',
@@ -491,17 +640,30 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Scope:', style: typography.bodyMedium),
-                    DropdownButton<String>(
-                      value: _targetType,
-                      dropdownColor: colors.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'ALL', child: Text('Broadcast to All')),
-                        DropdownMenuItem(value: 'CLASS', child: Text('Specific Class')),
-                        DropdownMenuItem(value: 'USER', child: Text('Specific User')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) setState(() => _targetType = val);
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: _targetType,
+                        isExpanded: true,
+                        dropdownColor: colors.surface,
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'ALL',
+                              child: Text('Broadcast to All',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'CLASS',
+                              child: Text('Specific Class',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'USER',
+                              child: Text('Specific User',
+                                  overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _targetType = val);
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -510,8 +672,12 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                   TextField(
                     controller: _targetIdController,
                     decoration: InputDecoration(
-                      labelText: _targetType == 'CLASS' ? 'Class Name or ID' : 'Roll Number or Employee ID',
-                      hintText: _targetType == 'CLASS' ? 'e.g. CSE-3A' : 'e.g. 721025149001 or FAC01',
+                      labelText: _targetType == 'CLASS'
+                          ? 'Class Name or ID'
+                          : 'Roll Number or Employee ID',
+                      hintText: _targetType == 'CLASS'
+                          ? 'e.g. CSE-3A'
+                          : 'e.g. 721025149001 or FAC01',
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -526,7 +692,9 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('2. Message Content', style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+                Text('2. Message Content',
+                    style: typography.titleMedium
+                        .copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _titleController,
@@ -542,12 +710,15 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                   maxLines: 4,
                   decoration: const InputDecoration(
                     labelText: 'Message Body',
-                    hintText: 'e.g. Classes for {{class_name}} will commence at 10:00 AM on {{date}}.',
+                    hintText:
+                        'e.g. Classes for {{class_name}} will commence at 10:00 AM on {{date}}.',
                     border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('Template Variables:', style: typography.caption.copyWith(fontWeight: FontWeight.bold)),
+                Text('Template Variables:',
+                    style: typography.caption
+                        .copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 6,
@@ -580,24 +751,42 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('3. Channel & Priority', style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold)),
+                Text('3. Channel & Priority',
+                    style: typography.titleMedium
+                        .copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Channel:', style: typography.bodyMedium),
-                    DropdownButton<String>(
-                      value: _channel,
-                      dropdownColor: colors.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'GO_ON_ADMIN', child: Text('GO_ON_ADMIN (Heads-Up)')),
-                        DropdownMenuItem(value: 'GO_ON_GENERAL', child: Text('GO_ON_GENERAL')),
-                        DropdownMenuItem(value: 'GO_ON_ATTENDANCE', child: Text('GO_ON_ATTENDANCE')),
-                        DropdownMenuItem(value: 'GO_ON_NEXT_CLASS', child: Text('GO_ON_NEXT_CLASS')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) setState(() => _channel = val);
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: _channel,
+                        isExpanded: true,
+                        dropdownColor: colors.surface,
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'GO_ON_ADMIN',
+                              child: Text('GO_ON_ADMIN (Heads-Up)',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'GO_ON_GENERAL',
+                              child: Text('GO_ON_GENERAL',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'GO_ON_ATTENDANCE',
+                              child: Text('GO_ON_ATTENDANCE',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'GO_ON_NEXT_CLASS',
+                              child: Text('GO_ON_NEXT_CLASS',
+                                  overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _channel = val);
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -605,16 +794,26 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Priority:', style: typography.bodyMedium),
-                    DropdownButton<String>(
-                      value: _priority,
-                      dropdownColor: colors.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'HIGH', child: Text('HIGH (Popup / Heads-Up)')),
-                        DropdownMenuItem(value: 'NORMAL', child: Text('NORMAL (Tray Notification)')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) setState(() => _priority = val);
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: _priority,
+                        isExpanded: true,
+                        dropdownColor: colors.surface,
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'HIGH',
+                              child: Text('HIGH (Popup / Heads-Up)',
+                                  overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(
+                              value: 'NORMAL',
+                              child: Text('NORMAL (Tray Notification)',
+                                  overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _priority = val);
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -644,7 +843,8 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
       final newText = text.replaceRange(selection.start, selection.end, tag);
       _bodyController.value = TextEditingValue(
         text: newText,
-        selection: TextSelection.collapsed(offset: selection.start + tag.length),
+        selection:
+            TextSelection.collapsed(offset: selection.start + tag.length),
       );
     } else {
       _bodyController.text = '$text $tag';
@@ -693,14 +893,19 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
-                  backgroundColor: type == 'NEXT_CLASS_STUDENT' || type == 'NEXT_CLASS_FACULTY'
+                  backgroundColor: type == 'NEXT_CLASS_STUDENT' ||
+                          type == 'NEXT_CLASS_FACULTY'
                       ? Colors.amber.shade700
                       : colors.primary,
                   radius: 18,
                   child: Icon(
-                    type.contains('NEXT_CLASS') ? Icons.alarm_rounded : Icons.notifications_rounded,
+                    type.contains('NEXT_CLASS')
+                        ? Icons.alarm_rounded
+                        : Icons.notifications_rounded,
                     size: 18,
-                    color: Colors.white,
+                    color: (type == 'NEXT_CLASS_STUDENT' || type == 'NEXT_CLASS_FACULTY')
+                        ? colors.onWarning
+                        : colors.onPrimary,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -714,13 +919,15 @@ class _AdminNotificationScreenState extends State<AdminNotificationScreen> with 
                           Expanded(
                             child: Text(
                               title,
-                              style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                              style: typography.titleMedium
+                                  .copyWith(fontWeight: FontWeight.bold),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           Text(
                             dateStr,
-                            style: typography.caption.copyWith(color: colors.textSecondary, fontSize: 10),
+                            style: typography.caption.copyWith(
+                                color: colors.textSecondary, fontSize: 10),
                           ),
                         ],
                       ),

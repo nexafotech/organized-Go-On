@@ -10,11 +10,15 @@ import '../../models/user_model.dart';
 import '../../models/faculty_attendance_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/faculty_service.dart';
+import '../../services/sync_service.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../auth/widgets/change_password_dialog.dart';
 import '../../widgets/widgets.dart';
 import '../../core/network/api_client.dart';
 import '../../services/notification_service.dart';
+import '../../services/app_update_service.dart';
+import '../../widgets/update/app_update_banner.dart';
+import 'package:flutter/foundation.dart';
 import '../../utils/timezone_utils.dart';
 import 'faculty_notification_history_screen.dart';
 import 'faculty_session_screen.dart';
@@ -23,6 +27,7 @@ import 'faculty_attendance_screen.dart';
 import 'faculty_class_advisor_screen.dart';
 import 'faculty_attendance_report_screen.dart';
 import 'faculty_attendance_entry_screen.dart';
+import '../../core/services/automation_service.dart';
 
 class FacultyDashboardScreen extends StatefulWidget {
   final DateTime? simulatedTime;
@@ -76,37 +81,108 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     });
   }
 
+  void _onAutomationTabChanged() {
+    final idx = AutomationBridge.tabNotifier.value;
+    if (idx != null && mounted) {
+      final isAdvisor = Provider.of<FacultyService>(context, listen: false).isClassAdvisor;
+      final maxTabs = isAdvisor ? 5 : 4;
+      if (idx >= 0 && idx < maxTabs) {
+        setState(() {
+          _currentIndex = idx;
+        });
+      }
+    }
+  }
+
+  void _onAutomationFeature() {
+    final feat = AutomationBridge.featureNotifier.value;
+    if (feat == null || !mounted) return;
+    if (feat == 'NOTIFICATIONS') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const FacultyNotificationHistoryScreen()),
+      );
+    } else if (feat == 'PROFILE') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const FacultyProfileScreen()),
+      );
+    } else if (feat == 'REPORTS') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const FacultyAttendanceReportScreen()),
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    AutomationBridge.tabNotifier.addListener(_onAutomationTabChanged);
+    AutomationBridge.featureNotifier.addListener(_onAutomationFeature);
     _selectedScheduleDay = _getCurrentWeekdayName();
     _startPeriodIconTicker();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       facultyService.loadDashboardData();
-      if (facultyService.isClassAdvisor && facultyService.classAdvisorSchedule.isEmpty) {
+      if (facultyService.isClassAdvisor &&
+          facultyService.classAdvisorSchedule.isEmpty) {
         facultyService.fetchClassAdvisorTimetable();
       }
+      try {
+        final syncService = Provider.of<SyncService>(context, listen: false);
+        syncService.start(
+          authService: Provider.of<AuthService>(context, listen: false),
+          facultyService: facultyService,
+          notificationService: Provider.of<NotificationService>(context, listen: false),
+        );
+      } catch (_) {}
       final authService = Provider.of<AuthService>(context, listen: false);
       if (authService.currentUser?.forcePasswordChange == true) {
         ChangePasswordDialog.show(context, isMandatory: true);
       }
       try {
-        final notifService = Provider.of<NotificationService>(context, listen: false);
+        final notifService =
+            Provider.of<NotificationService>(context, listen: false);
         notifService.requestNotificationPermissions();
         notifService.startInAppPolling(ApiClient());
         notifService.refreshUnreadCount(ApiClient());
         if (authService.currentUser != null) {
-          notifService.registerTokenWithBackend(ApiClient(), user: authService.currentUser);
+          notifService.registerTokenWithBackend(ApiClient(),
+              user: authService.currentUser);
         }
       } catch (_) {
         // Safe fallback when running in widget test harness without NotificationService
       }
+      _checkAppUpdate();
+      AppUpdateBanner.checkPostUpdateNotice(context);
+      if (kIsWeb) {
+        Future.delayed(const Duration(milliseconds: 1200), () {
+          if (mounted) WebPushPermissionDialog.showIfNeeded(context);
+        });
+      }
     });
+  }
+
+
+  bool _hasCheckedAppUpdate = false;
+
+  Future<void> _checkAppUpdate() async {
+    if (_hasCheckedAppUpdate || AppUpdateService.isDismissedForSession) return;
+    _hasCheckedAppUpdate = true;
+    try {
+      final info = await AppUpdateService.checkForUpdate();
+      if (info != null && info.updateAvailable && mounted) {
+        await AppUpdateDialog.show(context, info);
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    AutomationBridge.tabNotifier.removeListener(_onAutomationTabChanged);
+    AutomationBridge.featureNotifier.removeListener(_onAutomationFeature);
     _periodIconRefreshTimer?.cancel();
     _periodIconRefreshTimer = null;
     NotificationService().stopInAppPolling();
@@ -118,7 +194,13 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
   String _getCurrentWeekdayName() {
     final now = _effectiveNow;
     const days = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     return days[now.weekday - 1];
   }
@@ -137,7 +219,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
 
   /// Returns YYYY-MM-DD formatted date string for a given weekday name in the current week.
   String _getDateForDay(String dayName) {
-    final dayIndex = _weekdays.indexWhere((d) => d.toUpperCase() == dayName.toUpperCase());
+    final dayIndex =
+        _weekdays.indexWhere((d) => d.toUpperCase() == dayName.toUpperCase());
     if (dayIndex == -1) {
       final nowIst = _effectiveNow;
       return '${nowIst.year}-${nowIst.month.toString().padLeft(2, '0')}-${nowIst.day.toString().padLeft(2, '0')}';
@@ -148,11 +231,23 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
 
   /// Formatted date for the currently selected schedule day (e.g. '18 October 2026').
   String _getFormattedSelectedDate() {
-    final dayIndex = _weekdays.indexWhere((d) => d.toUpperCase() == _selectedScheduleDay.toUpperCase());
+    final dayIndex = _weekdays.indexWhere(
+        (d) => d.toUpperCase() == _selectedScheduleDay.toUpperCase());
     final dt = dayIndex != -1 ? _getDateForDayIndex(dayIndex) : _effectiveNow;
     const months = [
-      '', 'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      '',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
     return '${dt.day} ${months[dt.month]} ${dt.year}';
   }
@@ -160,7 +255,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
   /// Evaluates whether a timetable period has finished based strictly on its scheduled end time.
   bool _isPeriodEnded(FacultyScheduleItem item, {DateTime? clockNow}) {
     final now = clockNow ?? _effectiveNow;
-    final dayIndex = _weekdays.indexWhere((d) => d.toUpperCase() == _selectedScheduleDay.toUpperCase());
+    final dayIndex = _weekdays.indexWhere(
+        (d) => d.toUpperCase() == _selectedScheduleDay.toUpperCase());
     if (dayIndex == -1) return false;
     final targetDate = _getDateForDayIndex(dayIndex);
     return TimezoneUtils.isPeriodCompleted(
@@ -183,7 +279,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(facultyService.errorMessage ?? 'Failed to start session: $e'),
+          content: Text(
+              facultyService.errorMessage ?? 'Failed to start session: $e'),
           backgroundColor: colors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -227,22 +324,26 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
           'Are you sure you want to sign out of your faculty account?',
           style: TextStyle(fontSize: 14, color: colors.textSecondary),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        actionsPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
+            child:
+                Text('Cancel', style: TextStyle(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.error,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill)),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final authService = Provider.of<AuthService>(context, listen: false);
+              final authService =
+                  Provider.of<AuthService>(context, listen: false);
               await authService.logout();
               if (context.mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -262,7 +363,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     return AppScaffold.buildLiquidAmbientCanvas(context);
   }
 
-  FacultyScheduleItem? _getNextUpcomingClass(List<FacultyScheduleItem> todayClasses) {
+  FacultyScheduleItem? _getNextUpcomingClass(
+      List<FacultyScheduleItem> todayClasses, {ActiveClassSlot? activeSlot}) {
     if (todayClasses.isEmpty) return null;
     final nowIst = TimezoneUtils.toIst(DateTime.now());
     final currentMinutes = nowIst.hour * 60 + nowIst.minute;
@@ -271,10 +373,13 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     int minStartDiff = 999999;
 
     for (final item in todayClasses) {
+      if (activeSlot != null && item.periodNumber <= activeSlot.periodNumber) {
+        continue;
+      }
       final timeParts = item.startTime.split(':');
       if (timeParts.length >= 2) {
-        final startMinutes =
-            (int.tryParse(timeParts[0]) ?? 0) * 60 + (int.tryParse(timeParts[1]) ?? 0);
+        final startMinutes = (int.tryParse(timeParts[0]) ?? 0) * 60 +
+            (int.tryParse(timeParts[1]) ?? 0);
         final diff = startMinutes - currentMinutes;
         if (diff > 0 && diff < minStartDiff) {
           minStartDiff = diff;
@@ -293,8 +398,12 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     required List<FacultyScheduleItem> schedule,
     required AdvisedClassInfo? advisedClass,
   }) {
-    final facultyName = user?.fullName.isNotEmpty == true ? user!.fullName : (user?.username ?? 'Faculty Member');
-    final facultyId = user?.employeeId?.isNotEmpty == true ? user!.employeeId! : (user?.username ?? 'N/A');
+    final facultyName = user?.fullName.isNotEmpty == true
+        ? user!.fullName
+        : (user?.username ?? 'Faculty Member');
+    final facultyId = user?.employeeId?.isNotEmpty == true
+        ? user!.employeeId!
+        : (user?.username ?? 'N/A');
     final department = user?.department;
     final advisedClassName = advisedClass?.name ?? user?.advisedClassName;
 
@@ -351,12 +460,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 3.5),
                           margin: const EdgeInsets.only(right: 8),
                           decoration: BoxDecoration(
                             color: colors.accent.withValues(alpha: 0.12),
                             borderRadius: AppRadius.pillBorder,
-                            border: Border.all(color: colors.accent.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: colors.accent.withValues(alpha: 0.3)),
                           ),
                           child: Text(
                             isAdvisor ? 'CLASS ADVISOR' : 'FACULTY',
@@ -378,10 +489,13 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         const SizedBox(width: 4),
                         UserAvatarWidget(
                           avatarId: user?.avatarId,
-                          fallbackSeed: user?.username ?? user?.fullName ?? 'faculty',
+                          fallbackSeed:
+                              user?.username ?? user?.fullName ?? 'faculty',
                           radius: 20,
+                          isFaculty: true,
                           borderWidth: 1.5,
-                          borderColor: colors.borderStrong.withValues(alpha: 0.4),
+                          borderColor:
+                              colors.borderStrong.withValues(alpha: 0.4),
                           onTap: () {
                             setState(() => _currentIndex = isAdvisor ? 4 : 3);
                           },
@@ -404,16 +518,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                 ),
                 const SizedBox(height: 4),
 
-                // Faculty User Name in Caviar Dreams Font
+                // Faculty User Name in Clean Sans-Serif Typography
                 Text(
                   facultyName,
                   style: TextStyle(
-                    fontFamily: 'CaviarDreams',
-                    fontFamilyFallback: const ['sans-serif'],
                     color: colors.textPrimary,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.2,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -429,7 +541,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.badge_outlined, size: 14, color: colors.textMuted),
+                        Icon(Icons.badge_outlined,
+                            size: 14, color: colors.textMuted),
                         const SizedBox(width: 4),
                         Text(
                           'Faculty ID: $facultyId',
@@ -445,25 +558,32 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.apartment_rounded, size: 14, color: colors.textMuted),
+                          Icon(Icons.apartment_rounded,
+                              size: 14, color: colors.textMuted),
                           const SizedBox(width: 4),
-                          Text(
-                            department,
-                            style: TextStyle(
-                              color: colors.textSecondary,
-                              fontSize: 12,
+                          Flexible(
+                            child: Text(
+                              department,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 12,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                    if (isAdvisor && advisedClassName != null && advisedClassName.isNotEmpty)
+                    if (isAdvisor &&
+                        advisedClassName != null &&
+                        advisedClassName.isNotEmpty)
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.supervisor_account_rounded, size: 14, color: colors.textMuted),
+                          Icon(Icons.supervisor_account_rounded,
+                              size: 14, color: colors.textMuted),
                           const SizedBox(width: 4),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 240),
+                          Flexible(
                             child: Text(
                               'Advisor: $advisedClassName',
                               style: TextStyle(
@@ -480,13 +600,18 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.school_outlined, size: 14, color: colors.textMuted),
+                          Icon(Icons.school_outlined,
+                              size: 14, color: colors.textMuted),
                           const SizedBox(width: 4),
-                          Text(
-                            '${schedule.map((e) => e.className).toSet().length} Classes Assigned',
-                            style: TextStyle(
-                              color: colors.textMuted,
-                              fontSize: 12,
+                          Flexible(
+                            child: Text(
+                              '${schedule.map((e) => e.className).toSet().length} Classes Assigned',
+                              style: TextStyle(
+                                color: colors.textMuted,
+                                fontSize: 12,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -501,18 +626,28 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     );
   }
 
-  Widget _buildDashboardTab(FacultyService facultyService, AuthService authService) {
+  Widget _buildDashboardTab(
+      FacultyService facultyService, AuthService authService) {
     final colors = context.colors;
     final typography = context.typography;
     final user = authService.currentUser;
     final activeSlot = facultyService.activeSlot;
     final schedule = facultyService.schedule;
-    final isAdvisor = facultyService.isClassAdvisor || user?.isClassAdvisor == true;
+    final isAdvisor =
+        facultyService.isClassAdvisor || user?.isClassAdvisor == true;
 
-    // Today's classes
+    // Today's classes sorted chronologically by period number and start time
     final todayName = _getCurrentWeekdayName();
-    final todayClasses = schedule.where((item) => item.dayOfWeek.toUpperCase() == todayName.toUpperCase()).toList();
-    final nextUpcomingClass = _getNextUpcomingClass(todayClasses);
+    final todayClasses = schedule
+        .where(
+            (item) => item.dayOfWeek.toUpperCase() == todayName.toUpperCase())
+        .toList()
+      ..sort((a, b) {
+        final pCmp = a.periodNumber.compareTo(b.periodNumber);
+        if (pCmp != 0) return pCmp;
+        return a.startTime.compareTo(b.startTime);
+      });
+    final nextUpcomingClass = _getNextUpcomingClass(todayClasses, activeSlot: activeSlot);
 
     return SizedBox.expand(
       child: RefreshIndicator(
@@ -524,7 +659,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
             _buildLiquidAmbientCanvas(),
             SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 110),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, 130),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -536,7 +672,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       child: SizedBox(
                         height: 0,
                         width: 0,
-                        child: Text('Faculty Dashboard', style: TextStyle(fontSize: 0, color: Colors.transparent)),
+                        child: Text('Faculty Dashboard',
+                            style: TextStyle(
+                                fontSize: 0, color: Colors.transparent)),
                       ),
                     ),
                   ),
@@ -551,6 +689,12 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     advisedClass: facultyService.advisedClass,
                   ),
                   const SizedBox(height: AppSpacing.md),
+                  const AppUpdateBanner(
+                    margin: EdgeInsets.only(bottom: AppSpacing.md),
+                    showWhenUpToDate: false,
+                  ),
+
+                  // Web push card removed
 
                   // Schedule Loading State / Error State
                   if (facultyService.isLoading && schedule.isEmpty) ...[
@@ -563,7 +707,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           const SizedBox(height: AppSpacing.md),
                           Text(
                             'Loading faculty dashboard data...',
-                            style: TextStyle(color: colors.textMuted, fontSize: 13),
+                            style: TextStyle(
+                                color: colors.textMuted, fontSize: 13),
                           ),
                         ],
                       ),
@@ -576,60 +721,13 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     } catch (_) {
                       schedErr = null;
                     }
-                    return (schedErr != null || facultyService.errorMessage != null) && schedule.isEmpty;
+                    return (schedErr != null ||
+                            facultyService.errorMessage != null) &&
+                        schedule.isEmpty;
                   }()) ...[
-                    GlassCard(
-                      variant: GlassCardVariant.standard,
-                      borderColor: colors.error.withValues(alpha: 0.4),
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.cloud_off_rounded, color: colors.error, size: 28),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Schedule Data Unavailable',
-                                      style: typography.titleMedium.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Builder(
-                                      builder: (context) {
-                                        String? schedErr;
-                                        try {
-                                          schedErr = facultyService.scheduleErrorMessage;
-                                        } catch (_) {
-                                          schedErr = null;
-                                        }
-                                        return Text(
-                                          schedErr ??
-                                              facultyService.errorMessage ??
-                                              'Unable to connect to server.',
-                                          style: TextStyle(color: colors.textMuted, fontSize: 12),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          PrimaryButton(
-                            text: 'Retry',
-                            icon: Icons.refresh_rounded,
-                            onPressed: () => facultyService.loadDashboardData(),
-                          ),
-                        ],
-                      ),
+                    ServerConnectionFailureView(
+                      isFullScreen: false,
+                      onRetry: () => facultyService.fetchSchedule(),
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
@@ -641,7 +739,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       decoration: BoxDecoration(
                         color: colors.infoBg,
                         borderRadius: AppRadius.cardBorder,
-                        border: Border.all(color: colors.info.withValues(alpha: 0.5), width: 1.5),
+                        border: Border.all(
+                            color: colors.info.withValues(alpha: 0.5),
+                            width: 1.5),
                         boxShadow: AppGlass.shadow,
                       ),
                       child: Column(
@@ -649,7 +749,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.play_circle_fill_rounded, color: colors.info, size: 22),
+                              Icon(Icons.play_circle_fill_rounded,
+                                  color: colors.info, size: 22),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: Text(
@@ -669,17 +770,22 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                               backgroundColor: colors.info,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.pillBorder),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                             ),
                             icon: const Icon(Icons.edit_note_rounded, size: 20),
                             label: const Text(
                               'RESUME ATTENDANCE SESSION',
-                              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5),
                             ),
                             onPressed: () {
                               Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const FacultySessionScreen()),
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        const FacultySessionScreen()),
                               );
                             },
                           ),
@@ -689,357 +795,19 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     const SizedBox(height: AppSpacing.md),
                   ],
 
-                  if (activeSlot != null)
-                    GlassCard(
-                      variant: GlassCardVariant.hero,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Current Scheduled Slot',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.onHeroSecondary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: colors.presentBg,
-                                  borderRadius: AppRadius.pillBorder,
-                                  border: Border.all(color: colors.present, width: 1),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: colors.present,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'ACTIVE NOW',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: colors.present,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          Text(
-                            '${activeSlot.subjectName} (${activeSlot.subjectCode})',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: colors.onHero,
-                            ),
-                            softWrap: true,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Container(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            decoration: BoxDecoration(
-                              color: colors.heroChip,
-                              borderRadius: AppRadius.mediumBorder,
-                              border: Border.all(color: colors.border.withValues(alpha: 0.2)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.school_outlined, size: 16, color: colors.accentOnHero),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        activeSlot.className,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: colors.onHero,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        softWrap: true,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                  child: Divider(height: 1, color: colors.border.withValues(alpha: 0.2)),
-                                ),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 4,
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.tag_rounded, size: 16, color: colors.accentOnHero),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'P${activeSlot.periodNumber}',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              color: colors.onHero,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 6,
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.access_time_rounded, size: 16, color: colors.accentOnHero),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              '${activeSlot.startTime} - ${activeSlot.endTime}',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: colors.onHero,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                              softWrap: true,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.present,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              icon: const Icon(Icons.add_task_rounded, size: 20),
-                              label: const Text(
-                                'START ATTENDANCE SESSION',
-                                style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                              ),
-                              onPressed: facultyService.isLoading ? null : _startSession,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    GlassCard(
-                      variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Current Scheduled Slot',
-                                  style: typography.titleMedium.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceMuted,
-                                  borderRadius: AppRadius.pillBorder,
-                                  border: Border.all(color: colors.border),
-                                ),
-                                child: Text(
-                                  'NO ACTIVE CLASS',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.textMuted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              Icon(Icons.event_available_rounded, size: 24, color: colors.textMuted),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'No class scheduled for your account at the current time.',
-                                  style: TextStyle(color: colors.textSecondary, fontSize: 13),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-
-                  // 2. Next Upcoming Class (when applicable)
-                  if (nextUpcomingClass != null) ...[
-                    GlassCard(
-                      variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
-                      borderColor: colors.accent.withValues(alpha: 0.35),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.upcoming_rounded, size: 18, color: colors.accent),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Next Upcoming Class',
-                                    style: typography.titleMedium.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colors.textPrimary,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: colors.accent.withValues(alpha: 0.12),
-                                  borderRadius: AppRadius.pillBorder,
-                                  border: Border.all(color: colors.accent.withValues(alpha: 0.3)),
-                                ),
-                                child: Text(
-                                  'UPCOMING',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: colors.accentStrong,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            '${nextUpcomingClass.subjectName} (${nextUpcomingClass.subjectCode})',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
-                            ),
-                            softWrap: true,
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Icon(Icons.school_outlined, size: 14, color: colors.textMuted),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  nextUpcomingClass.className,
-                                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceMuted,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'P${nextUpcomingClass.periodNumber}',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(Icons.schedule_rounded, size: 14, color: colors.textMuted),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${TimezoneUtils.format24hTo12h(nextUpcomingClass.startTime)} - ${TimezoneUtils.format24hTo12h(nextUpcomingClass.endTime)}',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textPrimary),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-
-                  // 3. Today's Teaching Schedule Overview
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          "Today's Schedule ($todayName)",
-                          style: typography.titleMedium.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() => _currentIndex = isAdvisor ? 3 : 2),
-                        child: Text(
-                          'View Full Week',
-                          style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
+                  // Unified Compact Dashboard Schedule (Current Period + Up Next + View Timetable)
+                  _buildCompactDashboardSchedule(
+                    context: context,
+                    colors: colors,
+                    typography: typography,
+                    user: user,
+                    facultyService: facultyService,
+                    activeSlot: activeSlot,
+                    nextUpcomingClass: nextUpcomingClass,
+                    todayClasses: todayClasses,
+                    todayName: todayName,
+                    isAdvisor: isAdvisor,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-
-                  if (todayClasses.isEmpty)
-                    GlassCard(
-                      variant: GlassCardVariant.muted,
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Center(
-                        child: Text(
-                          'No teaching sessions scheduled for today.',
-                          style: TextStyle(color: colors.textMuted, fontSize: 13),
-                        ),
-                      ),
-                    )
-                  else
-                    ...todayClasses.asMap().entries.map(
-                          (entry) => _buildScheduleCard(entry.value, isToday: true, index: entry.key),
-                        ),
-                  const SizedBox(height: AppSpacing.md),
 
                   // 4. Authorized Attendance-Management Actions
                   Row(
@@ -1050,32 +818,49 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           variant: GlassCardVariant.standard,
                           enableBlur: false,
                           padding: const EdgeInsets.all(AppSpacing.md),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const FacultyAttendanceReportScreen()),
+                            );
+                          },
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.all(AppSpacing.xs),
+                                    padding:
+                                        const EdgeInsets.all(AppSpacing.xs),
                                     decoration: BoxDecoration(
                                       color: colors.heroChip,
                                       borderRadius: AppRadius.smallBorder,
                                     ),
-                                    child: Icon(Icons.assessment_rounded, color: colors.primary, size: 20),
+                                    child: Icon(Icons.assessment_rounded,
+                                        color: colors.primary, size: 20),
                                   ),
                                   const Spacer(),
                                   TextButton(
                                     style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       minimumSize: Size.zero,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     onPressed: () {
                                       Navigator.of(context).push(
-                                        MaterialPageRoute(builder: (_) => const FacultyAttendanceReportScreen()),
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const FacultyAttendanceReportScreen()),
                                       );
                                     },
-                                    child: Text('View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colors.primary)),
+                                    child: Text('View',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: colors.primary)),
                                   ),
                                 ],
                               ),
@@ -1087,13 +872,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                   color: colors.textPrimary,
                                   fontSize: 13,
                                 ),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Class summary rosters & daily P1–P7 matrices',
-                                style: TextStyle(color: colors.textMuted, fontSize: 11),
+                                style: TextStyle(
+                                    color: colors.textMuted, fontSize: 11),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1108,34 +894,47 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           variant: GlassCardVariant.standard,
                           enableBlur: false,
                           padding: const EdgeInsets.all(AppSpacing.md),
+                          onTap: () {
+                            setState(() => _currentIndex = 1);
+                          },
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.all(AppSpacing.xs),
+                                    padding:
+                                        const EdgeInsets.all(AppSpacing.xs),
                                     decoration: BoxDecoration(
                                       color: colors.presentBg,
                                       borderRadius: AppRadius.smallBorder,
                                     ),
-                                    child: Icon(Icons.assignment_turned_in_rounded, color: colors.present, size: 20),
+                                    child: Icon(
+                                        Icons.assignment_turned_in_rounded,
+                                        color: colors.present,
+                                        size: 20),
                                   ),
                                   const Spacer(),
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: colors.present,
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: colors.onSuccess,
                                       elevation: 0,
-                                      shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius: AppRadius.pillBorder),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       minimumSize: Size.zero,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     onPressed: () {
                                       setState(() => _currentIndex = 1);
                                     },
-                                    child: const Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                    child: const Text('Open',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ),
@@ -1153,7 +952,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 "Today's completed & yesterday's periods",
-                                style: TextStyle(color: colors.textMuted, fontSize: 11),
+                                style: TextStyle(
+                                    color: colors.textMuted, fontSize: 11),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1169,7 +969,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   if (isAdvisor) ...[
                     GlassCard(
                       variant: GlassCardVariant.hero,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                      padding:
+                          const EdgeInsets.all(AppSpacing.cardInnerPadding),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1181,7 +982,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                   color: colors.heroChip,
                                   borderRadius: AppRadius.smallBorder,
                                 ),
-                                child: Icon(Icons.supervisor_account_rounded, color: colors.accentOnHero, size: 24),
+                                child: Icon(Icons.supervisor_account_rounded,
+                                    color: colors.accentOnHero, size: 24),
                               ),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
@@ -1189,7 +991,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
                                         color: colors.accent,
                                         borderRadius: AppRadius.pillBorder,
@@ -1206,7 +1009,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      facultyService.advisedClass?.name ?? user?.advisedClassName ?? 'Assigned Section',
+                                      facultyService.advisedClass?.name ??
+                                          user?.advisedClassName ??
+                                          'Assigned Section',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
@@ -1222,7 +1027,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           const SizedBox(height: AppSpacing.sm),
                           Text(
                             'You have authoritative management privileges for all periods (P1–P7) of your advised class across all subjects.',
-                            style: TextStyle(color: colors.onHeroSecondary, fontSize: 12),
+                            style: TextStyle(
+                                color: colors.onHeroSecondary, fontSize: 12),
                           ),
                           const SizedBox(height: AppSpacing.md),
                           SizedBox(
@@ -1232,13 +1038,19 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                 backgroundColor: colors.accent,
                                 foregroundColor: colors.onPrimary,
                                 elevation: 0,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: AppRadius.pillBorder),
                               ),
-                              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                              icon: const Icon(Icons.arrow_forward_rounded,
+                                  size: 18),
                               label: const Text(
                                 'MANAGE CLASS ATTENDANCE',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    letterSpacing: 0.5),
                               ),
                               onPressed: () {
                                 setState(() {
@@ -1260,12 +1072,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       decoration: BoxDecoration(
                         color: colors.warningBg,
                         borderRadius: AppRadius.mediumBorder,
-                        border: Border.all(color: colors.warning.withValues(alpha: 0.5)),
+                        border: Border.all(
+                            color: colors.warning.withValues(alpha: 0.5)),
                         boxShadow: AppGlass.shadow,
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.lock_reset_rounded, color: colors.warning, size: 24),
+                          Icon(Icons.lock_reset_rounded,
+                              color: colors.warning, size: 24),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(
@@ -1282,7 +1096,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Administration has requested you set a new password.',
-                                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                                  style: TextStyle(
+                                      color: colors.textSecondary,
+                                      fontSize: 12),
                                 ),
                               ],
                             ),
@@ -1290,13 +1106,18 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: colors.warning,
-                              foregroundColor: Colors.white,
+                              foregroundColor: colors.onWarning,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.pillBorder),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
                             ),
-                            onPressed: () => ChangePasswordDialog.show(context, isMandatory: true),
-                            child: const Text('Update', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            onPressed: () => ChangePasswordDialog.show(context,
+                                isMandatory: true),
+                            child: const Text('Update',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.bold)),
                           ),
                         ],
                       ),
@@ -1341,55 +1162,67 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
       decoration: BoxDecoration(
-        color: isSelected ? colors.primary.withValues(alpha: 0.08) : Colors.transparent,
+        color: isSelected
+            ? colors.primary.withValues(alpha: 0.08)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isSelected ? colors.primary.withValues(alpha: 0.22) : Colors.transparent,
+          color: isSelected
+              ? colors.primary.withValues(alpha: 0.22)
+              : Colors.transparent,
           width: 1.1,
         ),
       ),
       child: Material(
         color: Colors.transparent,
         child: ListTile(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        leading: Icon(
-          icon,
-          color: isSelected ? colors.primary : colors.textSecondary,
-          size: 22,
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: isSelected ? colors.primary : colors.textPrimary,
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            color: colors.textMuted,
-            fontSize: 11,
+          leading: Icon(
+            icon,
+            color: isSelected ? colors.primary : colors.textSecondary,
+            size: 22,
           ),
-        ),
-        onTap: onTap,
+          title: Text(
+            title,
+            style: TextStyle(
+              color: isSelected ? colors.primary : colors.textPrimary,
+              fontSize: 14,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(
+              color: colors.textMuted,
+              fontSize: 11,
+            ),
+          ),
+          onTap: onTap,
         ),
       ),
     );
   }
 
-  Widget _buildFacultyDrawer(BuildContext context, FacultyService facultyService, AuthService authService) {
+  Widget _buildFacultyDrawer(BuildContext context,
+      FacultyService facultyService, AuthService authService) {
     final colors = context.colors;
     final user = authService.currentUser;
-    final isAdvisor = facultyService.isClassAdvisor || user?.isClassAdvisor == true;
-    final facultyName = user?.fullName.isNotEmpty == true ? user!.fullName : (user?.username ?? 'Faculty');
-    final facultyId = user?.employeeId?.isNotEmpty == true ? user!.employeeId! : (user?.username ?? 'fac01');
+    final isAdvisor =
+        facultyService.isClassAdvisor || user?.isClassAdvisor == true;
+    final facultyName = user?.fullName.isNotEmpty == true
+        ? user!.fullName
+        : (user?.username ?? 'Faculty');
+    final facultyId = user?.employeeId?.isNotEmpty == true
+        ? user!.employeeId!
+        : (user?.username ?? 'fac01');
     final deptOrClass = user?.department?.isNotEmpty == true
         ? user!.department!
         : (isAdvisor
-            ? (facultyService.advisedClass?.name ?? user?.advisedClassName ?? 'Class Advisor')
+            ? (facultyService.advisedClass?.name ??
+                user?.advisedClassName ??
+                'Class Advisor')
             : 'Faculty Department');
 
     return Drawer(
@@ -1426,14 +1259,18 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                       const GoOnLogo(size: 46),
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: colors.accent.withValues(alpha: 0.15),
                             borderRadius: AppRadius.pillBorder,
-                            border: Border.all(color: colors.accent.withValues(alpha: 0.4)),
+                            border: Border.all(
+                                color: colors.accent.withValues(alpha: 0.4)),
                           ),
                           child: Text(
-                            isAdvisor ? 'CLASS ADVISOR PORTAL' : 'FACULTY PORTAL',
+                            isAdvisor
+                                ? 'CLASS ADVISOR PORTAL'
+                                : 'FACULTY PORTAL',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: colors.accentStrong,
@@ -1463,7 +1300,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.badge_outlined, size: 14, color: colors.textMuted),
+                      Icon(Icons.badge_outlined,
+                          size: 14, color: colors.textMuted),
                       const SizedBox(width: 5),
                       Text(
                         facultyId,
@@ -1503,7 +1341,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
             // Drawer Navigation Items
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                 children: [
                   _buildDrawerSectionHeader('MAIN NAVIGATION', colors),
                   _buildDrawerItem(
@@ -1566,13 +1405,16 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     builder: (context) {
                       NotificationService? notifService;
                       try {
-                        notifService = Provider.of<NotificationService>(context);
+                        notifService =
+                            Provider.of<NotificationService>(context);
                       } catch (_) {
                         notifService = null;
                       }
                       final unread = notifService?.unreadCount ?? 0;
                       return _buildDrawerItem(
-                        icon: unread > 0 ? Icons.notifications_active_rounded : Icons.notifications_outlined,
+                        icon: unread > 0
+                            ? Icons.notifications_active_rounded
+                            : Icons.notifications_outlined,
                         title: 'Notifications',
                         subtitle: unread > 0
                             ? '$unread unread message${unread > 1 ? "s" : ""}'
@@ -1584,7 +1426,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const FacultyNotificationHistoryScreen(),
+                              builder: (_) =>
+                                  const FacultyNotificationHistoryScreen(),
                             ),
                           );
                         },
@@ -1592,7 +1435,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  Divider(color: colors.border.withValues(alpha: 0.5), height: 1),
+                  Divider(
+                      color: colors.border.withValues(alpha: 0.5), height: 1),
                   const SizedBox(height: 12),
                   _buildDrawerSectionHeader('FACULTY SERVICES', colors),
                   _buildDrawerItem(
@@ -1644,7 +1488,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         _confirmLogout(context);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 8, horizontal: 10),
                         decoration: BoxDecoration(
                           color: colors.error.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
@@ -1656,7 +1501,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.logout_rounded, color: colors.error, size: 18),
+                            Icon(Icons.logout_rounded,
+                                color: colors.error, size: 18),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -1675,13 +1521,7 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    'Go-On v1.2',
-                    style: TextStyle(
-                      color: colors.textMuted,
-                      fontSize: 11,
-                    ),
-                  ),
+                  const AppVersionText(),
                 ],
               ),
             ),
@@ -1691,16 +1531,19 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     );
   }
 
-  Widget _buildAdvisorScopeSelector(FacultyService facultyService, AppColors colors) {
+  Widget _buildAdvisorScopeSelector(
+      FacultyService facultyService, AppColors colors) {
     final advisedClassName = facultyService.classAdvisorClassName ??
         facultyService.advisedClass?.name ??
         'Advised Class';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xs),
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border(bottom: BorderSide(color: colors.border.withValues(alpha: 0.4))),
+        border: Border(
+            bottom: BorderSide(color: colors.border.withValues(alpha: 0.4))),
       ),
       child: Row(
         children: [
@@ -1797,7 +1640,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     final colors = context.colors;
     final typography = context.typography;
     final isDark = colors.isDark;
-    final bool isAdvisorScope = _showClassAdvisorSchedule && facultyService.isClassAdvisor;
+    final bool isAdvisorScope =
+        _showClassAdvisorSchedule && facultyService.isClassAdvisor;
     List<FacultyScheduleItem> activeSchedule;
     try {
       activeSchedule = isAdvisorScope
@@ -1818,35 +1662,48 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     try {
       currentScheduleError = isAdvisorScope
           ? facultyService.classAdvisorScheduleErrorMessage
-          : facultyService.scheduleErrorMessage;
+          : (facultyService.scheduleErrorMessage ?? facultyService.errorMessage);
     } catch (_) {
-      currentScheduleError = null;
+      currentScheduleError = facultyService.errorMessage;
     }
 
-    final dayClasses = activeSchedule.where((item) {
+    final rawDayClasses = activeSchedule.where((item) {
       if (item.dayOfWeek.toUpperCase() != _selectedScheduleDay.toUpperCase()) {
         return false;
       }
       final subCode = item.subjectCode.toUpperCase();
       final subName = item.subjectName.toUpperCase();
       final pName = item.periodName.toUpperCase();
-      if (subCode.contains('BREAK') || subName.contains('BREAK') || pName.contains('BREAK')) {
+      if (subCode.contains('BREAK') ||
+          subName.contains('BREAK') ||
+          pName.contains('BREAK')) {
         return false;
       }
-      if (subCode.contains('LUNCH') || subName.contains('LUNCH') || pName.contains('LUNCH')) {
+      if (subCode.contains('LUNCH') ||
+          subName.contains('LUNCH') ||
+          pName.contains('LUNCH')) {
         return false;
       }
       return true;
     }).toList();
 
-    // Deduplicate distinct teaching periods by periodNumber to guard against duplicate timetable joins
-    final distinctPeriodMap = <int, FacultyScheduleItem>{};
-    for (final s in dayClasses) {
-      if (s.periodNumber > 0) {
-        distinctPeriodMap.putIfAbsent(s.periodNumber, () => s);
+    // Deduplicate by periodNumber to guard against duplicate timetable joins & keep badge count == list count
+    final seenSlots = <String>{};
+    final dayClasses = <FacultyScheduleItem>[];
+    for (final s in rawDayClasses) {
+      final slotKey = s.periodNumber > 0 ? 'p_${s.periodNumber}' : 'id_${s.id}';
+      if (seenSlots.add(slotKey)) {
+        dayClasses.add(s);
       }
     }
-    final sessionCount = distinctPeriodMap.isNotEmpty ? distinctPeriodMap.length : dayClasses.length;
+    dayClasses.sort((a, b) {
+      final pCmp = a.periodNumber.compareTo(b.periodNumber);
+      if (pCmp != 0) return pCmp;
+      final tCmp = a.startTime.compareTo(b.startTime);
+      if (tCmp != 0) return tCmp;
+      return a.className.compareTo(b.className);
+    });
+    final sessionCount = dayClasses.length;
 
     if (_timetableMode == TimetableViewMode.weeklyGrid) {
       final className = facultyService.classAdvisorClassName ??
@@ -1861,10 +1718,15 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
               child: isCurrentScheduleLoading && activeSchedule.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : currentScheduleError != null && activeSchedule.isEmpty
-                      ? _buildErrorState(facultyService, colors, typography, errorMessage: currentScheduleError)
+                      ? _buildErrorState(facultyService, colors, typography,
+                          errorMessage: currentScheduleError)
                       : WeeklyMatrixTimetableView(
-                          items: activeSchedule.map((i) => i.toTimetableItemModel()).toList(),
-                          title: _showClassAdvisorSchedule ? 'Class Schedule' : 'Faculty Timetable',
+                          items: activeSchedule
+                              .map((i) => i.toTimetableItemModel())
+                              .toList(),
+                          title: _showClassAdvisorSchedule
+                              ? 'Class Schedule'
+                              : 'Faculty Timetable',
                           subtitle: _showClassAdvisorSchedule
                               ? className
                               : (facultyService.schedule.isNotEmpty
@@ -1884,263 +1746,292 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
           if (facultyService.isClassAdvisor)
             _buildAdvisorScopeSelector(facultyService, colors),
           // 7-Day Selector Strip (Reference Image 1)
-        Container(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border(bottom: BorderSide(color: colors.border.withValues(alpha: 0.5))),
-          ),
-          child: Row(
-            children: List.generate(_weekdays.length, (idx) {
-              final dayCode = _weekdays[idx];
-              final label = _dayLabels[idx];
-              final isSelected = dayCode.toUpperCase() == _selectedScheduleDay.toUpperCase();
-              final isCurrentDay = _isToday(dayCode);
-              final targetDate = _getDateForDayIndex(idx);
-              final hasClasses = activeSchedule.any(
-                (item) => item.dayOfWeek.toUpperCase() == dayCode.toUpperCase(),
-              );
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border(
+                  bottom:
+                      BorderSide(color: colors.border.withValues(alpha: 0.5))),
+            ),
+            child: Row(
+              children: List.generate(_weekdays.length, (idx) {
+                final dayCode = _weekdays[idx];
+                final label = _dayLabels[idx];
+                final isSelected =
+                    dayCode.toUpperCase() == _selectedScheduleDay.toUpperCase();
+                final isCurrentDay = _isToday(dayCode);
+                final targetDate = _getDateForDayIndex(idx);
+                final hasClasses = activeSchedule.any(
+                  (item) =>
+                      item.dayOfWeek.toUpperCase() == dayCode.toUpperCase(),
+                );
 
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() => _selectedScheduleDay = dayCode);
-                    },
-                    borderRadius: BorderRadius.circular(22),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? (isDark ? colors.surfaceElevated : const Color(0xFF261E1A))
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(22),
-                        border: isSelected
-                            ? Border.all(
-                                color: isDark ? colors.accent : const Color(0xFF261E1A),
-                                width: 1.5,
-                              )
-                            : (isCurrentDay
-                                ? Border.all(color: colors.primary.withValues(alpha: 0.4), width: 1.2)
-                                : null),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Day label (e.g. 'Mon' - matches test selector)
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isCurrentDay ? colors.primary : colors.textSecondary),
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Day number (e.g. '19')
-                          Text(
-                            '${targetDate.day}',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isCurrentDay ? colors.primary : colors.textPrimary),
-                              height: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          // Indicator dot
-                          if (isSelected)
-                            Container(
-                              width: 4,
-                              height: 4,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                              ),
-                            )
-                          else if (isCurrentDay)
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: colors.primary,
-                              ),
-                            )
-                          else if (hasClasses)
-                            Container(
-                              width: 4,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: colors.textMuted.withValues(alpha: 0.5),
-                              ),
-                            )
-                          else
-                            const SizedBox(height: 5),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-
-        // Daily Summary Subheader
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xs),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _selectedScheduleDay.isNotEmpty
-                              ? _selectedScheduleDay[0].toUpperCase() +
-                                  _selectedScheduleDay.substring(1).toLowerCase()
-                              : '',
-                          style: typography.titleLarge.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
-                            letterSpacing: -0.3,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                    child: InkWell(
+                      onTap: () {
+                        setState(() => _selectedScheduleDay = dayCode);
+                      },
+                      borderRadius: BorderRadius.circular(22),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? (isDark
+                                  ? colors.surfaceElevated
+                                  : const Color(0xFF261E1A))
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(22),
+                          border: isSelected
+                              ? Border.all(
+                                  color: isDark
+                                      ? colors.accent
+                                      : const Color(0xFF261E1A),
+                                  width: 1.5,
+                                )
+                              : (isCurrentDay
+                                  ? Border.all(
+                                      color:
+                                          colors.primary.withValues(alpha: 0.4),
+                                      width: 1.2)
+                                  : null),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                        alpha: isDark ? 0.35 : 0.12),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
                         ),
-                      ),
-                      if (_isToday(_selectedScheduleDay)) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: colors.presentBg,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: colors.present.withValues(alpha: 0.5), width: 1),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Day label (e.g. 'Mon' - matches test selector)
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isCurrentDay
+                                        ? colors.primary
+                                        : colors.textSecondary),
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            // Day number (e.g. '19')
+                            Text(
+                              '${targetDate.day}',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isCurrentDay
+                                        ? colors.primary
+                                        : colors.textPrimary),
+                                height: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            // Indicator dot
+                            if (isSelected)
+                              Container(
+                                width: 4,
+                                height: 4,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                ),
+                              )
+                            else if (isCurrentDay)
                               Container(
                                 width: 5,
                                 height: 5,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: colors.present,
+                                  color: colors.primary,
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'TODAY',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.present,
-                                  letterSpacing: 0.4,
+                              )
+                            else if (hasClasses)
+                              Container(
+                                width: 4,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color:
+                                      colors.textMuted.withValues(alpha: 0.5),
                                 ),
-                              ),
-                            ],
-                          ),
+                              )
+                            else
+                              const SizedBox(height: 5),
+                          ],
                         ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _getFormattedSelectedDate(),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.textMuted,
-                      fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ],
-              ),
+                );
+              }),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            _buildSessionCountBadge(
-              isLoading: isCurrentScheduleLoading && activeSchedule.isEmpty,
-              hasError: currentScheduleError != null && activeSchedule.isEmpty,
-              sessionCount: sessionCount,
-              colors: colors,
-              onRetry: () {
+          ),
+
+          // Daily Summary Subheader
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xs),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _selectedScheduleDay.isNotEmpty
+                                  ? _selectedScheduleDay[0].toUpperCase() +
+                                      _selectedScheduleDay
+                                          .substring(1)
+                                          .toLowerCase()
+                                  : '',
+                              style: typography.titleLarge.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                                letterSpacing: -0.3,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (_isToday(_selectedScheduleDay)) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: colors.presentBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color:
+                                        colors.present.withValues(alpha: 0.5),
+                                    width: 1),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colors.present,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'TODAY',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: colors.present,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _getFormattedSelectedDate(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                _buildSessionCountBadge(
+                  isLoading: isCurrentScheduleLoading && activeSchedule.isEmpty,
+                  hasError:
+                      currentScheduleError != null && activeSchedule.isEmpty,
+                  sessionCount: sessionCount,
+                  colors: colors,
+                  onRetry: () {
+                    if (_showClassAdvisorSchedule) {
+                      facultyService.fetchClassAdvisorTimetable();
+                    } else {
+                      facultyService.fetchSchedule();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.xs),
+
+          // Timetable Session Cards List
+          Expanded(
+            child: RefreshIndicator(
+              color: colors.primary,
+              backgroundColor: colors.surface,
+              onRefresh: () async {
                 if (_showClassAdvisorSchedule) {
-                  facultyService.fetchClassAdvisorTimetable();
+                  await facultyService.fetchClassAdvisorTimetable();
                 } else {
-                  facultyService.fetchSchedule();
+                  await facultyService.fetchSchedule();
                 }
               },
-            ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: AppSpacing.xs),
-
-        // Timetable Session Cards List
-        Expanded(
-          child: RefreshIndicator(
-            color: colors.primary,
-            backgroundColor: colors.surface,
-            onRefresh: () async {
-              if (_showClassAdvisorSchedule) {
-                await facultyService.fetchClassAdvisorTimetable();
-              } else {
-                await facultyService.fetchSchedule();
-              }
-            },
-            child: isCurrentScheduleLoading && activeSchedule.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : currentScheduleError != null && activeSchedule.isEmpty
-                    ? _buildErrorState(facultyService, colors, typography, errorMessage: currentScheduleError)
-                    : dayClasses.isEmpty
-                        ? _buildEmptyDayState(colors, typography)
-                        : ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.md,
-                              AppSpacing.xs,
-                              AppSpacing.md,
-                              110,
+              child: isCurrentScheduleLoading && activeSchedule.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : currentScheduleError != null && activeSchedule.isEmpty
+                      ? _buildErrorState(facultyService, colors, typography,
+                          errorMessage: currentScheduleError)
+                      : dayClasses.isEmpty
+                          ? _buildEmptyDayState(colors, typography)
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.xs,
+                                AppSpacing.md,
+                                110,
+                              ),
+                              itemCount: dayClasses.length,
+                              itemBuilder: (context, index) {
+                                return _buildScheduleCard(
+                                  dayClasses[index],
+                                  isToday: _isToday(_selectedScheduleDay),
+                                  index: index,
+                                );
+                              },
                             ),
-                            itemCount: dayClasses.length,
-                            itemBuilder: (context, index) {
-                              return _buildScheduleCard(
-                                dayClasses[index],
-                                isToday: _isToday(_selectedScheduleDay),
-                                index: index,
-                              );
-                            },
-                          ),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
 
   Widget _buildEmptyDayState(AppColors colors, AppTypography typography) {
     final isSunday = _selectedScheduleDay.toUpperCase() == 'SUNDAY';
@@ -2150,10 +2041,12 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xxl),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl, vertical: AppSpacing.xxl),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
           decoration: BoxDecoration(
             color: colors.surfaceElevated.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(24),
@@ -2170,7 +2063,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   color: colors.heroChip,
                 ),
                 child: Icon(
-                  isSunday || isSaturday ? Icons.wb_sunny_rounded : Icons.event_available_rounded,
+                  isSunday || isSaturday
+                      ? Icons.wb_sunny_rounded
+                      : Icons.event_available_rounded,
                   size: 32,
                   color: colors.primary,
                 ),
@@ -2194,7 +2089,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         ? 'Saturday has no scheduled teaching periods.'
                         : 'No assigned periods configured for this day in your timetable.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: colors.textMuted, height: 1.4),
+                style: TextStyle(
+                    fontSize: 13, color: colors.textMuted, height: 1.4),
               ),
               const SizedBox(height: AppSpacing.lg),
               if (!isTodaySelected) ...[
@@ -2202,14 +2098,17 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                   ),
                   icon: const Icon(Icons.today_rounded, size: 18),
                   label: Text('Go to Today (${_getCurrentWeekdayName()})'),
                   onPressed: () {
                     setState(() {
-                      _selectedScheduleDay = _getCurrentWeekdayName().toUpperCase();
+                      _selectedScheduleDay =
+                          _getCurrentWeekdayName().toUpperCase();
                     });
                   },
                 ),
@@ -2325,56 +2224,750 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     AppTypography typography, {
     String? errorMessage,
   }) {
-    String? scheduleErr;
-    try {
-      scheduleErr = facultyService.scheduleErrorMessage;
-    } catch (_) {
-      scheduleErr = null;
-    }
-    final String? errorText =
-        errorMessage ?? scheduleErr ?? facultyService.errorMessage;
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md, vertical: AppSpacing.lg),
+          child: ServerConnectionFailureView(
+            isFullScreen: false,
+            onRetry: () async {
+              if (_showClassAdvisorSchedule) {
+                await facultyService.fetchClassAdvisorTimetable();
+              } else {
+                await facultyService.fetchSchedule();
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+
+  Widget _buildCompactDashboardSchedule({
+    required BuildContext context,
+    required AppColors colors,
+    required AppTypography typography,
+    required UserModel? user,
+    required FacultyService facultyService,
+    required ActiveClassSlot? activeSlot,
+    required FacultyScheduleItem? nextUpcomingClass,
+    required List<FacultyScheduleItem> todayClasses,
+    required String todayName,
+    required bool isAdvisor,
+  }) {
+    final nowIst = TimezoneUtils.toIst(DateTime.now());
+    final currentTimeStr =
+        '${nowIst.hour.toString().padLeft(2, '0')}:${nowIst.minute.toString().padLeft(2, '0')}';
+    final currentFormattedTime = TimezoneUtils.format24hTo12h(currentTimeStr);
+
+    final facultyName = user?.fullName.isNotEmpty == true
+        ? user!.fullName
+        : (facultyService.activeSlot?.facultyName ?? 'Faculty');
+
+    void navigateToTimetable() {
+      setState(() {
+        _selectedScheduleDay = _getCurrentWeekdayName().toUpperCase();
+        _currentIndex = isAdvisor ? 3 : 2;
+      });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Section Header: Today's Schedule + View Timetable Action
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(Icons.cloud_off_rounded, size: 52, color: colors.error),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Timetable Unavailable',
-              style: typography.titleMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.textPrimary,
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(Icons.calendar_today_rounded,
+                      size: 16, color: colors.primary),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      "Today's Schedule",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              errorText ?? 'Unable to connect to server',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: colors.textMuted),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            const SizedBox(width: 4),
+            TextButton(
+              onPressed: navigateToTimetable,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               ),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-              onPressed: () {
-                if (_showClassAdvisorSchedule) {
-                  facultyService.fetchClassAdvisorTimetable();
-                } else {
-                  facultyService.fetchSchedule();
-                }
-              },
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'View Timetable',
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded,
+                      size: 14, color: colors.primary),
+                ],
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: AppSpacing.sm),
+
+        // Case 1: Active class currently in progress
+        if (activeSlot != null) ...[
+          GlassCard(
+            variant: GlassCardVariant.hero,
+            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.radio_button_checked_rounded,
+                              size: 16, color: colors.present),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'CURRENT PERIOD',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                                color: colors.onHeroSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colors.presentBg,
+                        borderRadius: AppRadius.pillBorder,
+                        border:
+                            Border.all(color: colors.present, width: 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: colors.present,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            facultyService.activeSessionId != null
+                                ? 'IN PROGRESS'
+                                : 'ACTIVE NOW',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: colors.present,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  activeSlot.subjectName,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onHero,
+                  ),
+                  softWrap: true,
+                ),
+                if (activeSlot.subjectCode.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Code: ${activeSlot.subjectCode}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onHeroSecondary,
+                    ),
+                  ),
+                ],
+                if (activeSlot.isSubstituteDuty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.2),
+                      borderRadius: AppRadius.pillBorder,
+                      border: Border.all(color: Colors.amber, width: 1),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded, size: 14, color: Colors.amber),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'SUBSTITUTE DUTY (Scheduled: ${activeSlot.originalFacultyName ?? "Regular Faculty"})',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: colors.heroChip,
+                    borderRadius: AppRadius.mediumBorder,
+                    border: Border.all(
+                        color: colors.border.withValues(alpha: 0.2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.school_outlined,
+                              size: 16, color: colors.accentOnHero),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              activeSlot.className,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colors.onHero,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              softWrap: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Divider(
+                            height: 1,
+                            color:
+                                colors.border.withValues(alpha: 0.2)),
+                      ),
+                      Row(
+                        children: [
+                          Flexible(
+                            flex: 4,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.tag_rounded,
+                                    size: 16,
+                                    color: colors.accentOnHero),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Period ${activeSlot.periodNumber}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colors.onHero,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 6,
+                            child: Row(
+                              children: [
+                                Icon(Icons.access_time_rounded,
+                                    size: 16,
+                                    color: colors.accentOnHero),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    '${TimezoneUtils.format24hTo12h(activeSlot.startTime)} - ${TimezoneUtils.format24hTo12h(activeSlot.endTime)}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: colors.onHero,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    softWrap: true,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Divider(
+                            height: 1,
+                            color:
+                                colors.border.withValues(alpha: 0.2)),
+                      ),
+                      Row(
+                        children: [
+                          Icon(Icons.person_outline_rounded,
+                              size: 16, color: colors.accentOnHero),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Faculty: ${activeSlot.facultyName?.isNotEmpty == true ? activeSlot.facultyName! : facultyName}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onHero,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              softWrap: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: facultyService.activeSessionId != null
+                          ? colors.info
+                          : colors.present,
+                      foregroundColor: facultyService.activeSessionId != null
+                          ? colors.onInfo
+                          : colors.onSuccess,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.pillBorder),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: Icon(
+                      facultyService.activeSessionId != null
+                          ? Icons.edit_note_rounded
+                          : Icons.add_task_rounded,
+                      size: 20,
+                    ),
+                    label: Text(
+                      facultyService.activeSessionId != null
+                          ? 'RESUME ATTENDANCE SESSION'
+                          : 'START ATTENDANCE SESSION',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5),
+                    ),
+                    onPressed: facultyService.isLoading
+                        ? null
+                        : (facultyService.activeSessionId != null
+                            ? () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          const FacultySessionScreen()),
+                                );
+                              }
+                            : _startSession),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ]
+        // Case 2: No active class, but there is an upcoming class today
+        else if (nextUpcomingClass != null) ...[
+          GlassCard(
+            variant: GlassCardVariant.standard,
+            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.hourglass_empty_rounded,
+                            size: 16, color: colors.textMuted),
+                        const SizedBox(width: 6),
+                        Text(
+                          'CURRENT PERIOD',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceMuted,
+                        borderRadius: AppRadius.pillBorder,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Text(
+                        'NO CLASS IN PROGRESS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textMuted,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Icon(Icons.schedule_rounded,
+                        size: 20, color: colors.textMuted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'No class in progress. Next scheduled class starts at ${TimezoneUtils.format24hTo12h(nextUpcomingClass.startTime)}.',
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Current Time: $currentFormattedTime',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ]
+        // Case 3: No active class and no upcoming classes (Day concluded or empty)
+        else ...[
+          GlassCard(
+            variant: GlassCardVariant.standard,
+            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            todayClasses.isEmpty
+                                ? Icons.weekend_rounded
+                                : Icons.task_alt_rounded,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'CURRENT PERIOD',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                                color: colors.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceMuted,
+                        borderRadius: AppRadius.pillBorder,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Text(
+                        todayClasses.isEmpty ? 'FREE DAY' : 'COMPLETED',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: colors.textMuted,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  todayClasses.isEmpty
+                      ? 'No classes scheduled today'
+                      : 'No more classes scheduled today',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  todayClasses.isEmpty
+                      ? 'Enjoy your day off or review the weekly timetable.'
+                      : 'All scheduled teaching sessions for today have concluded.',
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Current Time: $currentFormattedTime',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
+        // UP NEXT Card (when an upcoming class exists)
+        if (nextUpcomingClass != null) ...[
+          GlassCard(
+            variant: GlassCardVariant.standard,
+            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+            borderColor: colors.accent.withValues(alpha: 0.35),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.upcoming_rounded,
+                            size: 16, color: colors.accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          'UP NEXT',
+                          style: typography.titleMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.accentStrong,
+                            fontSize: 13,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: colors.accent.withValues(alpha: 0.12),
+                        borderRadius: AppRadius.pillBorder,
+                        border: Border.all(
+                            color: colors.accent.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        'UPCOMING',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: colors.accentStrong,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  nextUpcomingClass.subjectName,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                  softWrap: true,
+                ),
+                if (nextUpcomingClass.subjectCode.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Code: ${nextUpcomingClass.subjectCode}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+                if (nextUpcomingClass.isSubstituteDuty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.15),
+                      borderRadius: AppRadius.pillBorder,
+                      border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded, size: 12, color: Colors.amber),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'SUBSTITUTE DUTY (Scheduled: ${nextUpcomingClass.originalFacultyName ?? "Regular Faculty"})',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.school_outlined,
+                            size: 14, color: colors.textMuted),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            nextUpcomingClass.className,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.tag_rounded,
+                            size: 14, color: colors.textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Period ${nextUpcomingClass.periodNumber}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colors.primary),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.schedule_rounded,
+                            size: 14, color: colors.textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${TimezoneUtils.format24hTo12h(nextUpcomingClass.startTime)} - ${TimezoneUtils.format24hTo12h(nextUpcomingClass.endTime)}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_outline_rounded,
+                            size: 14, color: colors.textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Faculty: ${nextUpcomingClass.facultyName?.isNotEmpty == true ? nextUpcomingClass.facultyName! : facultyName}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textSecondary,
+                              fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+      ],
     );
   }
 
@@ -2422,7 +3015,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   children: [
                     Flexible(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: palette.iconBg,
                           borderRadius: BorderRadius.circular(16),
@@ -2464,18 +3058,26 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         button: true,
                         label: hasEnded
                             ? 'Period completed'
-                            : (isToday ? 'Mark attendance' : 'View session details'),
+                            : (isToday
+                                ? 'Mark attendance'
+                                : 'View session details'),
                         child: InkWell(
-                          onTap: () => _handleSessionAction(item, isToday: isToday),
+                          onTap: () =>
+                              _handleSessionAction(item, isToday: isToday),
                           borderRadius: BorderRadius.circular(22),
                           child: Container(
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: isDark ? palette.iconBg : const Color(0xFF261E1A),
+                              color: isDark
+                                  ? palette.iconBg
+                                  : const Color(0xFF261E1A),
                               border: isDark
-                                  ? Border.all(color: palette.accent.withValues(alpha: 0.6), width: 1.2)
+                                  ? Border.all(
+                                      color:
+                                          palette.accent.withValues(alpha: 0.6),
+                                      width: 1.2)
                                   : null,
                               boxShadow: [
                                 BoxShadow(
@@ -2487,7 +3089,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                             ),
                             child: Center(
                               child: Icon(
-                                hasEnded ? Icons.how_to_reg_rounded : Icons.person_rounded,
+                                hasEnded
+                                    ? Icons.how_to_reg_rounded
+                                    : Icons.person_rounded,
                                 key: Key('period_action_icon_${item.id}'),
                                 size: 19,
                                 color: isDark ? palette.accent : Colors.white,
@@ -2531,7 +3135,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                 ),
 
                 // Faculty Name (if assigned / co-taught)
-                if (item.facultyName != null && item.facultyName!.isNotEmpty) ...[
+                if (item.facultyName != null &&
+                    item.facultyName!.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -2572,7 +3177,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
             timetableEntryId: item.id,
             date: _getDateForDay(_selectedScheduleDay),
             dayOfWeek: item.dayOfWeek,
-            periodName: item.periodName.isNotEmpty ? item.periodName : 'Period ${item.periodNumber}',
+            periodName: item.periodName.isNotEmpty
+                ? item.periodName
+                : 'Period ${item.periodNumber}',
             periodTime:
                 '${TimezoneUtils.format24hTo12h(item.startTime)} - ${TimezoneUtils.format24hTo12h(item.endTime)}',
             subjectCode: item.subjectCode,
@@ -2590,13 +3197,13 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     TimetableSessionPopUp.showFromFacultySchedule(context, item);
   }
 
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final facultyService = Provider.of<FacultyService>(context);
     final authService = Provider.of<AuthService>(context);
-    final isAdvisor = facultyService.isClassAdvisor || authService.currentUser?.isClassAdvisor == true;
+    final isAdvisor = facultyService.isClassAdvisor ||
+        authService.currentUser?.isClassAdvisor == true;
 
     final List<Widget> screens = [
       _buildDashboardTab(facultyService, authService),
@@ -2617,7 +3224,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
       appBarTitle = 'Attendance';
     } else if (isAdvisor && _currentIndex == 2) {
       appBarTitle = 'Class Advisor';
-    } else if ((isAdvisor && _currentIndex == 3) || (!isAdvisor && _currentIndex == 2)) {
+    } else if ((isAdvisor && _currentIndex == 3) ||
+        (!isAdvisor && _currentIndex == 2)) {
       appBarTitle = (_showClassAdvisorSchedule && isAdvisor)
           ? 'Class Schedule'
           : 'Faculty Timetable';
@@ -2720,12 +3328,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
               ),
               title: Text(
                 appBarTitle,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 overflow: TextOverflow.ellipsis,
               ),
               elevation: 0,
               actions: [
-                if ((isAdvisor && _currentIndex == 3) || (!isAdvisor && _currentIndex == 2))
+                if ((isAdvisor && _currentIndex == 3) ||
+                    (!isAdvisor && _currentIndex == 2))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Tooltip(
@@ -2733,12 +3343,14 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                           ? 'Weekly Matrix View'
                           : 'Day Agenda View',
                       child: TimetableToggleMenuIcon(
-                        isWeeklyGrid: _timetableMode == TimetableViewMode.weeklyGrid,
+                        isWeeklyGrid:
+                            _timetableMode == TimetableViewMode.weeklyGrid,
                         onTap: () {
                           setState(() {
-                            _timetableMode = _timetableMode == TimetableViewMode.dayAgenda
-                                ? TimetableViewMode.weeklyGrid
-                                : TimetableViewMode.dayAgenda;
+                            _timetableMode =
+                                _timetableMode == TimetableViewMode.dayAgenda
+                                    ? TimetableViewMode.weeklyGrid
+                                    : TimetableViewMode.dayAgenda;
                           });
                         },
                       ),
@@ -2758,7 +3370,9 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                   tooltip: 'Attendance Reports',
                   onPressed: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const FacultyAttendanceReportScreen()),
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const FacultyAttendanceReportScreen()),
                     );
                   },
                 ),
@@ -2770,10 +3384,16 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         icon: Icon(
-                          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                          color: isDark ? const Color(0xFFF59E0B) : colors.textPrimary,
+                          isDark
+                              ? Icons.light_mode_rounded
+                              : Icons.dark_mode_rounded,
+                          color: isDark
+                              ? const Color(0xFFF59E0B)
+                              : colors.textPrimary,
                         ),
-                        tooltip: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
+                        tooltip: isDark
+                            ? 'Switch to Light Theme'
+                            : 'Switch to Dark Theme',
                         onPressed: () => themeService.toggleTheme(),
                       );
                     },
@@ -2791,7 +3411,7 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
         child: isDesktopOrLaptop
             ? Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1080.0),
+                  constraints: const BoxConstraints(maxWidth: 880.0),
                   child: IndexedStack(
                     index: _currentIndex,
                     children: screens,

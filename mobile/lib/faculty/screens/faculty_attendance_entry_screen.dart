@@ -110,14 +110,37 @@ class _FacultyAttendanceEntryScreenState
         }
       });
 
+      final hasFailure = result.photosProcessed == 0 || result.photosFailed > 0;
+      String? firstError;
+      for (final s in result.photoSummaries) {
+        if (s.status == 'ERROR' && (s.errorDetail ?? '').isNotEmpty) {
+          firstError = s.errorDetail;
+          break;
+        }
+      }
+      final String bannerMessage;
+      final Color bannerColor;
+      if (result.photosProcessed == 0) {
+        bannerMessage = firstError != null
+            ? 'Face recognition failed ($firstError).'
+            : 'Face recognition could not process any uploaded photos.';
+        bannerColor = context.colors.error;
+      } else if (hasFailure) {
+        bannerMessage =
+            'Recognized ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'} (${result.photosFailed} failed${firstError != null ? ': $firstError' : ''}).';
+        bannerColor = context.colors.warning;
+      } else {
+        bannerMessage =
+            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.';
+        bannerColor = context.colors.present;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.',
-          ),
-          backgroundColor: context.colors.present,
+          content: Text(bannerMessage),
+          backgroundColor: bannerColor,
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 5),
         ),
       );
     }
@@ -194,7 +217,8 @@ class _FacultyAttendanceEntryScreenState
                   return ActionChip(
                     label: Text(p, style: const TextStyle(fontSize: 11)),
                     backgroundColor: colors.surfaceMuted,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
                     onPressed: () {
                       controller.text = p;
                     },
@@ -208,7 +232,8 @@ class _FacultyAttendanceEntryScreenState
                 decoration: InputDecoration(
                   labelText: 'Reason for On-Duty (OD)',
                   hintText: 'Enter reason or select preset',
-                  border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
+                  border:
+                      OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
                   filled: true,
                   fillColor: colors.surfaceMuted,
                 ),
@@ -236,7 +261,8 @@ class _FacultyAttendanceEntryScreenState
                     reason.isNotEmpty ? reason : 'On-Duty Approved';
               });
             },
-            child: const Text('Confirm OD', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Confirm OD',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -302,7 +328,8 @@ class _FacultyAttendanceEntryScreenState
 
       String userMessage = e.message;
       if (e.statusCode == 403) {
-        userMessage = 'You are not authorized to mark attendance for this class.';
+        userMessage =
+            'You are not authorized to mark attendance for this class.';
       } else if (e.message.toLowerCase().contains('not open yet') ||
           e.message.toLowerCase().contains('ends at')) {
         userMessage = e.message;
@@ -324,7 +351,8 @@ class _FacultyAttendanceEntryScreenState
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Unable to submit attendance. Check your connection.'),
+          content:
+              const Text('Unable to submit attendance. Check your connection.'),
           backgroundColor: colors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -348,8 +376,7 @@ class _FacultyAttendanceEntryScreenState
         _students.where((s) => s.attendanceStatus == 'PRESENT').length;
     final absentCount =
         _students.where((s) => s.attendanceStatus == 'ABSENT').length;
-    final odCount =
-        _students.where((s) => s.attendanceStatus == 'OD').length;
+    final odCount = _students.where((s) => s.attendanceStatus == 'OD').length;
     final unmarkedCount =
         _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
 
@@ -378,7 +405,8 @@ class _FacultyAttendanceEntryScreenState
                           Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                            style: typography.bodyMedium
+                                .copyWith(color: colors.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           PrimaryButton(
@@ -409,7 +437,8 @@ class _FacultyAttendanceEntryScreenState
                       child: TextField(
                         decoration: InputDecoration(
                           hintText: 'Search by roll number or name...',
-                          prefixIcon: Icon(Icons.search, size: 20, color: colors.textMuted),
+                          prefixIcon: Icon(Icons.search,
+                              size: 20, color: colors.textMuted),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.md,
                             vertical: 10,
@@ -424,7 +453,8 @@ class _FacultyAttendanceEntryScreenState
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: AppRadius.pillBorder,
-                            borderSide: BorderSide(color: colors.primary, width: 1.5),
+                            borderSide:
+                                BorderSide(color: colors.primary, width: 1.5),
                           ),
                           filled: true,
                           fillColor: colors.glassSurfaceStrong,
@@ -455,7 +485,8 @@ class _FacultyAttendanceEntryScreenState
                               ),
                               itemCount: filtered.length,
                               itemBuilder: (ctx, idx) {
-                                return _buildStudentCard(filtered[idx], idx + 1);
+                                return _buildStudentCard(
+                                    filtered[idx], idx + 1);
                               },
                             ),
                     ),
@@ -522,7 +553,8 @@ class _FacultyAttendanceEntryScreenState
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: colors.heroChip,
                   borderRadius: AppRadius.smallBorder,
@@ -552,7 +584,8 @@ class _FacultyAttendanceEntryScreenState
               const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: colors.heroChip,
                     borderRadius: AppRadius.pillBorder,
@@ -628,9 +661,11 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: _openBatchPhotoPicker,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 16),
@@ -642,9 +677,11 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.present,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.present),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _markAll('PRESENT'),
                 icon: const Icon(Icons.check_circle_outline, size: 16),
@@ -656,9 +693,11 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.error,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.error),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _markAll('ABSENT'),
                 icon: const Icon(Icons.cancel_outlined, size: 16),
@@ -755,18 +794,21 @@ class _FacultyAttendanceEntryScreenState
                     ),
                     Text(
                       student.rollNumber,
-                      style: typography.caption.copyWith(color: colors.textMuted),
+                      style:
+                          typography.caption.copyWith(color: colors.textMuted),
                     ),
                     if (student.recognizedInBatch && isPresent)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Row(
                           children: [
-                            Icon(Icons.face_retouching_natural, size: 12, color: colors.present),
+                            Icon(Icons.face_retouching_natural,
+                                size: 12, color: colors.present),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                student.recognitionEvidence ?? 'Recognized via Photo',
+                                student.recognitionEvidence ??
+                                    'Recognized via Photo',
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: colors.present,
@@ -816,11 +858,13 @@ class _FacultyAttendanceEntryScreenState
               child: GestureDetector(
                 onTap: () => _showOdReasonDialog(student),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: colors.warningBg,
                     borderRadius: AppRadius.pillBorder,
-                    border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: colors.warning.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

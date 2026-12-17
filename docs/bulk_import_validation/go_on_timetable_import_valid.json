@@ -1,0 +1,303 @@
+{
+  "fixture_type": "go-on-timetable-import-valid",
+  "description": "Validated 42-period Weekly Timetable for II Year Food Technology",
+  "class_name": "II Year Food Technology - Class 1",
+  "department": "Food Technology",
+  "academic_year": "2026-2027",
+  "items": [
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 1,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 2,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 3,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 4,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 5,
+      "subject_code": "FBC",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 6,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Monday",
+      "period_number": 7,
+      "subject_code": "LIB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 1,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 2,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 3,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 4,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 5,
+      "subject_code": "FBC",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 6,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Tuesday",
+      "period_number": 7,
+      "subject_code": "MENTOR",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 1,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 2,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 3,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 4,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 5,
+      "subject_code": "FBC LAB",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 6,
+      "subject_code": "FBC LAB",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Wednesday",
+      "period_number": 7,
+      "subject_code": "FBC LAB",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 1,
+      "subject_code": "FBC",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 2,
+      "subject_code": "FBC",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 3,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 4,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 5,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 6,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Thursday",
+      "period_number": 7,
+      "subject_code": "LIB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 1,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 2,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 3,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 4,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 5,
+      "subject_code": "PP LAB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 6,
+      "subject_code": "PP LAB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Friday",
+      "period_number": 7,
+      "subject_code": "PP LAB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 1,
+      "subject_code": "PP",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 2,
+      "subject_code": "CFE",
+      "faculty_employee_id": "FAC_FT_102"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 3,
+      "subject_code": "FTPO",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 4,
+      "subject_code": "FBC",
+      "faculty_employee_id": "FAC_FT_104"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 5,
+      "subject_code": "FMI",
+      "faculty_employee_id": "FAC_FT_103"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 6,
+      "subject_code": "LIB",
+      "faculty_employee_id": "FAC_FT_101"
+    },
+    {
+      "class_name": "II Year Food Technology - Class 1",
+      "day_of_week": "Saturday",
+      "period_number": 7,
+      "subject_code": "MENTOR",
+      "faculty_employee_id": "FAC_FT_102"
+    }
+  ]
+}

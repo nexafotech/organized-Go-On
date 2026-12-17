@@ -6,7 +6,8 @@ import 'package:attendance_marker_mobile/models/student_model.dart';
 import 'package:attendance_marker_mobile/services/student_service.dart';
 import 'package:attendance_marker_mobile/student/screens/student_timetable_screen.dart';
 
-class MockStudentServiceForRefDesign extends ChangeNotifier implements StudentService {
+class MockStudentServiceForRefDesign extends ChangeNotifier
+    implements StudentService {
   final List<TimetableItemModel> _timetable;
 
   MockStudentServiceForRefDesign(this._timetable);
@@ -43,6 +44,8 @@ class MockStudentServiceForRefDesign extends ChangeNotifier implements StudentSe
 
   @override
   String? get errorMessage => null;
+  @override
+  bool get isNetworkError => false;
 
   @override
   Future<void> fetchStudentSummary() async {}
@@ -53,7 +56,8 @@ class MockStudentServiceForRefDesign extends ChangeNotifier implements StudentSe
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {}
   @override
@@ -62,7 +66,8 @@ class MockStudentServiceForRefDesign extends ChangeNotifier implements StudentSe
 
 void main() {
   group('Timetable Reference Design Tests (Image 2)', () {
-    testWidgets('Renders exact reference design elements from Image 2', (WidgetTester tester) async {
+    testWidgets('Renders exact reference design elements from Image 2',
+        (WidgetTester tester) async {
       // 7 Periods matching the exact schedule in Image 2
       final schedule = [
         TimetableItemModel(
@@ -156,7 +161,9 @@ void main() {
           value: mockService,
           child: MaterialApp(
             theme: AppTheme.lightTheme,
-            home: Scaffold(body: StudentTimetableScreen(simulatedTime: DateTime(2026, 10, 14, 10, 15))),
+            home: Scaffold(
+                body: StudentTimetableScreen(
+                    simulatedTime: DateTime(2026, 10, 14, 10, 15))),
           ),
         ),
       );
@@ -194,11 +201,14 @@ void main() {
       expect(find.text('Lunch · 12:45'), findsNothing);
 
       // 7. Verify Upcoming Cards
-      expect(find.text('Digital Principles & Computer Organization'), findsOneWidget);
+      expect(find.text('Digital Principles & Computer Organization'),
+          findsOneWidget);
       expect(find.text('Data Structures'), findsOneWidget);
     });
 
-    testWidgets('Renders exact Weekly Matrix reference design elements from Image 1', (WidgetTester tester) async {
+    testWidgets(
+        'Renders exact Weekly Matrix reference design elements from Image 1',
+        (WidgetTester tester) async {
       final schedule = [
         TimetableItemModel(
           dayOfWeek: 'WEDNESDAY',
@@ -270,7 +280,9 @@ void main() {
           value: mockService,
           child: MaterialApp(
             theme: AppTheme.lightTheme,
-            home: Scaffold(body: StudentTimetableScreen(simulatedTime: DateTime(2026, 10, 14, 10, 15))),
+            home: Scaffold(
+                body: StudentTimetableScreen(
+                    simulatedTime: DateTime(2026, 10, 14, 10, 15))),
           ),
         ),
       );

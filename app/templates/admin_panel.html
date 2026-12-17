@@ -3,101 +3,158 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance Marker — Production Admin Panel</title>
-    <!-- Modern Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Admin Panel Custom Stylesheet -->
+    <title>Go-On — Super Admin Management Console</title>
+    <!-- Admin Panel Custom Stylesheet (loads synchronously; local fonts/fallbacks included) -->
     <link rel="stylesheet" href="/static/css/admin_style.css">
+    <!-- Optional External Fonts & Font Awesome Icons (non-blocking) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
 </head>
 <body class="dark-theme">
     <div class="admin-wrapper">
         <!-- Sidebar Navigation -->
-        <aside class="admin-sidebar">
+        <!-- Sidebar Backdrop for Mobile -->
+        <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+        <aside class="admin-sidebar" id="adminSidebar">
             <div class="sidebar-brand">
-                <i class="fa-solid fa-graduation-cap brand-icon"></i>
-                <div class="brand-text">
-                    <h2>Attendance Marker</h2>
-                    <span class="brand-sub">College Admin System</span>
+                <div class="brand-logo-container">
+                    <i class="fa-solid fa-graduation-cap brand-icon"></i>
                 </div>
+                <div class="brand-text">
+                    <h2>Go-On</h2>
+                    <span class="brand-sub">Super Admin Console</span>
+                </div>
+                <button class="sidebar-collapse-btn desktop-only" id="sidebarCollapseToggle" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Width" aria-label="Toggle Sidebar">
+                    <i class="fa-solid fa-angles-left" id="sidebarCollapseIcon"></i>
+                </button>
+                <button class="sidebar-close-btn mobile-only" onclick="toggleMobileSidebar(false)" aria-label="Close Navigation">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
 
-            <nav class="sidebar-menu">
-                <a href="#dashboard" class="menu-item active" data-tab="dashboard">
-                    <i class="fa-solid fa-chart-pie"></i>
-                    <span>Dashboard</span>
-                </a>
-                <a href="#students" class="menu-item" data-tab="students">
-                    <i class="fa-solid fa-user-graduate"></i>
-                    <span>Students</span>
-                </a>
-                <a href="#faculty" class="menu-item" data-tab="faculty">
-                    <i class="fa-solid fa-chalkboard-user"></i>
-                    <span>Faculty</span>
-                </a>
-                <a href="#attendance" class="menu-item" data-tab="attendance">
-                    <i class="fa-solid fa-clipboard-user"></i>
-                    <span>Attendance Records</span>
-                </a>
-                <a href="#sessions" class="menu-item" data-tab="sessions">
-                    <i class="fa-solid fa-video"></i>
-                    <span>Class Sessions</span>
-                </a>
-                <a href="#biometrics" class="menu-item" data-tab="biometrics">
-                    <i class="fa-solid fa-fingerprint"></i>
-                    <span>Biometric Face Profiles</span>
-                </a>
-                <a href="#academic" class="menu-item" data-tab="academic">
-                    <i class="fa-solid fa-school"></i>
-                    <span>Classes & Subjects</span>
-                </a>
-                <a href="#timetable" class="menu-item" data-tab="timetable">
-                    <i class="fa-solid fa-calendar-days"></i>
-                    <span>Periods & Timetable</span>
-                </a>
-                <a href="#assignments" class="menu-item" data-tab="assignments">
-                    <i class="fa-solid fa-link"></i>
-                    <span>Faculty Assignments</span>
-                </a>
-                <a href="#users" class="menu-item" data-tab="users">
-                    <i class="fa-solid fa-users-gear"></i>
-                    <span>User Accounts</span>
-                </a>
-                <a href="#settings" class="menu-item" data-tab="settings">
-                    <i class="fa-solid fa-sliders"></i>
-                    <span>Policy & Settings</span>
-                </a>
-                <a href="#notifications" class="menu-item" data-tab="notifications">
-                    <i class="fa-solid fa-bell"></i>
-                    <span>Notifications</span>
-                </a>
-                <a href="#bulk-import" class="menu-item" data-tab="bulk-import">
-                    <i class="fa-solid fa-file-import"></i>
-                    <span>Bulk Import</span>
-                </a>
-                <a href="#password-control" class="menu-item" data-tab="password-control">
-                    <i class="fa-solid fa-key"></i>
-                    <span>Password & Support</span>
-                </a>
-                <a href="#audit" class="menu-item" data-tab="audit">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span>Audit Trail</span>
-                </a>
+            <nav class="sidebar-menu" id="sidebarMenuNav">
+                <!-- Group 1: Core -->
+                <div class="nav-category">
+                    <span class="nav-category-title">Core</span>
+                    <a href="#dashboard" class="menu-item active" data-tab="dashboard" title="Dashboard">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </div>
+
+                <!-- Group 2: People & Roles -->
+                <div class="nav-category">
+                    <span class="nav-category-title">People &amp; Roles</span>
+                    <a href="#students" class="menu-item" data-tab="students" title="Students">
+                        <i class="fa-solid fa-user-graduate"></i>
+                        <span>Students</span>
+                    </a>
+                    <a href="#faculty" class="menu-item" data-tab="faculty" title="Faculty">
+                        <i class="fa-solid fa-chalkboard-user"></i>
+                        <span>Faculty</span>
+                    </a>
+                    <a href="#principal-management" class="menu-item" data-tab="principal-management" title="Principal Accounts">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                        <span>Principal Accounts</span>
+                    </a>
+                    <a href="#hod-management" class="menu-item" data-tab="hod-management" title="HOD Accounts">
+                        <i class="fa-solid fa-user-tie"></i>
+                        <span>HOD Accounts</span>
+                    </a>
+                    <a href="#users" class="menu-item" data-tab="users" title="User Accounts">
+                        <i class="fa-solid fa-users-gear"></i>
+                        <span>User Accounts</span>
+                    </a>
+                    <a href="#biometrics" class="menu-item" data-tab="biometrics" title="Biometric Face Profiles">
+                        <i class="fa-solid fa-fingerprint"></i>
+                        <span>Biometric Face Profiles</span>
+                    </a>
+                </div>
+
+                <!-- Group 3: Academics & Timetable -->
+                <div class="nav-category">
+                    <span class="nav-category-title">Academics &amp; Schedule</span>
+                    <a href="#academic" class="menu-item" data-tab="academic" title="Classes & Subjects">
+                        <i class="fa-solid fa-school"></i>
+                        <span>Classes &amp; Subjects</span>
+                    </a>
+                    <a href="#timetable" class="menu-item" data-tab="timetable" title="Periods & Timetable">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Periods &amp; Timetable</span>
+                    </a>
+                    <a href="#assignments" class="menu-item" data-tab="assignments" title="Faculty Assignments">
+                        <i class="fa-solid fa-link"></i>
+                        <span>Faculty Assignments</span>
+                    </a>
+                    <a href="#advisors" class="menu-item" data-tab="advisors" title="Class Advisor Assignment">
+                        <i class="fa-solid fa-user-check"></i>
+                        <span>Class Advisors</span>
+                    </a>
+                </div>
+
+                <!-- Group 4: Attendance & Operations -->
+                <div class="nav-category">
+                    <span class="nav-category-title">Attendance &amp; Ops</span>
+                    <a href="#attendance" class="menu-item" data-tab="attendance" title="Attendance Records">
+                        <i class="fa-solid fa-clipboard-user"></i>
+                        <span>Attendance Records</span>
+                    </a>
+                    <a href="#sessions" class="menu-item" data-tab="sessions" title="Class Sessions">
+                        <i class="fa-solid fa-video"></i>
+                        <span>Class Sessions</span>
+                    </a>
+                    <a href="#faculty-accountability" class="menu-item" data-tab="faculty-accountability" title="Faculty Accountability">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <span>Faculty Accountability</span>
+                    </a>
+                    <a href="#bulk-import" class="menu-item" data-tab="bulk-import" title="Bulk Import">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span>Bulk Data Import</span>
+                    </a>
+                </div>
+
+                <!-- Group 5: Governance & System -->
+                <div class="nav-category">
+                    <span class="nav-category-title">System &amp; Security</span>
+                    <a href="#notifications" class="menu-item" data-tab="notifications" title="Notifications & Center">
+                        <i class="fa-solid fa-bell"></i>
+                        <span>Notifications</span>
+                        <span id="unreadNotificationsBadge" class="badge" style="display:none; margin-left: auto; font-size: 11px; background: #ef4444; color: #fff; padding: 2px 7px; border-radius: 999px; font-weight: 700;">0</span>
+                    </a>
+                    <a href="#support-tickets" class="menu-item" data-tab="support-tickets" title="Support & Helpdesk Inbox">
+                        <i class="fa-solid fa-headset"></i>
+                        <span>Support Helpdesk</span>
+                        <span id="unreadTicketsBadge" class="badge" style="display:none; margin-left: auto; font-size: 11px; background: #eab308; color: #1e1b4b; padding: 2px 7px; border-radius: 999px; font-weight: 700;">0</span>
+                    </a>
+                    <a href="#password-control" class="menu-item" data-tab="password-control" title="Password & Support">
+                        <i class="fa-solid fa-key"></i>
+                        <span>Password &amp; Access</span>
+                    </a>
+                    <a href="#settings" class="menu-item" data-tab="settings" title="Policy & Settings">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>Policy &amp; Settings</span>
+                    </a>
+                    <a href="#audit" class="menu-item" data-tab="audit" title="Audit Trail">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Security Audit Trail</span>
+                    </a>
+                    <a href="#app-updates" class="menu-item" data-tab="app-updates" title="APK Updates">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span>APK Updates</span>
+                    </a>
+                </div>
             </nav>
 
             <div class="sidebar-footer">
-                <div class="user-badge">
+                <div class="user-badge" id="sidebarAdminBadge">
                     <i class="fa-solid fa-user-shield"></i>
                     <div class="user-info">
-                        <span class="user-role">Administrator</span>
-                        <span class="user-status"><i class="fa-solid fa-circle text-success"></i> Session Active</span>
+                        <span class="user-role" id="adminUserFullName">Administrator</span>
+                        <span class="user-status" id="adminUserStatus"><i class="fa-solid fa-circle text-success"></i> Session Active</span>
                     </div>
                 </div>
                 <button id="logoutBtn" class="btn btn-outline-danger btn-block mt-2">
-                    <i class="fa-solid fa-right-from-bracket"></i> Logout
+                    <i class="fa-solid fa-right-from-bracket"></i> <span class="logout-btn-label">Logout</span>
                 </button>
             </div>
         </aside>
@@ -121,118 +178,279 @@
 
             <!-- Top Header Bar -->
             <header class="admin-header">
-                <div class="header-title">
-                    <h1 id="pageTitle">System Overview</h1>
-                    <p id="pageSubtitle" class="text-muted">Real-time college attendance analytics and control</p>
+                <div class="header-left">
+                    <button id="mobileMenuBtn" class="btn-icon mobile-only mr-3" onclick="toggleMobileSidebar(true)" aria-label="Open Navigation">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div>
+                        <div class="header-breadcrumb-trail">
+                            <span class="crumb-brand"><i class="fa-solid fa-shield-halved mr-1"></i> Go-On</span>
+                            <i class="fa-solid fa-chevron-right crumb-sep"></i>
+                            <span id="breadcrumbCategory" class="crumb-cat">Core</span>
+                            <i class="fa-solid fa-chevron-right crumb-sep"></i>
+                            <span id="breadcrumbCurrent" class="crumb-current">Dashboard</span>
+                        </div>
+                        <div class="header-title">
+                            <h1 id="pageTitle">System Overview &amp; Real-time Metrics</h1>
+                            <p id="pageSubtitle" class="text-muted">Real-time institutional attendance analytics and administrative control</p>
+                        </div>
+                    </div>
                 </div>
-                <div class="header-actions">
-                    <button class="btn btn-primary" onclick="refreshCurrentTab()">
-                        <i class="fa-solid fa-rotate-right"></i> Refresh
+
+                <!-- Global Quick Search (Ctrl+K) -->
+                <div class="header-search-container desktop-only">
+                    <div class="header-search-box">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="globalAdminSearch" placeholder="Quick jump to tab or feature... (Ctrl+K)" autocomplete="off">
+                        <kbd class="search-kbd">Ctrl K</kbd>
+                    </div>
+                    <div id="globalSearchResults" class="global-search-results hidden"></div>
+                </div>
+
+                <div class="header-actions flex items-center gap-2" style="position: relative;">
+                    <!-- Server Status Indicator -->
+                    <div class="server-status-pill" id="headerServerStatus" title="Go-On Administrative API Connected">
+                        <span class="status-indicator-dot online"></span>
+                        <span class="status-text">Go-On Online</span>
+                    </div>
+
+                    <span id="lastUpdatedText" class="header-last-updated text-muted small mr-1"></span>
+
+                    <button type="button" class="notif-bell-btn mr-1" id="headerNotifBellBtn" onclick="toggleHeaderNotifications()" title="Notifications & System Alerts">
+                        <i class="fa-solid fa-bell"></i>
+                        <span id="headerNotifBadge" class="notif-bell-badge" style="display:none;">0</span>
+                    </button>
+                    <div id="headerNotifDropdown" class="header-notif-dropdown hidden">
+                        <div class="notif-dropdown-header">
+                            <h4><i class="fa-solid fa-bell mr-2"></i> Notifications</h4>
+                            <span class="badge badge-primary" id="headerNotifCountBadge">0 New</span>
+                        </div>
+                        <div class="notif-dropdown-body" id="headerNotifList">
+                            <div class="text-center text-muted py-3 small">No unread notifications</div>
+                        </div>
+                        <div class="notif-dropdown-footer">
+                            <a href="#notifications" onclick="switchTab('notifications'); scrollToAdminInbox(); closeHeaderNotifications();">View Notification Center <i class="fa-solid fa-arrow-right ml-1"></i></a>
+                        </div>
+                    </div>
+
+                    <div class="export-btn-group mr-1" id="headerExportGroup">
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" id="btnExportPdf" onclick="exportCurrentAdminPage('pdf')" title="Export current page as PDF">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success btn-export-action" id="btnExportExcel" onclick="exportCurrentAdminPage('excel')" title="Export current page as Excel (.xlsx)">
+                            <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                        </button>
+                    </div>
+
+                    <button type="button" class="theme-toggle-btn" id="adminThemeToggleBtn" onclick="toggleAdminTheme()" title="Switch Light / Dark Theme" aria-label="Toggle Theme">
+                        <i class="fa-solid fa-sun" id="adminThemeToggleIcon"></i>
+                        <span class="export-btn-text" id="adminThemeToggleLabel">Light</span>
+                    </button>
+
+                    <button class="btn btn-primary btn-sm" id="btnRefreshTab" onclick="refreshCurrentTab()">
+                        <i class="fa-solid fa-rotate-right mr-1" id="refreshIcon"></i> <span id="refreshBtnText">Refresh</span>
                     </button>
                 </div>
             </header>
 
             <!-- Notification Banner / Toast Container -->
             <div id="toastContainer" class="toast-container"></div>
+            <!-- In-App Support Message Popup Notification Container -->
+            <div id="supportPopupContainer" class="support-popup-container" aria-live="polite"></div>
 
             <!-- Tab 1: Dashboard -->
             <section id="tab-dashboard" class="tab-content active">
+                <!-- Dashboard Error State Banner (Hidden by default) -->
+                <div id="dashboardErrorBanner" class="alert alert-danger hidden mb-4">
+                    <div class="alert-content">
+                        <i class="fa-solid fa-triangle-exclamation alert-icon"></i>
+                        <div>
+                            <strong>Dashboard Connection Issue</strong>
+                            <div class="small" id="dashboardErrorDetails">Unable to load metrics from the backend service.</div>
+                        </div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger ml-auto" onclick="loadDashboard()">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> Retry
+                    </button>
+                </div>
+
+                <!-- Quick Action Launchpad -->
+                <div class="dashboard-launchpad mb-4">
+                    <div class="launchpad-header">
+                        <span class="launchpad-title"><i class="fa-solid fa-bolt text-warning mr-1"></i> Quick Action Launchpad</span>
+                        <span class="text-muted small">Instant shortcuts to frequent administrative tasks</span>
+                    </div>
+                    <div class="launchpad-grid">
+                        <button class="launchpad-btn" onclick="openCreateStudentModal()" title="Enroll a new student">
+                            <i class="fa-solid fa-user-plus text-primary"></i>
+                            <span>Add Student</span>
+                        </button>
+                        <button class="launchpad-btn" onclick="openCreateFacultyModal()" title="Add faculty member">
+                            <i class="fa-solid fa-chalkboard-user text-info"></i>
+                            <span>Add Faculty</span>
+                        </button>
+                        <button class="launchpad-btn" onclick="openCreateSessionModal()" title="Start/schedule class session">
+                            <i class="fa-solid fa-video text-success"></i>
+                            <span>Create Session</span>
+                        </button>
+                        <button class="launchpad-btn" onclick="openCreateClassModal()" title="Add class section">
+                            <i class="fa-solid fa-school text-purple"></i>
+                            <span>Add Class</span>
+                        </button>
+                        <button class="launchpad-btn" onclick="switchTab('notifications')" title="Push alert notifications">
+                            <i class="fa-solid fa-bullhorn text-warning"></i>
+                            <span>Alerts</span>
+                        </button>
+                        <button class="launchpad-btn" onclick="switchTab('app-updates')" title="Publish APK distribution">
+                            <i class="fa-solid fa-mobile-screen-button text-primary"></i>
+                            <span>Publish APK</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Master Metrics Grid (8 Cards) -->
                 <div class="metrics-grid">
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardStudents" onclick="switchTab('students')" title="View Students" style="cursor: pointer;">
                         <div class="card-icon bg-primary-glow"><i class="fa-solid fa-user-graduate"></i></div>
                         <div class="card-data">
-                            <h3 id="statStudents">--</h3>
-                            <span>Total Students</span>
+                            <h3 id="statStudents" class="stat-num">--</h3>
+                            <span class="card-title">Total Students</span>
+                            <small class="card-hint text-muted">Active enrolled</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardFaculty" onclick="switchTab('faculty')" title="View Faculty" style="cursor: pointer;">
                         <div class="card-icon bg-info-glow"><i class="fa-solid fa-chalkboard-user"></i></div>
                         <div class="card-data">
-                            <h3 id="statFaculty">--</h3>
-                            <span>Total Faculty</span>
+                            <h3 id="statFaculty" class="stat-num">--</h3>
+                            <span class="card-title">Total Faculty</span>
+                            <small class="card-hint text-muted">Teaching staff</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardClasses" onclick="switchTab('academic')" title="View Class Sections" style="cursor: pointer;">
                         <div class="card-icon bg-purple-glow"><i class="fa-solid fa-door-open"></i></div>
                         <div class="card-data">
-                            <h3 id="statClasses">--</h3>
-                            <span>Class Sections</span>
+                            <h3 id="statClasses" class="stat-num">--</h3>
+                            <span class="card-title">Class Sections</span>
+                            <small class="card-hint text-muted">Active cohorts</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardSubjects" onclick="switchTab('academic')" title="View Subjects" style="cursor: pointer;">
                         <div class="card-icon bg-primary-glow"><i class="fa-solid fa-book"></i></div>
                         <div class="card-data">
-                            <h3 id="statSubjects">--</h3>
-                            <span>Subjects</span>
+                            <h3 id="statSubjects" class="stat-num">--</h3>
+                            <span class="card-title">Subjects</span>
+                            <small class="card-hint text-muted">Curriculum courses</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardTimetable" onclick="switchTab('timetable')" title="View Timetable Matrix" style="cursor: pointer;">
                         <div class="card-icon bg-info-glow"><i class="fa-solid fa-calendar-days"></i></div>
                         <div class="card-data">
-                            <h3 id="statTimetable">--</h3>
-                            <span>Timetable Slots</span>
+                            <h3 id="statTimetable" class="stat-num">--</h3>
+                            <span class="card-title">Timetable Slots</span>
+                            <small class="card-hint text-muted">Weekly schedules</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardTodaySessions" onclick="switchTab('sessions')" title="View Class Sessions" style="cursor: pointer;">
                         <div class="card-icon bg-success-glow"><i class="fa-solid fa-video"></i></div>
                         <div class="card-data">
-                            <h3 id="statTodaySessions">--</h3>
-                            <span>Today's Sessions</span>
+                            <h3 id="statTodaySessions" class="stat-num">--</h3>
+                            <span class="card-title">Today's Sessions</span>
+                            <small class="card-hint text-muted">Scheduled periods</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardTodayAttendance" onclick="switchTab('attendance')" title="View Attendance Records" style="cursor: pointer;">
                         <div class="card-icon bg-purple-glow"><i class="fa-solid fa-clipboard-user"></i></div>
                         <div class="card-data">
-                            <h3 id="statTodayAttendance">--</h3>
-                            <span>Today's Attendance</span>
+                            <h3 id="statTodayAttendance" class="stat-num">--</h3>
+                            <span class="card-title">Today's Attendance</span>
+                            <small class="card-hint text-muted">Marked records</small>
                         </div>
                     </div>
-                    <div class="metric-card">
+                    <div class="metric-card" id="cardBiometricEnrolled" onclick="switchTab('biometrics')" title="View Biometrics" style="cursor: pointer;">
                         <div class="card-icon bg-warning-glow"><i class="fa-solid fa-fingerprint"></i></div>
                         <div class="card-data">
-                            <h3 id="statBiometricEnrolled">--</h3>
-                            <span>Biometric Enrolled</span>
+                            <h3 id="statBiometricEnrolled" class="stat-num">--</h3>
+                            <span class="card-title">Biometric Enrolled</span>
+                            <small class="card-hint text-muted">&#x2265;3 face templates</small>
                         </div>
                     </div>
                 </div>
 
+                <!-- Dashboard Analytics & Audit Layout -->
                 <div class="dashboard-grid mt-4">
                     <!-- Attendance Performance Summary -->
-                    <div class="panel-card">
-                        <div class="card-header justify-between">
-                            <h3><i class="fa-solid fa-chart-bar"></i> Overall Attendance Metrics</h3>
-                            <span class="badge badge-success" id="badgeMinReq">Min Required: 75%</span>
+                    <div class="panel-card attendance-analytics-panel">
+                        <div class="card-header justify-between flex-wrap gap-2">
+                            <div class="header-group">
+                                <h3><i class="fa-solid fa-chart-pie text-primary mr-2"></i> Overall Attendance Metrics</h3>
+                                <span class="card-subhead text-muted small">Real-time institutional attendance performance</span>
+                            </div>
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('dashboard', 'pdf')" title="Export Dashboard PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('dashboard', 'excel')" title="Export Dashboard Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
                         </div>
                         <div class="card-body">
-                            <div class="stats-breakdown-row">
-                                <div class="stat-pill">
-                                    <span class="stat-value text-success" id="statPresent">--</span>
-                                    <span class="stat-label">Present Records</span>
+                            <div class="analytics-metrics-flex">
+                                <div class="attendance-gauge-container">
+                                    <div class="attendance-gauge-circle">
+                                        <div class="gauge-value" id="dashboardAttendancePct">--%</div>
+                                        <div class="gauge-label">Institutional Rate</div>
+                                    </div>
+                                    <div class="gauge-bar-track">
+                                        <div class="gauge-bar-fill" id="dashboardAttendanceBar" style="width: 0%;"></div>
+                                    </div>
                                 </div>
-                                <div class="stat-pill">
-                                    <span class="stat-value text-danger" id="statAbsent">--</span>
-                                    <span class="stat-label">Absent Records</span>
+                                <div class="attendance-breakdown-grid">
+                                    <div class="breakdown-stat-item border-left-primary">
+                                        <span class="breakdown-num text-primary" id="statTotalAttendanceRecords">--</span>
+                                        <span class="breakdown-label">Total Attendance Records</span>
+                                    </div>
+                                    <div class="breakdown-stat-item border-left-success">
+                                        <span class="breakdown-num text-success" id="statPresentCount">--</span>
+                                        <span class="breakdown-label">Present Marks</span>
+                                    </div>
+                                    <div class="breakdown-stat-item border-left-danger">
+                                        <span class="breakdown-num text-danger" id="statAbsentCount">--</span>
+                                        <span class="breakdown-label">Absent Marks</span>
+                                    </div>
+                                    <div class="breakdown-stat-item border-left-warning">
+                                        <span class="breakdown-num text-warning" id="statOdCount">--</span>
+                                        <span class="breakdown-label">On Duty (OD) Marks</span>
+                                    </div>
                                 </div>
-                                <div class="stat-pill">
-                                    <span class="stat-value text-warning" id="statOD">--</span>
-                                    <span class="stat-label">On Duty (OD)</span>
-                                </div>
-                                <div class="stat-pill">
-                                    <span class="stat-value text-primary" id="statOverallPct">--%</span>
-                                    <span class="stat-label">Overall Rate</span>
-                                </div>
+                            </div>
+                            <div class="analytics-overview-actions mt-3">
+                                <a href="#attendance" class="btn btn-sm btn-outline-primary" onclick="switchTab('attendance')">
+                                    <i class="fa-solid fa-list-check mr-1"></i> Attendance Records
+                                </a>
+                                <a href="#sessions" class="btn btn-sm btn-outline-secondary" onclick="switchTab('sessions')">
+                                    <i class="fa-solid fa-calendar-days mr-1"></i> Class Sessions
+                                </a>
+                                <a href="#settings" class="btn btn-sm btn-outline-info" onclick="switchTab('settings')">
+                                    <i class="fa-solid fa-sliders mr-1"></i> Policy Settings
+                                </a>
                             </div>
                         </div>
                     </div>
 
                     <!-- Recent Audit Activity -->
-                    <div class="panel-card">
-                        <div class="card-header">
-                            <h3><i class="fa-solid fa-list-check"></i> Recent Audit Events</h3>
+                    <div class="panel-card recent-audit-panel">
+                        <div class="card-header justify-between">
+                            <h3><i class="fa-solid fa-shield-halved text-purple mr-2"></i> Recent Audit Events</h3>
+                            <a href="#audit" class="btn btn-sm btn-outline-secondary" onclick="switchTab('audit')">
+                                View All <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </a>
                         </div>
-                        <div class="card-body scrollable-panel">
+                        <div class="card-body scrollable-panel" id="recentAuditPanelBody">
                             <ul id="recentAuditList" class="audit-list-compact">
-                                <li class="text-muted">Loading audit log...</li>
+                                <li class="audit-loading-placeholder text-muted">
+                                    <i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Loading recent audit trail...
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -254,11 +472,19 @@
                                 <option value="false">Disabled Only</option>
                             </select>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center flex-wrap gap-2">
                             <div class="capacity-pill" id="studentCapacityBadge">
                                 <i class="fa-solid fa-user-graduate"></i>
                                 <span>Students: <strong id="studentCapCurrent">--</strong> / <span id="studentCapMax">5000</span></span>
                                 <span class="badge badge-info" id="studentCapRemaining">Remaining: --</span>
+                            </div>
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('students', 'pdf')" title="Export Students PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('students', 'excel')" title="Export Students Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
                             </div>
                             <button id="btnAddStudent" class="btn btn-success" onclick="openCreateStudentModal()">
                                 <i class="fa-solid fa-user-plus"></i> Add Student
@@ -273,6 +499,7 @@
                                         <th>Roll Number</th>
                                         <th>Full Name</th>
                                         <th>Email</th>
+                                        <th>Mobile Number</th>
                                         <th>Class Section</th>
                                         <th>Department / Semester</th>
                                         <th>Account Status</th>
@@ -280,7 +507,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr><td colspan="7" class="text-center">Loading students...</td></tr>
+                                    <tr><td colspan="8" class="text-center">Loading students...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -297,7 +524,7 @@
                 <div class="panel-card">
                     <div class="card-header justify-between flex-wrap gap-2">
                         <div class="search-filter-box flex-wrap gap-2">
-                            <input type="text" id="facultySearch" placeholder="Search faculty name, ID or department..." class="form-control" style="min-width: 240px;">
+                            <input type="text" id="facultySearch" placeholder="Search faculty name, ID, phone, or department..." class="form-control" style="min-width: 240px;">
                             <select id="facultyDeptFilter" class="form-control">
                                 <option value="">All Departments</option>
                             </select>
@@ -307,11 +534,19 @@
                                 <option value="false">Disabled Only</option>
                             </select>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center flex-wrap gap-2">
                             <div class="capacity-pill" id="facultyCapacityBadge">
                                 <i class="fa-solid fa-chalkboard-user"></i>
                                 <span>Faculty: <strong id="facultyCapCurrent">--</strong> / <span id="facultyCapMax">250</span></span>
                                 <span class="badge badge-info" id="facultyCapRemaining">Remaining: --</span>
+                            </div>
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('faculty', 'pdf')" title="Export Faculty PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('faculty', 'excel')" title="Export Faculty Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
                             </div>
                             <button id="btnAddFaculty" class="btn btn-success" onclick="openCreateFacultyModal()">
                                 <i class="fa-solid fa-user-plus"></i> Add Faculty Member
@@ -325,15 +560,16 @@
                                     <tr>
                                         <th>Employee ID</th>
                                         <th>Full Name</th>
-                                        <th>Department</th>
+                                        <th>Institution / Dept</th>
                                         <th>Email / Username</th>
+                                        <th>Mobile Number</th>
                                         <th>Account Type</th>
                                         <th>Account Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr><td colspan="7" class="text-center">Loading faculty...</td></tr>
+                                    <tr><td colspan="8" class="text-center">Loading faculty...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -367,6 +603,14 @@
                             <input type="date" id="attendanceDateFilter" class="form-control" style="width: auto;">
                         </div>
                         <div class="flex items-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('attendance', 'pdf')" title="Export Attendance PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('attendance', 'excel')" title="Export Attendance Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
                             <button class="btn btn-success" onclick="openManualAttendanceModal()">
                                 <i class="fa-solid fa-plus"></i> Add Manual Record
                             </button>
@@ -419,6 +663,14 @@
                             </select>
                         </div>
                         <div class="flex items-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('sessions', 'pdf')" title="Export Sessions PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('sessions', 'excel')" title="Export Sessions Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
                             <button class="btn btn-success" onclick="openCreateSessionModal()">
                                 <i class="fa-solid fa-plus"></i> Create Session
                             </button>
@@ -451,6 +703,297 @@
                 </div>
             </section>
 
+            <!-- Tab: Class-Wise Attendance Tracking & Faculty Accountability -->
+            <section id="tab-faculty-accountability" class="tab-content">
+                <!-- Top Toolbar & Date Controls -->
+                <div class="panel-card mb-3">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3 class="panel-title" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin: 0;">
+                                <i class="fa-solid fa-clipboard-check text-primary mr-2"></i> Attendance Tracking & Faculty Accountability
+                            </h3>
+                            <p class="panel-sub" style="font-size: 0.82rem; color: var(--text-muted); margin: 3px 0 0 0;">
+                                Multi-institutional oversight, scheduled vs. actual faculty attribution, pending class identification, and auditable history.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <div class="flex items-center gap-1 bg-darker p-1 rounded" style="border: 1px solid var(--border-color);">
+                                <input type="date" id="accountabilityDateFrom" class="form-control form-control-sm" style="width: 140px;">
+                                <span style="color: var(--text-muted); font-size: 0.8rem; padding: 0 4px;">to</span>
+                                <input type="date" id="accountabilityDateTo" class="form-control form-control-sm" style="width: 140px;">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAccountabilityQuickDate('today')" title="Set Today">Today</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAccountabilityQuickDate('yesterday')" title="Set Yesterday">Yesterday</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAccountabilityQuickDate('week')" title="Set Last 7 Days">7 Days</button>
+                            </div>
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAccountability('pdf')" title="Export PDF Report">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAccountability('excel')" title="Export Excel Sheet">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-info btn-export-action" onclick="exportAccountability('csv')" title="Export CSV Data">
+                                    <i class="fa-solid fa-file-csv"></i> <span class="export-btn-text">CSV</span>
+                                </button>
+                            </div>
+                            <button class="btn btn-sm btn-primary" onclick="loadAccountabilityTab()">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Metrics Cards Grid (8 Real Database-Backed Cards) -->
+                <div class="metrics-grid mb-3" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+                    <!-- Card 1: Expected Classes -->
+                    <div class="metric-card" style="cursor: default;">
+                        <div class="card-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;"><i class="fa-solid fa-calendar-check"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num text-primary" id="accMetricExpected">0</span>
+                            <span class="card-title">Expected Classes</span>
+                            <span class="card-hint">Scheduled in Timetable</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Classes Marked -->
+                    <div class="metric-card" onclick="filterAccountabilityByStatus('COMPLETED')" style="cursor: pointer;" title="Click to view Marked Classes">
+                        <div class="card-icon" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;"><i class="fa-solid fa-check-double"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num text-success" id="accMetricMarked">0</span>
+                            <span class="card-title">Classes Marked</span>
+                            <span class="card-hint text-success"><i class="fa-solid fa-filter mr-1"></i>Filter Marked</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Classes Pending -->
+                    <div class="metric-card" onclick="filterAccountabilityByStatus('PENDING')" style="cursor: pointer; border-left: 3px solid #f59e0b;" title="Click to view Pending Classes">
+                        <div class="card-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;"><i class="fa-solid fa-clock"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num text-warning" id="accMetricPending">0</span>
+                            <span class="card-title">Classes Pending</span>
+                            <span class="card-hint text-warning"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Filter Pending</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 4: Partially Marked -->
+                    <div class="metric-card" onclick="filterAccountabilityByStatus('PARTIAL')" style="cursor: pointer;" title="Click to view Partially Marked Classes">
+                        <div class="card-icon" style="background: rgba(168, 85, 247, 0.15); color: #a855f7;"><i class="fa-solid fa-circle-half-stroke"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num" style="color: #a855f7;" id="accMetricPartial">0</span>
+                            <span class="card-title">Partially Marked</span>
+                            <span class="card-hint text-purple"><i class="fa-solid fa-filter mr-1"></i>Incomplete Submissions</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 5: Sessions Recorded -->
+                    <div class="metric-card" style="cursor: default;">
+                        <div class="card-icon" style="background: rgba(14, 165, 233, 0.15); color: #0ea5e9;"><i class="fa-solid fa-video"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num" style="color: #0ea5e9;" id="accMetricSessions">0</span>
+                            <span class="card-title">Sessions Recorded</span>
+                            <span class="card-hint">Total Class Sessions</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 6: Present / Absent / OD -->
+                    <div class="metric-card" style="cursor: default;">
+                        <div class="card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;"><i class="fa-solid fa-users"></i></div>
+                        <div class="card-data">
+                            <div class="flex items-baseline gap-2">
+                                <span class="stat-num text-success" id="accMetricPresent" title="Present">0</span>
+                                <span style="color: #64748b; font-size: 1.1rem;">/</span>
+                                <span class="stat-num text-danger" id="accMetricAbsent" title="Absent">0</span>
+                            </div>
+                            <span class="card-title">Present / Absent</span>
+                            <span class="card-hint" id="accMetricODHint">OD: 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 7: Faculty Marked -->
+                    <div class="metric-card" style="cursor: default;">
+                        <div class="card-icon" style="background: rgba(99, 102, 241, 0.15); color: #6366f1;"><i class="fa-solid fa-chalkboard-user"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num" style="color: #818cf8;" id="accMetricFacultyMarked">0</span>
+                            <span class="card-title">Faculty Marked</span>
+                            <span class="card-hint">Distinct Submitters</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 8: Faculty Pending -->
+                    <div class="metric-card" onclick="switchAccountabilitySubTab('faculty')" style="cursor: pointer; border-left: 3px solid #ef4444;" title="Click to inspect Faculty Activity">
+                        <div class="card-icon" style="background: rgba(239, 68, 68, 0.15); color: #ef4444;"><i class="fa-solid fa-user-xmark"></i></div>
+                        <div class="card-data">
+                            <span class="stat-num text-danger" id="accMetricFacultyPending">0</span>
+                            <span class="card-title">Faculty Pending</span>
+                            <span class="card-hint text-danger"><i class="fa-solid fa-arrow-right mr-1"></i>View Faculty Activity</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-Navigation Toggle: Register vs Faculty Activity -->
+                <div class="flex items-center gap-2 mb-3 bg-darker p-1 rounded" style="border: 1px solid #334155; width: fit-content;">
+                    <button type="button" id="accSubTabRegister" class="btn btn-sm btn-primary" onclick="switchAccountabilitySubTab('register')">
+                        <i class="fa-solid fa-table-list mr-1"></i> Class-Wise Attendance Register
+                    </button>
+                    <button type="button" id="accSubTabFaculty" class="btn btn-sm btn-outline-secondary" onclick="switchAccountabilitySubTab('faculty')">
+                        <i class="fa-solid fa-user-check mr-1"></i> Faculty Activity & Accountability
+                    </button>
+                </div>
+
+                <!-- VIEW 1: CLASS-WISE ATTENDANCE REGISTER -->
+                <div id="accViewRegister" class="accountability-subview">
+                    <div class="panel-card">
+                        <!-- Multi-Field Filter Bar -->
+                        <div class="card-header flex-col gap-2 p-3" style="background: var(--bg-surface-soft); border-bottom: 1px solid var(--border-color);">
+                            <div class="flex items-center justify-between w-full flex-wrap gap-2">
+                                <span style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary);">
+                                    <i class="fa-solid fa-sliders text-muted mr-1"></i> Register Filters & Scope
+                                </span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="resetAccountabilityFilters()">
+                                        <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Clear Filters
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-primary" onclick="loadAccountabilityRegister(1)">
+                                        <i class="fa-solid fa-magnifying-glass mr-1"></i> Apply
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="search-filter-box flex-wrap gap-2 w-full" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));">
+                                <input type="text" id="accFilterSearch" placeholder="Search class, subject, faculty, emp ID..." class="form-control form-control-sm" onkeydown="if(event.key==='Enter') loadAccountabilityRegister(1);">
+                                <select id="accFilterDept" class="form-control form-control-sm">
+                                    <option value="">All Departments</option>
+                                </select>
+                                <select id="accFilterClass" class="form-control form-control-sm">
+                                    <option value="">All Classes / Sections</option>
+                                </select>
+                                <select id="accFilterSubject" class="form-control form-control-sm">
+                                    <option value="">All Subjects</option>
+                                </select>
+                                <select id="accFilterScheduledFaculty" class="form-control form-control-sm">
+                                    <option value="">Scheduled Faculty (All)</option>
+                                </select>
+                                <select id="accFilterMarkedFaculty" class="form-control form-control-sm">
+                                    <option value="">Marking Faculty (All)</option>
+                                </select>
+                                <select id="accFilterStatus" class="form-control form-control-sm">
+                                    <option value="ALL">All Completion States</option>
+                                    <option value="COMPLETED">Marked (Completed)</option>
+                                    <option value="PARTIAL">Partially Marked</option>
+                                    <option value="PENDING">Pending (Not Marked)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Register Data Table -->
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="data-table" id="accountabilityTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Date & Period</th>
+                                            <th>Class & Section</th>
+                                            <th>Subject</th>
+                                            <th>Scheduled Faculty</th>
+                                            <th>Assigned Substitute</th>
+                                            <th>Actual Marking Faculty</th>
+                                            <th>Status</th>
+                                            <th>Attendance (P / A / OD)</th>
+                                            <th>Submission Time</th>
+                                            <th>Last Modified</th>
+                                            <th class="text-right">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="accountabilityTableBody">
+                                        <tr><td colspan="11" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading attendance register...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Pagination Footer -->
+                        <div class="card-footer flex items-center justify-between p-3" style="border-top: 1px solid #1f2937;">
+                            <span class="text-muted text-sm" id="accPaginationInfo">Showing 0 of 0 records</span>
+                            <div class="flex items-center gap-1" id="accPaginationControls">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="accPrevPageBtn" onclick="changeAccountabilityPage(-1)" disabled><i class="fa-solid fa-chevron-left"></i> Prev</button>
+                                <span class="badge badge-secondary px-3 py-1" id="accCurrentPageBadge">Page 1</span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="accNextPageBtn" onclick="changeAccountabilityPage(1)" disabled>Next <i class="fa-solid fa-chevron-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 2: FACULTY-WISE ATTENDANCE ACTIVITY -->
+                <div id="accViewFaculty" class="accountability-subview hidden">
+                    <div class="panel-card mb-3">
+                        <div class="card-header justify-between flex-wrap gap-2">
+                            <div class="flex items-center gap-2 flex-grow" style="max-width: 480px;">
+                                <label for="accFacultySelector" style="margin: 0; font-size: 0.88rem; color: #94a3b8; white-space: nowrap;">Select Faculty:</label>
+                                <select id="accFacultySelector" class="form-control" onchange="loadSelectedFacultyActivity()">
+                                    <option value="">-- Choose a Faculty Member --</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadSelectedFacultyActivity()">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Refresh Activity
+                            </button>
+                        </div>
+                        <div class="card-body" id="accFacultySummaryContainer">
+                            <p class="text-muted text-center py-4"><i class="fa-solid fa-arrow-up mr-1"></i> Select a faculty member above to view their attendance submission track record.</p>
+                        </div>
+                    </div>
+
+                    <!-- Dual Tables: Marked Sessions & Pending Sessions -->
+                    <div id="accFacultyActivityTables" class="hidden" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem;">
+                        <!-- Marked Sessions -->
+                        <div class="panel-card">
+                            <div class="card-header">
+                                <h4 style="font-size: 0.95rem; font-weight: 600; color: #22c55e; margin: 0;">
+                                    <i class="fa-solid fa-circle-check mr-1"></i> Conducted & Marked Sessions
+                                </h4>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Date & Slot</th>
+                                                <th>Class & Subject</th>
+                                                <th>Records (P/A/OD)</th>
+                                                <th>Submitted</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="accFacultyMarkedTableBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pending Sessions -->
+                        <div class="panel-card">
+                            <div class="card-header">
+                                <h4 style="font-size: 0.95rem; font-weight: 600; color: #f59e0b; margin: 0;">
+                                    <i class="fa-solid fa-clock-rotate-left mr-1"></i> Expected Sessions Still Pending
+                                </h4>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Scheduled Date & Slot</th>
+                                                <th>Class & Subject</th>
+                                                <th>Status</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="accFacultyPendingTableBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
             <!-- Tab: Biometrics & Face Enrollment -->
             <section id="tab-biometrics" class="tab-content">
                 <div class="metrics-grid">
@@ -497,6 +1040,14 @@
                                 <option value="">All Classes</option>
                             </select>
                         </div>
+                        <div class="export-btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('biometrics', 'pdf')" title="Export Biometrics PDF">
+                                <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('biometrics', 'excel')" title="Export Biometrics Excel">
+                                <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                            </button>
+                        </div>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-outline-secondary" onclick="loadBiometricsTab()">
                                 <i class="fa-solid fa-rotate-right"></i> Refresh
@@ -535,53 +1086,67 @@
                 <div class="grid-2-col">
                     <!-- Class Sections Panel -->
                     <div class="panel-card">
-                        <div class="card-header justify-between">
+                        <div class="card-header justify-between flex-wrap gap-2">
                             <h3><i class="fa-solid fa-door-open"></i> Class Sections</h3>
-                            <button class="btn btn-primary btn-sm" onclick="openCreateClassModal()">
-                                <i class="fa-solid fa-plus"></i> Add Class
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <div class="export-btn-group">
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('academic', 'pdf')" title="Export Academic PDF">
+                                        <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('academic', 'excel')" title="Export Academic Excel">
+                                        <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                    </button>
+                                </div>
+                                <button class="btn btn-primary btn-sm" onclick="openCreateClassModal()">
+                                    <i class="fa-solid fa-plus"></i> Add Class
+                                </button>
+                            </div>
                         </div>
                         <div class="card-body">
-                            <table class="data-table" id="classesTable">
-                                <thead>
-                                    <tr>
-                                        <th>Class Name</th>
-                                        <th>Grade / Year</th>
-                                        <th>Academic Year</th>
-                                        <th>Student Count</th>
-                                        <th>Class Advisor</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr><td colspan="6" class="text-center">Loading classes...</td></tr>
-                                </tbody>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="data-table" id="classesTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Class Name</th>
+                                            <th>Grade / Year</th>
+                                            <th>Academic Year</th>
+                                            <th>Student Count</th>
+                                            <th>Class Advisor</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td colspan="6" class="text-center">Loading classes...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Subjects Panel -->
                     <div class="panel-card">
-                        <div class="card-header justify-between">
+                        <div class="card-header justify-between flex-wrap gap-2">
                             <h3><i class="fa-solid fa-book"></i> Subjects</h3>
                             <button class="btn btn-primary btn-sm" onclick="openCreateSubjectModal()">
                                 <i class="fa-solid fa-plus"></i> Create Subject
                             </button>
                         </div>
                         <div class="card-body">
-                            <table class="data-table" id="subjectsTable">
-                                <thead>
-                                    <tr>
-                                        <th>Code</th>
-                                        <th>Subject Name</th>
-                                        <th>Description</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr><td colspan="4" class="text-center">Loading subjects...</td></tr>
-                                </tbody>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="data-table" id="subjectsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Subject Name</th>
+                                            <th>Description</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td colspan="4" class="text-center">Loading subjects...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -613,6 +1178,14 @@
                             <select id="timetableClassSelect" class="form-control mw-280">
                                 <option value="">Loading Class Sections...</option>
                             </select>
+                        </div>
+                        <div class="export-btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('timetable', 'pdf')" title="Export Timetable PDF">
+                                <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('timetable', 'excel')" title="Export Timetable Excel">
+                                <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                            </button>
                         </div>
                         <div class="d-flex align-center gap-2">
                             <button class="btn btn-success" onclick="openCreateTimetableModal()">
@@ -680,6 +1253,14 @@
                                 <option value="false">Unassigned Only</option>
                             </select>
                         </div>
+                        <div class="export-btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('assignments', 'pdf')" title="Export Assignments PDF">
+                                <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('assignments', 'excel')" title="Export Assignments Excel">
+                                <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                            </button>
+                        </div>
                         <div class="flex items-center gap-2">
                             <button class="btn btn-success" onclick="openAssignFacultyModal()">
                                 <i class="fa-solid fa-user-check"></i> Assign Faculty to Subject
@@ -710,6 +1291,115 @@
                 </div>
             </section>
 
+            <!-- Tab: Class Advisor Assignment -->
+            <section id="tab-advisors" class="tab-content">
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3><i class="fa-solid fa-user-tie text-primary mr-2"></i> Class Advisor Assignment</h3>
+                            <p class="text-muted text-sm mt-1">Assign and manage institutional faculty advisors for classes. Advisors possess period-by-period attendance oversight (P1–P7) and student roster control.</p>
+                        </div>
+                        <div class="d-flex align-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('advisors', 'pdf')" title="Export Class Advisors PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('advisors', 'excel')" title="Export Class Advisors Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadAdvisorsTab()" title="Refresh Advisors">
+                                <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <!-- Metric Overview Cards -->
+                        <div class="stats-grid mb-4">
+                            <div class="stat-card">
+                                <div class="stat-icon bg-primary-soft">
+                                    <i class="fa-solid fa-school text-primary"></i>
+                                </div>
+                                <div class="stat-details">
+                                    <span class="stat-label">Total Classes</span>
+                                    <h4 class="stat-value" id="advisorsStatTotalClasses">0</h4>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon bg-success-soft">
+                                    <i class="fa-solid fa-user-check text-success"></i>
+                                </div>
+                                <div class="stat-details">
+                                    <span class="stat-label">Advisors Assigned</span>
+                                    <h4 class="stat-value" id="advisorsStatAssigned">0</h4>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon bg-warning-soft">
+                                    <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+                                </div>
+                                <div class="stat-details">
+                                    <span class="stat-label">Unassigned Classes</span>
+                                    <h4 class="stat-value text-warning" id="advisorsStatUnassigned">0</h4>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon bg-info-soft">
+                                    <i class="fa-solid fa-chalkboard-user text-info"></i>
+                                </div>
+                                <div class="stat-details">
+                                    <span class="stat-label">Eligible Faculty</span>
+                                    <h4 class="stat-value" id="advisorsStatEligibleFaculty">0</h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Search and Filter Toolbar -->
+                        <div class="filter-toolbar mb-3 d-flex flex-wrap gap-2 justify-between align-center">
+                            <div class="d-flex flex-wrap gap-2 flex-grow-1">
+                                <div class="search-box mw-280">
+                                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                    <input type="text" id="advisorsSearchInput" class="form-control" placeholder="Search class, advisor, emp ID..." oninput="filterAdvisorsTable()">
+                                </div>
+                                <select id="advisorsYearFilter" class="form-control mw-180" onchange="filterAdvisorsTable()">
+                                    <option value="">All Academic Years</option>
+                                </select>
+                                <select id="advisorsGradeFilter" class="form-control mw-160" onchange="filterAdvisorsTable()">
+                                    <option value="">All Grades/Years</option>
+                                </select>
+                                <select id="advisorsStatusFilter" class="form-control mw-160" onchange="filterAdvisorsTable()">
+                                    <option value="">All Statuses</option>
+                                    <option value="assigned">Assigned Only</option>
+                                    <option value="unassigned">Unassigned Only</option>
+                                </select>
+                            </div>
+                            <div>
+                                <span class="badge badge-info text-sm" id="advisorsFilterCount">Showing 0 classes</span>
+                            </div>
+                        </div>
+
+                        <!-- Class Advisor Assignments Table -->
+                        <div class="table-responsive">
+                            <table class="data-table" id="advisorsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Class Section</th>
+                                        <th>Grade / Level</th>
+                                        <th>Academic Year</th>
+                                        <th>Students</th>
+                                        <th>Assigned Class Advisor</th>
+                                        <th style="text-align: right;">Assignment Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="6" class="text-center text-muted">Loading class advisor assignments...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Tab: Central User Accounts -->
             <section id="tab-users" class="tab-content">
                 <div class="panel-card">
@@ -721,12 +1411,21 @@
                                 <option value="ADMIN">ADMIN</option>
                                 <option value="FACULTY">FACULTY</option>
                                 <option value="STUDENT">STUDENT</option>
+                                <option value="HOD">HOD</option>
                             </select>
                             <select id="userStatusFilter" class="form-control">
                                 <option value="">All Statuses</option>
                                 <option value="true">Active Only</option>
                                 <option value="false">Disabled Only</option>
                             </select>
+                        </div>
+                        <div class="export-btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('users', 'pdf')" title="Export Users PDF">
+                                <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('users', 'excel')" title="Export Users Excel">
+                                <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                            </button>
                         </div>
                         <button class="btn btn-outline-secondary" onclick="loadUsersTab()">
                             <i class="fa-solid fa-rotate-right"></i> Refresh
@@ -757,48 +1456,407 @@
                 </div>
             </section>
 
+            <!-- Tab: Principal Management -->
+            <section id="tab-principal-management" class="tab-content">
+                <div class="metrics-grid mb-4">
+                    <div class="metric-card">
+                        <div class="card-icon bg-info-glow"><i class="fa-solid fa-graduation-cap"></i></div>
+                        <div class="card-data">
+                            <h3 id="statTotalPrincipals">0</h3>
+                            <span>Total Principals</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="card-icon bg-success-glow"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="card-data">
+                            <h3 id="statActivePrincipals">0</h3>
+                            <span>Active Accounts</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="card-icon bg-purple-glow"><i class="fa-solid fa-building-columns"></i></div>
+                        <div class="card-data">
+                            <h3 id="statCoveredInstitutions">0</h3>
+                            <span>Institutions Covered</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3><i class="fa-solid fa-graduation-cap text-primary mr-2"></i> Principal Accounts & Institutional Scope</h3>
+                            <p class="text-muted text-sm mt-1">Provision institutional Principal accounts, assign college executive scopes, and manage access credentials.</p>
+                        </div>
+                        <div class="d-flex align-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('principal-management', 'pdf')">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('principal-management', 'excel')">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-primary" onclick="openCreatePrincipalModal()">
+                                <i class="fa-solid fa-plus mr-1"></i> Provision Principal
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="loadPrincipalManagementTab()">
+                                <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="search-filter-box flex-wrap gap-2 mb-3">
+                            <input type="text" id="principalSearchInput" placeholder="Search by name, employee ID, institution..." class="form-control" style="min-width: 260px;" oninput="renderPrincipalTable()">
+                            <select id="principalInstFilter" class="form-control" onchange="renderPrincipalTable()">
+                                <option value="">All Institutions</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table" id="principalAccountsTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Full Name</th>
+                                        <th>Employee ID</th>
+                                        <th>Username</th>
+                                        <th>Institution / College</th>
+                                        <th>Email / Phone</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="8" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading Principal accounts...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: HOD Management -->
+            <section id="tab-hod-management" class="tab-content">
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3><i class="fa-solid fa-user-tie text-primary mr-2"></i> Head of Department (HOD) Accounts</h3>
+                            <p class="text-muted text-sm mt-1">Provision HOD accounts, assign departmental oversight scopes, and reassign or reset credentials.</p>
+                        </div>
+                        <div class="d-flex align-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('hod-management', 'pdf')">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('hod-management', 'excel')">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-primary" onclick="openCreateHodModal()">
+                                <i class="fa-solid fa-plus mr-1"></i> Provision HOD
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="loadHodManagementTab()">
+                                <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="search-filter-box flex-wrap gap-2 mb-3">
+                            <input type="text" id="hodSearchInput" placeholder="Search by name, employee ID, department..." class="form-control" style="min-width: 260px;" oninput="renderHodTable()">
+                            <select id="hodDeptFilter" class="form-control" onchange="renderHodTable()">
+                                <option value="">All Departments</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table" id="hodAccountsTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Full Name</th>
+                                        <th>Employee ID</th>
+                                        <th>Username</th>
+                                        <th>Institution / Dept</th>
+                                        <th>Email / Phone</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="8" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading HOD accounts...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: HOD Support Inbox -->
+            <section id="tab-support-tickets" class="tab-content">
+                <div class="metrics-grid mb-4">
+                    <div class="metric-card">
+                        <div class="card-icon bg-info-glow"><i class="fa-solid fa-ticket"></i></div>
+                        <div class="card-data">
+                            <h3 id="statTotalTickets">0</h3>
+                            <span>Total Tickets</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="card-icon bg-warning-glow"><i class="fa-solid fa-envelope-open-text"></i></div>
+                        <div class="card-data">
+                            <h3 id="statOpenTickets">0</h3>
+                            <span>Open / In Progress</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="card-icon bg-purple-glow"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="card-data">
+                            <h3 id="statWaitingHodTickets">0</h3>
+                            <span>Waiting for HOD</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="card-icon bg-success-glow"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="card-data">
+                            <h3 id="statResolvedTickets">0</h3>
+                            <span>Resolved / Closed</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3><i class="fa-solid fa-headset text-primary mr-2"></i> Support & Helpdesk Inbox</h3>
+                            <p class="text-muted text-sm mt-1">Direct escalation and communication channel between HODs and Super Admin.</p>
+                        </div>
+                        <div class="d-flex align-center flex-wrap gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('support-tickets', 'pdf')">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('support-tickets', 'excel')">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="btnNewSupportTicket" onclick="openNewTicketModal()">
+                                <i class="fa-solid fa-plus mr-1"></i> New Support Message
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="loadSupportTicketsTab()">
+                                <i class="fa-solid fa-rotate mr-1"></i> Refresh Inbox
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="search-filter-box flex-wrap gap-2 mb-3">
+                            <input type="text" id="ticketSearchInput" placeholder="Search ticket #, title, department..." class="form-control" style="min-width: 240px;" oninput="filterSupportTickets()">
+                            <select id="ticketRoleFilter" class="form-control" onchange="filterSupportTickets()">
+                                <option value="">All Requesters</option>
+                                <option value="PRINCIPAL">Principals Only</option>
+                                <option value="HOD">HODs Only</option>
+                            </select>
+                            <select id="ticketStatusFilter" class="form-control" onchange="filterSupportTickets()">
+                                <option value="">All Statuses</option>
+                                <option value="NEW">NEW</option>
+                                <option value="OPEN">OPEN</option>
+                                <option value="IN_PROGRESS">IN PROGRESS</option>
+                                <option value="WAITING_FOR_HOD">WAITING FOR HOD</option>
+                                <option value="RESOLVED">RESOLVED</option>
+                                <option value="CLOSED">CLOSED</option>
+                            </select>
+                            <select id="ticketPriorityFilter" class="form-control" onchange="filterSupportTickets()">
+                                <option value="">All Priorities</option>
+                                <option value="URGENT">URGENT</option>
+                                <option value="HIGH">HIGH</option>
+                                <option value="MEDIUM">MEDIUM</option>
+                                <option value="LOW">LOW</option>
+                            </select>
+                            <select id="ticketDeptFilter" class="form-control" onchange="filterSupportTickets()">
+                                <option value="">All Departments</option>
+                            </select>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table" id="supportTicketsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Ticket #</th>
+                                        <th>Institution / Dept</th>
+                                        <th>Title & Category</th>
+                                        <th>Priority</th>
+                                        <th>Status</th>
+                                        <th>Requester & Role</th>
+                                        <th>Unread</th>
+                                        <th>Updated</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="9" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading support tickets...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Tab 7: Policy & Settings -->
             <section id="tab-settings" class="tab-content">
                 <div class="settings-grid">
-                    <!-- Attendance Policy Settings -->
-                    <div class="panel-card">
-                        <div class="card-header">
-                            <h3><i class="fa-solid fa-scale-balanced"></i> Attendance Policy Settings</h3>
+                    <!-- Attendance Policy Settings (Simplified) -->
+                    <div class="panel-card policy-card">
+                        <div class="card-header justify-between flex-wrap gap-2">
+                            <div class="d-flex align-center gap-2">
+                                <h3><i class="fa-solid fa-sliders text-primary"></i> Attendance Policy Settings</h3>
+                                <span class="badge bg-success" id="policyActiveStatusBadge"><i class="fa-solid fa-circle-check mr-1"></i> Active Policy</span>
+                            </div>
+                            <div class="d-flex align-center gap-2 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="openPolicyHistoryModal()" title="View Chronological Policy Audit Trail">
+                                    <i class="fa-solid fa-clock-rotate-left mr-1"></i> Policy History
+                                </button>
+                            </div>
                         </div>
                         <div class="card-body">
+                            <p class="text-muted text-sm mb-4">
+                                Configure the institution-wide attendance rules. The saved configuration is applied consistently across all portals (Super Admin, Principal, HOD, Faculty, and Student) to calculate attendance percentages and examination eligibility.
+                            </p>
+
                             <form id="policyForm">
-                                <div class="form-group">
-                                    <label>Minimum Required Attendance (%)</label>
-                                    <input type="number" id="policyMinPct" class="form-control" min="0" max="100" step="0.1" required>
-                                </div>
-                                <div class="form-group">
-                                    <label>Calculation Mode</label>
-                                    <select id="policyCalcMode" class="form-control">
-                                        <option value="RECORD_BASED">Record Based</option>
-                                        <option value="IMPACT_BASED">Impact Based</option>
-                                    </select>
-                                </div>
-                                <div class="form-row-3">
-                                    <div class="form-group">
-                                        <label>Period Absent Loss</label>
-                                        <input type="number" id="policyPeriodLoss" class="form-control" min="0" step="0.1">
+                                <!-- Attendance Percentage Settings -->
+                                <div class="policy-section mb-4">
+                                    <h4 class="policy-section-title mb-3" style="font-size: 1rem; font-weight: 600; color: #f8fafc;">
+                                        <i class="fa-solid fa-percent text-primary mr-2"></i> Attendance Percentage Settings
+                                    </h4>
+                                    
+                                    <div class="form-row-3">
+                                        <!-- A. Attendance gained when present -->
+                                        <div class="form-group">
+                                            <label for="policyDayPresentGain" class="font-weight-bold" style="color: #cbd5e1;">
+                                                Attendance gained per present day (%)
+                                            </label>
+                                            <div class="input-group d-flex">
+                                                <input type="number" id="policyDayPresentGain" class="form-control font-weight-bold" min="0" max="100" step="0.5" value="10.0" required>
+                                                <span class="input-group-text font-weight-bold" style="background: #334155; color: #94a3b8; border: 1px solid #475569; padding: 8px 14px; border-radius: 0 8px 8px 0;">%</span>
+                                            </div>
+                                            <small class="text-muted d-block mt-2">
+                                                The configured percentage credited when a student qualifies as present for the day (e.g. +10%).
+                                            </small>
+                                        </div>
+
+                                        <!-- B. Attendance lost when absent -->
+                                        <div class="form-group">
+                                            <label for="policyDayAbsentLoss" class="font-weight-bold" style="color: #cbd5e1;">
+                                                Attendance lost per absent day (%)
+                                            </label>
+                                            <div class="input-group d-flex">
+                                                <input type="number" id="policyDayAbsentLoss" class="form-control font-weight-bold" min="0" max="100" step="0.5" value="10.0" required>
+                                                <span class="input-group-text font-weight-bold" style="background: #334155; color: #94a3b8; border: 1px solid #475569; padding: 8px 14px; border-radius: 0 8px 8px 0;">%</span>
+                                            </div>
+                                            <small class="text-muted d-block mt-2">
+                                                The configured percentage deducted when a student qualifies as absent for the day (e.g. -10%).
+                                            </small>
+                                        </div>
+
+                                        <!-- C. Minimum attendance required -->
+                                        <div class="form-group">
+                                            <label for="policyMinPct" class="font-weight-bold" style="color: #cbd5e1;">
+                                                Minimum attendance required (%)
+                                            </label>
+                                            <div class="input-group d-flex">
+                                                <input type="number" id="policyMinPct" class="form-control font-weight-bold" min="0" max="100" step="0.5" value="75.0" required oninput="handleMinPctInput()">
+                                                <span class="input-group-text font-weight-bold" style="background: #334155; color: #94a3b8; border: 1px solid #475569; padding: 8px 14px; border-radius: 0 8px 8px 0;">%</span>
+                                            </div>
+                                            <small class="text-muted d-block mt-2">
+                                                Determines whether the student meets the institution's attendance requirement for examinations (e.g. 75%).
+                                            </small>
+                                        </div>
                                     </div>
-                                    <div class="form-group">
-                                        <label>Class Absent Loss</label>
-                                        <input type="number" id="policyClassLoss" class="form-control" min="0" step="0.1">
+                                </div>
+
+                                <!-- Policy Explanation & Rule Summary -->
+                                <div class="policy-summary-box mb-4 p-3 rounded" style="background: var(--bg-surface-soft); border: 1px solid var(--border-color);">
+                                    <div class="d-flex align-center justify-between flex-wrap gap-2 mb-2">
+                                        <span class="font-weight-bold text-sm" style="color: var(--primary);">
+                                            <i class="fa-solid fa-circle-info mr-1"></i> Calculation Rule Summary
+                                        </span>
+                                        <span class="badge bg-secondary" id="lblCurrentCalcMode">Standard Attendance Ratio</span>
                                     </div>
-                                    <div class="form-group">
-                                        <label>Day Absent Loss</label>
-                                        <input type="number" id="policyDayLoss" class="form-control" min="0" step="0.1">
+                                    <p class="text-xs text-muted mb-2" id="policyRuleSummaryDesc">
+                                        <strong>Standard Attendance Percentage</strong> = (Eligible Units Attended ÷ Total Scheduled Eligible Units) &times; 100%. Attendance percentages are mathematically constrained between <strong>0.0%</strong> and <strong>100.0%</strong>. Cancelled classes, suspended periods, and unmarked sessions are never counted as absences.
+                                    </p>
+                                    <div class="d-flex align-center gap-3 text-xs text-muted flex-wrap">
+                                        <span><i class="fa-solid fa-circle-check text-success mr-1"></i> <strong>&ge; <span id="lblMinDisplay">75</span>%</strong>: Examination Eligible</span>
+                                        <span><i class="fa-solid fa-triangle-exclamation text-danger mr-1"></i> <strong>&lt; <span id="lblMinDisplay2">75</span>%</strong>: Attendance Shortage</span>
                                     </div>
                                 </div>
-                                <div class="form-group-checkbox mt-2">
-                                    <label><input type="checkbox" id="policyAllowOD"> Allow On Duty (OD) Marking</label>
+
+                                <!-- Action Buttons -->
+                                <div class="d-flex align-center justify-between flex-wrap gap-3 mt-3">
+                                    <div class="d-flex align-center gap-2">
+                                        <button type="submit" class="btn btn-primary btn-lg" id="btnSavePolicy" style="padding: 10px 24px; font-weight: 600;">
+                                            <i class="fa-solid fa-floppy-disk mr-2"></i> Save Attendance Settings
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary" onclick="resetPolicyDefaults()" title="Reset to standard institutional defaults">
+                                            <i class="fa-solid fa-rotate-left mr-1"></i> Reset to Defaults
+                                        </button>
+                                    </div>
+                                    <div id="policySaveFeedback" class="text-sm font-weight-bold" style="display: none;"></div>
                                 </div>
-                                <div class="form-group-checkbox">
-                                    <label><input type="checkbox" id="policyODPresent"> Count OD as Present</label>
-                                </div>
-                                <button type="submit" class="btn btn-primary mt-3"><i class="fa-solid fa-floppy-disk"></i> Save Policy</button>
+
+                                <!-- Advanced Settings (Collapsed by Default) -->
+                                <details class="advanced-settings-accordion mt-4 p-3 rounded" id="advancedPolicyDetails" style="background: rgba(30, 41, 59, 0.3); border: 1px solid rgba(255, 255, 255, 0.06);">
+                                    <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: #94a3b8; outline: none;">
+                                        <i class="fa-solid fa-gear mr-2 text-primary"></i> Advanced Institutional Settings (Optional)
+                                    </summary>
+                                    <div class="advanced-content mt-3 pt-3" style="border-top: 1px solid rgba(255, 255, 255, 0.06);">
+                                        <div class="form-row-2 mb-3">
+                                            <div class="form-group">
+                                                <label for="policyCalcMode" class="font-weight-bold text-xs" style="color: #cbd5e1;">Calculation Method</label>
+                                                <select id="policyCalcMode" class="form-control" onchange="handleCalcModeChange()">
+                                                    <option value="RECORD_BASED">Standard Attendance Ratio (Present Units ÷ Total Units &times; 100%) — Recommended</option>
+                                                    <option value="IMPACT_BASED">Daily Gain / Loss Policy (&plusmn;% per Day from 100% Baseline)</option>
+                                                </select>
+                                                <small class="text-muted d-block mt-1">Select whether percentage follows standard session ratio or daily percentage gains/losses.</small>
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="policyODCalcMode" class="font-weight-bold text-xs" style="color: #cbd5e1;">On Duty (OD) Treatment</label>
+                                                <select id="policyODCalcMode" class="form-control">
+                                                    <option value="COUNT_AS_PRESENT">Count as 100% Present Credit (Recommended)</option>
+                                                    <option value="EXCLUDE_FROM_DENOMINATOR">Exclude from Total Denominator</option>
+                                                    <option value="COUNT_SEPARATELY">Count in Denominator, Track OD Separately</option>
+                                                </select>
+                                                <small class="text-muted d-block mt-1">Treatment of approved college duties, sports, and paper presentations.</small>
+                                            </div>
+                                        </div>
+                                        <div class="form-row-2 mb-3">
+                                            <div class="form-group">
+                                                <label for="policyUnmarkedBehavior" class="font-weight-bold text-xs" style="color: #cbd5e1;">Unmarked Sessions Handling</label>
+                                                <select id="policyUnmarkedBehavior" class="form-control">
+                                                    <option value="NOT_ENTERED">Exclude from Denominator until Marked (Recommended: Do not penalize students)</option>
+                                                    <option value="ABSENT">Treat as Absent immediately</option>
+                                                </select>
+                                                <small class="text-muted d-block mt-1">Treatment of past timetable slots where faculty have not yet submitted attendance.</small>
+                                            </div>
+                                            <div class="form-group">
+                                                <label for="policyLeaveCalcMode" class="font-weight-bold text-xs" style="color: #cbd5e1;">Approved Leave Treatment</label>
+                                                <select id="policyLeaveCalcMode" class="form-control">
+                                                    <option value="ABSENT">Standard Academic Policy (Counts in denominator, 0 credit)</option>
+                                                    <option value="EXCLUDED">Medical Exemption (Excluded from total denominator)</option>
+                                                </select>
+                                                <small class="text-muted d-block mt-1">Treatment of approved medical and special leave.</small>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-4 mt-2">
+                                            <label class="d-flex align-center gap-2 m-0" style="cursor: pointer; color: #cbd5e1; font-size: 0.85rem;">
+                                                <input type="checkbox" id="policyExcludeNoClass" checked style="width: 16px; height: 16px; accent-color: #3b82f6;">
+                                                <span>Exclude Cancelled Classes (<code>NO_CLASS</code> removed from denominator)</span>
+                                            </label>
+                                            <label class="d-flex align-center gap-2 m-0" style="cursor: pointer; color: #cbd5e1; font-size: 0.85rem;">
+                                                <input type="checkbox" id="policyExcludeSuspended" checked style="width: 16px; height: 16px; accent-color: #3b82f6;">
+                                                <span>Exclude Suspended Periods (<code>SUSPENDED</code> removed from denominator)</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </details>
                             </form>
                         </div>
                     </div>
@@ -855,8 +1913,16 @@
             <!-- Tab 8: Bulk Import Center -->
             <section id="tab-bulk-import" class="tab-content">
                 <div class="panel-card">
-                    <div class="card-header">
+                    <div class="card-header justify-between flex-wrap gap-2">
                         <h3><i class="fa-solid fa-file-import"></i> College Data & Seed Import Center</h3>
+                        <div class="export-btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('bulk-import', 'pdf')" title="Export Bulk Import Registry PDF">
+                                <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('bulk-import', 'excel')" title="Export Bulk Import Registry Excel">
+                                <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="import-options-grid">
@@ -869,35 +1935,135 @@
                                 </button>
                             </div>
 
+                            <!-- Timetable Import -->
+                            <div class="import-box border-highlight">
+                                <h4><i class="fa-solid fa-calendar-days text-info"></i> Import Timetable Schedule (JSON)</h4>
+                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="file" id="timetableFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('timetable', this)">
+                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="document.getElementById('timetableFileInput').click()">
+                                            <i class="fa-solid fa-folder-open"></i> Upload Timetable JSON
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAdaptedTimetableDemo()" title="Load adapted valid timetable demo">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Valid Demo
+                                        </button>
+                                        <span id="timetableFileName" class="small text-muted ml-2">No file chosen</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('timetable')" title="Clear input">
+                                        <i class="fa-solid fa-eraser"></i> Clear
+                                    </button>
+                                </div>
+                                <textarea id="importTimetableJSON" class="form-control code-input" rows="4" placeholder='[{"class_name": "Class 1", "day_of_week": "Monday", "period_number": 1, "subject_code": "FDS"}]'></textarea>
+                                <div class="btn-group w-100 gap-2 mt-2">
+                                    <button id="btnPreviewTimetable" class="btn btn-outline-info flex-1" onclick="submitImport('timetable', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                    </button>
+                                    <button id="btnConfirmTimetable" class="btn btn-primary flex-1" onclick="submitImport('timetable', false)">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i> Confirm Import
+                                    </button>
+                                </div>
+                            </div>
+
                             <!-- Students Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-user-graduate"></i> Import Students (JSON)</h4>
+                                <h4><i class="fa-solid fa-user-graduate text-success"></i> Import Students (JSON)</h4>
+                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="file" id="studentsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('students', this)">
+                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="document.getElementById('studentsFileInput').click()">
+                                            <i class="fa-solid fa-folder-open"></i> Upload Students JSON
+                                        </button>
+                                        <span id="studentsFileName" class="small text-muted ml-2">No file chosen</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('students')" title="Clear input">
+                                        <i class="fa-solid fa-eraser"></i> Clear
+                                    </button>
+                                </div>
                                 <textarea id="importStudentsJSON" class="form-control code-input" rows="4" placeholder='[{"roll_number": "STU001", "full_name": "John Doe", "class_name": "Class 1"}]'></textarea>
-                                <button class="btn btn-secondary btn-block mt-2" onclick="submitImport('students')">Import Students</button>
+                                <div class="btn-group w-100 gap-2 mt-2">
+                                    <button id="btnPreviewStudents" class="btn btn-outline-info flex-1" onclick="submitImport('students', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                    </button>
+                                    <button id="btnConfirmStudents" class="btn btn-success flex-1" onclick="submitImport('students', false)">
+                                        <i class="fa-solid fa-user-plus"></i> Confirm Import
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Faculty Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-chalkboard-user"></i> Import Faculty (JSON)</h4>
+                                <h4><i class="fa-solid fa-chalkboard-user text-warning"></i> Import Faculty (JSON)</h4>
+                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="file" id="facultyFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('faculty', this)">
+                                        <button type="button" class="btn btn-sm btn-outline-warning" onclick="document.getElementById('facultyFileInput').click()">
+                                            <i class="fa-solid fa-folder-open"></i> Upload Faculty JSON
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="loadProvisionedFacultyDemo()" title="Load verified faculty package with generated IDs">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Verified Demo
+                                        </button>
+                                        <span id="facultyFileName" class="small text-muted ml-2">No file chosen</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('faculty')" title="Clear input">
+                                        <i class="fa-solid fa-eraser"></i> Clear
+                                    </button>
+                                </div>
                                 <textarea id="importFacultyJSON" class="form-control code-input" rows="4" placeholder='[{"username": "prof_smith", "email": "smith@college.edu", "employee_id": "FAC001", "full_name": "Dr. Smith"}]'></textarea>
-                                <button class="btn btn-secondary btn-block mt-2" onclick="submitImport('faculty')">Import Faculty</button>
+                                <div class="btn-group w-100 gap-2 mt-2">
+                                    <button id="btnPreviewFaculty" class="btn btn-outline-info flex-1" onclick="submitImport('faculty', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                    </button>
+                                    <button id="btnConfirmFaculty" class="btn btn-warning flex-1" onclick="submitImport('faculty', false)">
+                                        <i class="fa-solid fa-user-tie"></i> Confirm Import
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Classes & Subjects Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-book"></i> Import Subjects / Classes (JSON)</h4>
+                                <h4><i class="fa-solid fa-book text-secondary"></i> Import Subjects / Classes (JSON)</h4>
+                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="file" id="subjectsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('subjects', this)">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('subjectsFileInput').click()">
+                                            <i class="fa-solid fa-folder-open"></i> Upload Subjects JSON
+                                        </button>
+                                        <span id="subjectsFileName" class="small text-muted ml-2">No file chosen</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('subjects')" title="Clear input">
+                                        <i class="fa-solid fa-eraser"></i> Clear
+                                    </button>
+                                </div>
                                 <textarea id="importSubjectsJSON" class="form-control code-input" rows="4" placeholder='[{"code": "FDS", "name": "Foundations of Data Science"}]'></textarea>
-                                <button class="btn btn-secondary btn-block mt-2" onclick="submitImport('subjects')">Import Subjects</button>
+                                <div class="btn-group w-100 gap-2 mt-2">
+                                    <button id="btnPreviewSubjects" class="btn btn-outline-info flex-1" onclick="submitImport('subjects', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                    </button>
+                                    <button id="btnConfirmSubjects" class="btn btn-secondary flex-1" onclick="submitImport('subjects', false)">
+                                        <i class="fa-solid fa-file-import"></i> Confirm Import
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         <!-- Import Results Output Modal/Box -->
                         <div id="importResultsBox" class="panel-card bg-darker mt-4 hidden">
-                            <div class="card-header">
-                                <h4><i class="fa-solid fa-square-poll-vertical"></i> Import Execution Summary</h4>
+                            <div class="card-header justify-between flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <h4 id="importResultHeaderTitle" class="mb-0"><i class="fa-solid fa-square-poll-vertical"></i> Import Execution Summary</h4>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('importResultsBox').classList.add('hidden')" title="Dismiss Results">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                                <div id="importSummaryBadges" class="d-flex flex-wrap gap-2"></div>
                             </div>
                             <div class="card-body">
-                                <pre id="importResultJSON" class="json-display"></pre>
+                                <div id="importDiagnosticsBanner" class="hidden mb-3"></div>
+                                <div id="importResultTableContainer" class="table-responsive"></div>
+                                <details class="mt-3">
+                                    <summary class="text-muted" style="cursor: pointer;"><i class="fa-solid fa-code"></i> Raw JSON Response</summary>
+                                    <pre id="importResultJSON" class="json-display mt-2"></pre>
+                                </details>
                             </div>
                         </div>
                     </div>
@@ -938,11 +2104,21 @@
                 </div>
 
                 <div class="panel-card mt-4">
-                    <div class="card-header justify-between">
+                    <div class="card-header justify-between flex-wrap gap-2">
                         <h3><i class="fa-solid fa-clock-rotate-left"></i> Password Change Windows</h3>
-                        <button class="btn btn-primary" onclick="openCreatePasswordWindowModal()">
-                            <i class="fa-solid fa-plus"></i> Create Window
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('password-control', 'pdf')" title="Export Password Windows PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('password-control', 'excel')" title="Export Password Windows Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button class="btn btn-primary btn-sm" onclick="openCreatePasswordWindowModal()">
+                                <i class="fa-solid fa-plus"></i> Create Window
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <p class="text-muted small">Configure scheduled or scope-based password change windows. Accounts in active windows will be prompted for mandatory password updates upon their next login.</p>
@@ -971,11 +2147,21 @@
             <!-- Tab 9: Audit Logs -->
             <section id="tab-audit" class="tab-content">
                 <div class="panel-card">
-                    <div class="card-header justify-between">
+                    <div class="card-header justify-between flex-wrap gap-2">
                         <h3><i class="fa-solid fa-shield-halved"></i> Security & Action Audit Trail</h3>
-                        <button class="btn btn-outline-secondary btn-sm" onclick="loadAuditLogs()">
-                            <i class="fa-solid fa-rotate-right"></i> Refresh Logs
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('audit', 'pdf')" title="Export Audit Trail PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('audit', 'excel')" title="Export Audit Trail Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadAuditLogs()">
+                                <i class="fa-solid fa-rotate-right"></i> Refresh Logs
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -1027,7 +2213,69 @@
                         <div class="card-icon bg-purple-glow"><i class="fa-solid fa-paper-plane"></i></div>
                         <div class="card-data">
                             <h3 id="statNotifTotalLogs">--</h3>
-                            <span>Total Dispatched Logs</span>
+                            <span title="Total in-app recipient notification records stored in system">Total Dispatch Records</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Messages & Alerts Inbox (Super Admin Notification Center) -->
+                <div class="panel-card mb-4" id="adminNotificationCenterCard" style="border: 1px solid var(--border-color); background: var(--bg-card); border-radius: 12px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.12);">
+                    <div class="card-header justify-between flex-wrap gap-2" style="border-bottom: 1px solid var(--border-color); padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;">
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; color: var(--text-heading, var(--text-primary));">
+                                <i class="fa-solid fa-inbox text-primary mr-2" style="color: #3b82f6;"></i> Notification Center Inbox
+                            </h3>
+                            <span class="badge badge-primary" id="adminInboxCountBadge" style="font-size: 0.75rem; padding: 4px 8px; border-radius: 999px;">0 Messages</span>
+                            <span class="badge" id="adminInboxUnreadBadge" style="display:none; background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); font-size: 0.75rem; padding: 4px 8px; border-radius: 999px;">0 Unread</span>
+                            <span class="badge" id="adminInboxPinnedBadge" style="display:none; background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); font-size: 0.75rem; padding: 4px 8px; border-radius: 999px;"><i class="fa-solid fa-thumbtack mr-1"></i>0 Pinned</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div class="search-box-sm" style="position: relative;">
+                                <input type="text" id="adminInboxSearchInput" class="form-control form-control-sm" placeholder="Search messages..." oninput="filterAdminInbox()" style="padding-left: 28px; width: 190px; height: 32px; font-size: 0.8rem; background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px;">
+                                <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--text-muted, #94a3b8);"></i>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="markAllAdminInboxRead()" title="Mark all unpinned notifications as read" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-check-double mr-1"></i> Mark All Read
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteReadNotifs" onclick="confirmDeleteReadAdminInbox()" title="Permanently delete read notifications (pinned items are protected)" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Delete Read
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAdminNotificationCenter()" title="Refresh notification inbox" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body" style="padding: 16px 18px;">
+                        <!-- Filter Tabs / Pills -->
+                        <div class="inbox-filter-bar mb-3" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 12px;">
+                            <div class="filter-pills-group" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button type="button" class="inbox-filter-btn active" id="btnFilterAll" onclick="setAdminInboxFilter('all')">
+                                    <i class="fa-solid fa-list-ul mr-1"></i> All (<span id="filterCountAll">0</span>)
+                                </button>
+                                <button type="button" class="inbox-filter-btn" id="btnFilterUnread" onclick="setAdminInboxFilter('unread')">
+                                    <i class="fa-solid fa-envelope mr-1"></i> Unread (<span id="filterCountUnread">0</span>)
+                                </button>
+                                <button type="button" class="inbox-filter-btn" id="btnFilterPinned" onclick="setAdminInboxFilter('pinned')">
+                                    <i class="fa-solid fa-thumbtack mr-1 text-warning"></i> Pinned (<span id="filterCountPinned">0</span>)
+                                </button>
+                                <button type="button" class="inbox-filter-btn" id="btnFilterSupport" onclick="setAdminInboxFilter('support')">
+                                    <i class="fa-solid fa-headset mr-1 text-info"></i> Support (<span id="filterCountSupport">0</span>)
+                                </button>
+                                <button type="button" class="inbox-filter-btn" id="btnFilterSystem" onclick="setAdminInboxFilter('system')">
+                                    <i class="fa-solid fa-bell mr-1 text-purple"></i> System Alerts (<span id="filterCountSystem">0</span>)
+                                </button>
+                            </div>
+                            <div class="text-muted small" style="font-size: 0.78rem;">
+                                <i class="fa-solid fa-shield-halved mr-1 text-warning"></i> Pinned items are protected from "Delete Read"
+                            </div>
+                        </div>
+
+                        <!-- Notification Items Container -->
+                        <div id="adminInboxList" class="inbox-list-container" style="display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; padding-right: 4px;">
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-spinner fa-spin fa-2x mb-2"></i>
+                                <p>Loading notifications...</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1035,8 +2283,16 @@
                 <div class="settings-grid">
                     <!-- Card 1: Next-Class Reminder Engine Settings -->
                     <div class="panel-card">
-                        <div class="card-header">
+                        <div class="card-header justify-between flex-wrap gap-2">
                             <h3><i class="fa-solid fa-clock"></i> Next-Class Reminder Engine</h3>
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('notifications', 'pdf')" title="Export Notifications PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">Export PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('notifications', 'excel')" title="Export Notifications Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Export Excel</span>
+                                </button>
+                            </div>
                         </div>
                         <div class="card-body">
                             <p class="text-muted mb-3" style="font-size: 0.88rem;">
@@ -1134,6 +2390,7 @@
                                         <select id="notifAudience" class="form-control" onchange="handleAudienceChange()">
                                             <option value="STUDENT">Students Only</option>
                                             <option value="FACULTY">Faculty Only</option>
+                                            <option value="HOD">HODs Only</option>
                                             <option value="ALL">Everyone (Campus-wide)</option>
                                         </select>
                                     </div>
@@ -1155,8 +2412,10 @@
                                 </div>
 
                                 <div class="form-group hidden" id="notifUserGroup">
-                                    <label><i class="fa-solid fa-user mr-1"></i> Enter User Identifier</label>
-                                    <input type="text" id="notifTargetUser" class="form-control" placeholder="e.g. 721025149001, fac01, or numeric ID">
+                                    <label><i class="fa-solid fa-user mr-1"></i> Select or Enter User Identifier</label>
+                                    <input type="text" id="notifTargetUser" list="notifUserDatalist" class="form-control" placeholder="Search by roll number, employee ID, username, or name...">
+                                    <datalist id="notifUserDatalist"></datalist>
+                                    <small class="text-muted">Type to search active students or faculty members.</small>
                                 </div>
 
                                 <div class="form-row-2">
@@ -1253,13 +2512,22 @@
                     </div>
                 </div>
 
-                <!-- Card 3: Pending Scheduled Broadcasts -->
+                <!-- Card 3: Scheduled Broadcasts -->
                 <div class="panel-card mt-4">
-                    <div class="card-header justify-between">
-                        <h3><i class="fa-solid fa-calendar-check"></i> Pending Scheduled Broadcasts</h3>
-                        <button class="btn btn-outline-secondary btn-sm" onclick="loadScheduledNotifications()">
-                            <i class="fa-solid fa-rotate-right"></i> Refresh Queue
-                        </button>
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <h3><i class="fa-solid fa-calendar-check"></i> Scheduled Broadcasts</h3>
+                        <div class="d-flex align-center flex-wrap gap-2">
+                            <select id="scheduledStatusFilter" class="form-control form-control-sm" style="width: 150px;" onchange="loadScheduledNotifications()">
+                                <option value="">All Statuses</option>
+                                <option value="PENDING" selected>Pending</option>
+                                <option value="SENT">Sent / Dispatched</option>
+                                <option value="CANCELLED">Cancelled</option>
+                                <option value="FAILED">Failed</option>
+                            </select>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="loadScheduledNotifications()">
+                                <i class="fa-solid fa-rotate-right"></i> Refresh Queue
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -1285,19 +2553,29 @@
 
                 <!-- Card 4: Notification Delivery & Audit History -->
                 <div class="panel-card mt-4">
-                    <div class="card-header justify-between">
-                        <h3><i class="fa-solid fa-list-check"></i> Notification Delivery & Audit Logs</h3>
+                    <div class="card-header justify-between flex-wrap gap-2">
                         <div class="d-flex align-center gap-2">
-                            <select id="notifLogTypeFilter" class="form-control form-control-sm" style="width: 200px;" onchange="loadNotificationLogs()">
-                                <option value="">All Notification Types</option>
+                            <h3><i class="fa-solid fa-list-check"></i> Notification Delivery & Audit Logs</h3>
+                            <span id="notifLogsShowingBadge" class="badge badge-secondary" style="font-size: 0.78rem;">Loading...</span>
+                        </div>
+                        <div class="d-flex align-center flex-wrap gap-2">
+                            <select id="notifLogTypeFilter" class="form-control form-control-sm" style="width: 170px;" onchange="resetNotifLogsPageAndLoad()">
+                                <option value="">All Types</option>
                                 <option value="ADMIN">ADMIN (Broadcasts)</option>
                                 <option value="NEXT_CLASS_STUDENT">NEXT_CLASS_STUDENT</option>
                                 <option value="NEXT_CLASS_FACULTY">NEXT_CLASS_FACULTY</option>
                                 <option value="ATTENDANCE">ATTENDANCE</option>
                                 <option value="ACCOUNT">ACCOUNT</option>
                             </select>
+                            <select id="notifLogStatusFilter" class="form-control form-control-sm" style="width: 150px;" onchange="resetNotifLogsPageAndLoad()">
+                                <option value="">All Statuses</option>
+                                <option value="PROVIDER_ACCEPTED">FCM Accepted</option>
+                                <option value="STORED">In-App Only</option>
+                                <option value="SIMULATED">Simulated</option>
+                                <option value="FAILED">Failed</option>
+                            </select>
                             <button class="btn btn-outline-secondary btn-sm" onclick="loadNotificationLogs()">
-                                <i class="fa-solid fa-rotate-right"></i> Refresh Logs
+                                <i class="fa-solid fa-rotate-right"></i> Refresh
                             </button>
                         </div>
                     </div>
@@ -1308,15 +2586,263 @@
                                     <tr>
                                         <th>ID</th>
                                         <th>Timestamp</th>
-                                        <th>Recipient User ID</th>
+                                        <th>Recipient</th>
                                         <th>Type & Channel</th>
-                                        <th>Title & Body</th>
+                                        <th>Title & Message</th>
                                         <th>Delivery Status</th>
                                         <th>Payload</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr><td colspan="7" class="text-center text-muted">Loading notification logs...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex justify-between align-center mt-3 pt-2 flex-wrap gap-2" style="border-top: 1px solid var(--border-color);">
+                            <div class="text-muted" style="font-size: 0.85rem;" id="notifLogsPaginationInfo">Page 1</div>
+                            <div class="d-flex gap-2">
+                                <button type="button" id="btnPrevNotifLogs" class="btn btn-sm btn-outline-secondary" onclick="changeNotifLogsPage(-1)" disabled>
+                                    <i class="fa-solid fa-chevron-left mr-1"></i> Previous
+                                </button>
+                                <button type="button" id="btnNextNotifLogs" class="btn btn-sm btn-outline-secondary" onclick="changeNotifLogsPage(1)">
+                                    Next <i class="fa-solid fa-chevron-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 16. APK Updates & In-App Mobile Distribution -->
+            <section id="tab-app-updates" class="tab-content">
+                <!-- Top Header & Export Action Card -->
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between flex-wrap gap-2">
+                        <div>
+                            <h3><i class="fa-solid fa-mobile-screen-button text-primary mr-2"></i> APK Update Management & Mobile Distribution</h3>
+                            <p class="text-muted text-sm mt-1">Publish new Android releases, manage in-app client updates, pre-validate APK binaries, and broadcast FCM update notifications.</p>
+                        </div>
+                        <div class="d-flex align-center gap-2">
+                            <div class="export-btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-export-action" onclick="exportAdminPage('app-updates', 'pdf')" title="Export APK Updates PDF">
+                                    <i class="fa-solid fa-file-pdf"></i> <span class="export-btn-text">PDF</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-success btn-export-action" onclick="exportAdminPage('app-updates', 'excel')" title="Export APK Updates Excel">
+                                    <i class="fa-solid fa-file-excel"></i> <span class="export-btn-text">Excel</span>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="loadAppUpdatesTab()" title="Refresh Releases" id="btnRefreshAppUpdatesTop">
+                                <i class="fa-solid fa-rotate mr-1" id="iconRefreshAppUpdatesTop"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Master Stats Grid (4 Responsive KPI Cards) -->
+                <div class="stats-grid mb-4">
+                    <div class="stat-card">
+                        <div class="stat-icon bg-primary-soft">
+                            <i class="fa-solid fa-code-commit text-primary"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Active App Version</span>
+                            <h4 class="stat-value" id="appUpdatesStatActiveVersion">—</h4>
+                            <span class="stat-hint" id="appUpdatesStatActiveSub">Production Release</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon bg-success-soft">
+                            <i class="fa-brands fa-android text-success"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Registered Android Devices</span>
+                            <h4 class="stat-value" id="appUpdatesStatDevices">0</h4>
+                            <span class="stat-hint">Active push tokens</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon bg-info-soft">
+                            <i class="fa-solid fa-cloud-arrow-down text-info"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Total Downloads</span>
+                            <h4 class="stat-value" id="appUpdatesStatDownloads">0</h4>
+                            <span class="stat-hint">Cumulative APK downloads</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon bg-warning-soft">
+                            <i class="fa-solid fa-bell text-warning"></i>
+                        </div>
+                        <div class="stat-details">
+                            <span class="stat-label">Push Notification Status</span>
+                            <h4 class="stat-value" id="appUpdatesStatBroadcast">—</h4>
+                            <span class="stat-hint" id="appUpdatesStatBroadcastSub">Latest delivery</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Published Version Card Container -->
+                <div id="activeReleaseCardContainer" class="mb-4">
+                    <!-- Injected dynamically by loadAppUpdatesTab() -->
+                </div>
+
+                <!-- Guided 4-Step Release Workflow Card -->
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between align-center flex-wrap gap-2">
+                        <h4 class="m-0" style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">
+                            <i class="fa-solid fa-rocket text-primary mr-2"></i> Publish a New Go-On App Update
+                        </h4>
+                        <span class="badge bg-primary-soft text-primary">Guided Workflow</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="apk-workflow-grid">
+                            <!-- Column 1: Steps 1 & 2 -->
+                            <div class="apk-workflow-col">
+                                <!-- Step 1: Upload APK -->
+                                <div class="form-group mb-4">
+                                    <label class="form-label font-weight-bold" style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 8px; display: block;">
+                                        <span class="badge bg-primary mr-2">Step 1</span> Select or Upload Android APK (.apk)
+                                    </label>
+                                    <div id="apkDropZone" class="apk-dropzone" style="cursor: pointer;" onclick="document.getElementById('apkFileInput').click()">
+                                        <i class="fa-solid fa-cloud-arrow-up text-muted" style="font-size: 32px; margin-bottom: 12px; display: block;"></i>
+                                        <p style="color: #94a3b8; font-size: 0.9rem; margin: 0 0 8px;">Drag & drop an APK file here, or click to browse</p>
+                                        <span style="font-size: 0.78rem; color: #64748b;">Supports compiled Android APK files up to 250MB</span>
+                                        <input type="file" id="apkFileInput" accept=".apk" style="display: none;" onchange="onApkFileSelected(this)">
+                                    </div>
+                                    <div class="d-flex align-center justify-between mt-2 flex-wrap gap-2">
+                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="stageLocalWorkspaceApk()" id="stageLocalApkBtn">
+                                            <i class="fa-solid fa-folder-open mr-1"></i> Use Latest Workspace Build (dist/go-On-latest.apk)
+                                        </button>
+                                        <span id="apkUploadStatusText" class="text-sm text-muted"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Step 2: Release Information -->
+                                <div class="form-group mb-0">
+                                    <label class="form-label font-weight-bold" style="color: var(--text-primary); font-size: 0.9rem; margin-bottom: 8px; display: block;">
+                                        <span class="badge bg-primary mr-2">Step 2</span> Release Notes & Update Policy
+                                    </label>
+                                    <textarea id="apkReleaseNotes" class="form-control" rows="4" placeholder="• New facial movement feedback during biometric enrollment&#10;• Offline resilience and session preservation improvements&#10;• General UI polish and performance enhancements" style="background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; padding: 10px 14px; width: 100%; font-size: 0.88rem; resize: vertical;"></textarea>
+                                    <div class="d-flex align-center justify-between mt-3 flex-wrap gap-3">
+                                        <label class="d-flex align-center gap-2" style="cursor: pointer; margin: 0; color: var(--text-primary); font-size: 0.88rem;">
+                                            <input type="checkbox" id="apkIsMandatory" style="width: 18px; height: 18px; accent-color: #ef4444;">
+                                            <span class="font-weight-bold text-danger"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Mandatory Update (Forces user to update)</span>
+                                        </label>
+                                        <label class="d-flex align-center gap-2" style="cursor: pointer; margin: 0; color: var(--text-primary); font-size: 0.88rem;">
+                                            <input type="checkbox" id="apkSendNotifications" checked style="width: 18px; height: 18px; accent-color: #3b82f6;">
+                                            <span><i class="fa-solid fa-bell mr-1"></i> Send FCM Push Notification</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Column 2: Steps 3 & 4 -->
+                            <div class="apk-workflow-col">
+                                <!-- Step 3: Pre-flight Validation Checklist -->
+                                <div class="form-group mb-4">
+                                    <label class="form-label font-weight-bold" style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 8px; display: block;">
+                                        <span class="badge bg-primary mr-2">Step 3</span> Automated Pre-flight Validation
+                                    </label>
+                                    <div id="apkValidationChecklistCard" class="apk-checklist-card">
+                                        <div class="text-muted text-center text-sm py-4" id="apkValidationPlaceholder">
+                                            <i class="fa-solid fa-list-check mb-2" style="font-size: 26px; display: block;"></i>
+                                            No APK selected. Upload or select an APK to run automated checks.
+                                        </div>
+                                        <div id="apkValidationResults" class="hidden">
+                                            <!-- Injected dynamically by processStagedApk() -->
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Step 4: Publish Action -->
+                                <div class="form-group mb-0">
+                                    <label class="form-label font-weight-bold" style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 8px; display: block;">
+                                        <span class="badge bg-primary mr-2">Step 4</span> Publication Confirmation
+                                    </label>
+                                    <div class="d-flex align-center gap-3 flex-wrap">
+                                        <button type="button" class="btn btn-secondary btn-lg" id="publishApkBtn" disabled onclick="publishStagedApk()" style="flex: 1; padding: 12px 20px; font-weight: 600;">
+                                            <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Publish Update to Mobile Devices
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary" id="cancelStagedApkBtn" disabled onclick="resetApkWorkflow()" title="Clear staged APK">
+                                            <i class="fa-solid fa-xmark"></i> Clear
+                                        </button>
+                                    </div>
+                                    <p class="text-muted text-xs mt-2" style="margin: 6px 0 0;">
+                                        <i class="fa-solid fa-shield-halved mr-1"></i> Once published, this version will immediately become the active update served to mobile devices.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 14 Complete Guide & Troubleshooting Panel (Collapsible) -->
+                <div class="panel-card mb-4">
+                    <div class="card-header justify-between align-center" style="cursor: pointer; padding: 14px 20px;" onclick="toggleElement('apkGuideContent', 'apkGuideIcon')">
+                        <h4 class="m-0" style="font-size: 0.98rem; font-weight: 600; color: #cbd5e1;">
+                            <i class="fa-solid fa-circle-question text-info mr-2"></i> How to Publish an App Update & Troubleshooting Guide (Super Admin)
+                        </h4>
+                        <i class="fa-solid fa-chevron-down text-muted transition-transform" id="apkGuideIcon"></i>
+                    </div>
+                    <div id="apkGuideContent" class="hidden" style="padding: 20px; border-top: 1px solid rgba(255, 255, 255, 0.05); color: #94a3b8; font-size: 0.88rem; line-height: 1.6;">
+                        <div class="row" style="display: flex; flex-wrap: wrap; gap: 20px;">
+                            <div style="flex: 1 1 360px;">
+                                <h5 style="color: #f8fafc; font-size: 0.92rem; margin-bottom: 10px;"><i class="fa-solid fa-list-ol text-primary mr-2"></i> Standard Release Steps</h5>
+                                <ol style="padding-left: 20px; margin: 0 0 16px;">
+                                    <li class="mb-2"><strong>Compile New Version:</strong> In the Flutter mobile project, bump the <code>version: 2.1.8+18</code> in <code>mobile/pubspec.yaml</code> and run <code>flutter build apk --release</code>.</li>
+                                    <li class="mb-2"><strong>Select APK:</strong> Drop the generated APK file into Step 1 or click "Use Latest Workspace Build" to automatically stage <code>dist/go-On-latest.apk</code>.</li>
+                                    <li class="mb-2"><strong>Write Notes:</strong> Document key changes, fixes, and new features for users in the Release Notes box.</li>
+                                    <li class="mb-2"><strong>Check Pre-flight Tests:</strong> Verify that all 5 automated checks (Package ID, Monotonic Version Code, Signer Certificate, SDK Target, Archive Integrity) show green checks.</li>
+                                    <li class="mb-2"><strong>Publish:</strong> Click "Publish Update to Mobile Devices". Android devices will receive an instant FCM alert, and the in-app update prompt will appear when users open the app.</li>
+                                </ol>
+                            </div>
+                            <div style="flex: 1 1 360px;">
+                                <h5 style="color: #f8fafc; font-size: 0.92rem; margin-bottom: 10px;"><i class="fa-solid fa-triangle-exclamation text-warning mr-2"></i> Common Issues & Troubleshooting</h5>
+                                <ul style="padding-left: 20px; margin: 0;">
+                                    <li class="mb-2"><strong>Version Code Error:</strong> The uploaded APK's <code>versionCode</code> must be strictly higher than the current active release. If active is 17, new build must be 18+. Update <code>version: X.Y.Z+18</code> in <code>pubspec.yaml</code>.</li>
+                                    <li class="mb-2"><strong>Package Name Mismatch:</strong> The application ID must strictly match <code>com.aifaceattendance.mobile_app</code> to prevent installing incompatible binaries.</li>
+                                    <li class="mb-2"><strong>Signature Mismatch:</strong> Android will reject app updates if the signing certificate does not match the previously installed version. Ensure release builds use the identical institutional release keystore.</li>
+                                    <li class="mb-2"><strong>Push Notifications:</strong> When Firebase service credentials (<code>FIREBASE_CREDENTIALS_PATH</code>) are configured, the server broadcasts an FCM multicast message directly to active registered Android devices. If Firebase credentials are not yet installed on the server, the status truthfully reports NOT_CONFIGURED instead of failing silently or faking delivery.</li>
+                                    <li class="mb-2"><strong>Device Over-The-Air Delivery:</strong> Mobile phones automatically discover updates via FCM and in-app polling, downloading directly onto the phone and launching the native Android package installer. The download link on this admin portal is provided only for developers wanting to inspect the APK on PC or manually sideload it over USB.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Release History & Audit Trail Card -->
+                <div class="panel-card">
+                    <div class="card-header justify-between align-center flex-wrap gap-2" style="padding: 14px 20px;">
+                        <h4 class="m-0" style="font-size: 1rem; font-weight: 600; color: #f8fafc;">
+                            <i class="fa-solid fa-clock-rotate-left text-primary mr-2"></i> Release History & Audit Trail
+                        </h4>
+                        <div class="d-flex align-center gap-2">
+                            <span class="badge bg-secondary" id="appReleasesCountBadge">Loading...</span>
+                            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="loadAppUpdatesTab()" title="Refresh Release History & Audit Trail" id="btnRefreshAppUpdatesTable">
+                                <i class="fa-solid fa-rotate mr-1" id="iconRefreshAppUpdatesTable"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="data-table" id="appReleasesTable">
+                                <thead>
+                                    <tr>
+                                        <th>Version</th>
+                                        <th>Code</th>
+                                        <th>Policy</th>
+                                        <th>File Size</th>
+                                        <th>SHA-256 Checksum</th>
+                                        <th>Published Date</th>
+                                        <th>Downloads</th>
+                                        <th>Notifications</th>
+                                        <th>Status</th>
+                                        <th class="text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="appReleasesTableBody">
+                                    <tr><td colspan="10" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading release history...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1339,6 +2865,190 @@
         </div>
     </div>
 
+
+    <!-- Dedicated Faculty Accountability Session Detail Modal -->
+    <div id="accountabilityDetailModal" class="modal-overlay hidden" style="z-index: 10000; overflow-y: auto;">
+        <div class="modal-card" style="max-width: 950px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header flex items-center justify-between" style="border-bottom: 1px solid #1f2937; padding: 16px 20px;">
+                <div>
+                    <h3 id="accDetailTitle" style="margin: 0; font-size: 1.25rem; font-weight: 700; color: #f8fafc;">Attendance Session Details</h3>
+                    <p id="accDetailSubtitle" class="text-muted text-xs" style="margin: 4px 0 0 0;">Retrieving details...</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="accDetailStatusBadge" class="badge badge-secondary">STATUS</span>
+                    <button class="close-btn" onclick="closeAccountabilityDetailModal()">&times;</button>
+                </div>
+            </div>
+            <div class="modal-body" style="padding: 20px; overflow-y: auto; flex: 1;">
+                <!-- Slot ID & Timestamps bar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2 mb-3 rounded" style="background: rgba(30, 41, 59, 0.5); font-size: 0.8rem;">
+                    <span id="accModalSlotIdDisplay" class="text-muted">Slot Identifier: --</span>
+                    <div class="flex items-center gap-3 text-muted">
+                        <span id="accDetailFirstSubmitted">First Submitted: --</span>
+                        <span>•</span>
+                        <span id="accDetailLastModified">Last Modified: --</span>
+                    </div>
+                </div>
+
+                <!-- Attribution 3-way Grid: Scheduled Faculty | Assigned Substitute | Actual Marking Faculty -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+                    <!-- Card 1: Scheduled Faculty -->
+                    <div class="p-3 rounded border" style="background: var(--bg-surface-soft); border-color: var(--border-color);">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">
+                            <i class="fa-solid fa-calendar-check mr-1 text-primary"></i> Scheduled Faculty
+                        </div>
+                        <div id="accDetailSchedFaculty" class="font-bold text-base" style="color: var(--text-primary);">Unassigned</div>
+                        <div id="accDetailSchedFacultyMeta" class="text-xs text-muted mt-1">Employee ID: N/A • Dept: N/A</div>
+                    </div>
+
+                    <!-- Card 2: Assigned Substitute -->
+                    <div class="p-3 rounded border" style="background: var(--bg-surface-soft); border-color: var(--border-color);" id="accDetailSubCard">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">
+                            <i class="fa-solid fa-shuffle mr-1 text-warning" style="color: #f59e0b;"></i> Assigned Substitute
+                        </div>
+                        <div id="accDetailSubFaculty" class="font-bold text-base" style="color: var(--text-primary);">None Assigned</div>
+                        <div id="accDetailSubFacultyMeta" class="text-xs text-muted mt-1">Status: Regular / No Substitute</div>
+                    </div>
+
+                    <!-- Card 3: Actual Marking Faculty -->
+                    <div class="p-3 rounded border" style="background: var(--bg-surface-soft); border-color: var(--border-color);">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-muted mb-1">
+                            <i class="fa-solid fa-user-check mr-1 text-success"></i> Actual Marking Faculty
+                        </div>
+                        <div id="accDetailMarkedFaculty" class="font-bold text-base" style="color: var(--text-primary);">Not Marked / Pending</div>
+                        <div id="accDetailMarkedFacultyMeta" class="text-xs text-muted mt-1">Employee ID: N/A • Dept: N/A</div>
+                    </div>
+                </div>
+
+                <!-- Substitute notice banner (if applicable) -->
+                <div id="accDetailSubstituteNotice" class="alert alert-warning hidden mb-3" style="background: rgba(245, 158, 11, 0.15); border: 1px solid #f59e0b; color: #fbbf24; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem;">
+                    <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+                    <span id="accDetailSubstituteText">SUBSTITUTE ATTRIBUTION: ...</span>
+                </div>
+
+                <!-- Summary Counters Bar -->
+                <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 text-center" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;">
+                    <div class="p-2 rounded" style="background: #1f2937;">
+                        <div class="text-xs text-muted">Expected</div>
+                        <div id="accDetailCntExpected" class="font-bold text-lg text-white">0</div>
+                    </div>
+                    <div class="p-2 rounded" style="background: #1f2937;">
+                        <div class="text-xs text-muted">Recorded</div>
+                        <div id="accDetailCntRecorded" class="font-bold text-lg text-white">0</div>
+                    </div>
+                    <div class="p-2 rounded" style="background: #064e3b;">
+                        <div class="text-xs text-green-300">Present</div>
+                        <div id="accDetailCntPresent" class="font-bold text-lg text-green-400">0</div>
+                    </div>
+                    <div class="p-2 rounded" style="background: #7f1d1d;">
+                        <div class="text-xs text-red-300">Absent</div>
+                        <div id="accDetailCntAbsent" class="font-bold text-lg text-red-400">0</div>
+                    </div>
+                    <div class="p-2 rounded" style="background: #1e3a8a;">
+                        <div class="text-xs text-blue-300">On Duty</div>
+                        <div id="accDetailCntOD" class="font-bold text-lg text-blue-400">0</div>
+                    </div>
+                    <div class="p-2 rounded" style="background: #374151;">
+                        <div class="text-xs text-gray-300">Unmarked</div>
+                        <div id="accDetailCntUnmarked" class="font-bold text-lg text-gray-300">0</div>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="tab-nav flex gap-2 border-b mb-3" style="border-bottom: 1px solid #374151;">
+                    <button type="button" class="btn btn-sm btn-link text-primary active" id="accModalTabRosterBtn" onclick="switchAccModalTab('roster')" style="border-bottom: 2px solid #3b82f6;">
+                        <i class="fa-solid fa-list-check mr-1"></i> Student Roster (<span id="accModalRosterCount">0</span>)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-link text-muted" id="accModalTabMissingBtn" onclick="switchAccModalTab('missing')">
+                        <i class="fa-solid fa-user-xmark mr-1"></i> Missing / Unrecorded (<span id="accModalMissingCount">0</span>)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-link text-muted" id="accModalTabAuditBtn" onclick="switchAccModalTab('audit')">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Audit Trail (<span id="accModalAuditCount">0</span>)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-link text-muted" id="accModalTabNotifBtn" onclick="switchAccModalTab('notif')">
+                        <i class="fa-solid fa-bell mr-1"></i> Notifications (<span id="accModalNotifCount">0</span>)
+                    </button>
+                </div>
+
+                <!-- Tab Panes -->
+                <div id="accModalTabRoster" class="acc-modal-pane">
+                    <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Roll Number</th>
+                                    <th>Student Name</th>
+                                    <th>Status</th>
+                                    <th>Confidence</th>
+                                    <th>Method</th>
+                                    <th>Marked By</th>
+                                    <th>Modified By</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accModalRosterTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="accModalTabMissing" class="acc-modal-pane hidden">
+                    <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Roll Number</th>
+                                    <th>Student Name</th>
+                                    <th>Email</th>
+                                    <th>Flag Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accModalMissingTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="accModalTabAudit" class="acc-modal-pane hidden">
+                    <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Action</th>
+                                    <th>Student</th>
+                                    <th>Status Transition</th>
+                                    <th>Changed By</th>
+                                    <th>Role</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accModalAuditTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="accModalTabNotif" class="acc-modal-pane hidden">
+                    <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                        <table class="data-table text-sm">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Title</th>
+                                    <th>Channel</th>
+                                    <th>Status</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accModalNotifTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer flex justify-end p-3" style="border-top: 1px solid #1f2937;">
+                <button type="button" class="btn btn-secondary" onclick="closeAccountabilityDetailModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Dedicated Admin Authentication Modal Overlay -->
     <div id="adminLoginModal" class="modal-overlay hidden" style="background: rgba(10, 15, 29, 0.96); z-index: 99999; backdrop-filter: blur(8px);">
         <div class="modal-card" style="max-width: 440px; margin: auto; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; background: #131b2e; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);">
@@ -1354,26 +3064,56 @@
                 <form id="adminLoginForm">
                     <div class="form-group mb-3">
                         <label style="color: #cbd5e1; font-weight: 500; font-size: 0.88rem; margin-bottom: 6px; display: block;"><i class="fa-solid fa-user mr-1"></i> Username</label>
-                        <input type="text" id="adminUsername" class="form-control" placeholder="admin" value="admin" required autocomplete="username" style="background: #0b1120; border: 1px solid #334155; color: #f8fafc; padding: 10px 14px; border-radius: 8px; width: 100%;">
+                        <input type="text" id="adminUsername" class="form-control" placeholder="Enter administrator username" value="" required autocomplete="username" style="background: #0b1120; border: 1px solid #334155; color: #f8fafc; padding: 10px 14px; border-radius: 8px; width: 100%;">
                     </div>
                     <div class="form-group mb-3">
                         <label style="color: #cbd5e1; font-weight: 500; font-size: 0.88rem; margin-bottom: 6px; display: block;"><i class="fa-solid fa-lock mr-1"></i> Password</label>
-                        <input type="password" id="adminPassword" class="form-control" placeholder="••••••••" value="admin123" required autocomplete="current-password" style="background: #0b1120; border: 1px solid #334155; color: #f8fafc; padding: 10px 14px; border-radius: 8px; width: 100%;">
+                        <input type="password" id="adminPassword" class="form-control" placeholder="Password" value="" required autocomplete="current-password" style="background: #0b1120; border: 1px solid #334155; color: #f8fafc; padding: 10px 14px; border-radius: 8px; width: 100%;">
                     </div>
                     <button type="submit" id="adminLoginSubmitBtn" class="btn btn-primary btn-block" style="width: 100%; padding: 12px; font-weight: 600; border-radius: 8px; background: #2563eb; border: none; margin-top: 10px;">
                         <i class="fa-solid fa-right-to-bracket mr-2"></i> Sign In as Administrator
                     </button>
-                    <div style="margin-top: 14px; text-align: center;">
-                        <button type="button" class="btn btn-link btn-sm" onclick="prefillAdminCreds()" style="color: #60a5fa; font-size: 0.82rem; text-decoration: none; cursor: pointer; background: transparent; border: none;">
-                            <i class="fa-solid fa-key"></i> Fill Default Credentials (admin / admin123)
-                        </button>
-                    </div>
                 </form>
             </div>
         </div>
     </div>
 
     <!-- Admin Client Logic -->
-    <script src="/static/js/admin_app.js"></script>
+    <script src="/static/js/admin_app.js?v=20261205-2"></script>
+
+    <!-- Attendance Policy History Audit Modal -->
+    <div id="policyHistoryModal" class="modal-overlay hidden" style="background: rgba(10, 15, 29, 0.96); z-index: 99999; backdrop-filter: blur(8px);">
+        <div class="modal-card" style="max-width: 760px; margin: auto; background: #131b2e; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);">
+            <div class="modal-header justify-between align-center p-3" style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+                <h4 class="m-0" style="font-size: 1.05rem; font-weight: 600; color: #f8fafc;">
+                    <i class="fa-solid fa-clock-rotate-left text-info mr-2"></i> Attendance Policy Modification History
+                </h4>
+                <button type="button" class="btn btn-sm btn-link text-muted" onclick="closePolicyHistoryModal()">
+                    <i class="fa-solid fa-xmark" style="font-size: 1.2rem;"></i>
+                </button>
+            </div>
+            <div class="modal-body p-3" style="max-height: 480px; overflow-y: auto;">
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Admin User</th>
+                                <th>Action</th>
+                                <th>Policy Changes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="policyHistoryTbody">
+                            <tr><td colspan="4" class="text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading history...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer justify-end p-3" style="border-top: 1px solid rgba(255, 255, 255, 0.08);">
+                <button type="button" class="btn btn-secondary" onclick="closePolicyHistoryModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

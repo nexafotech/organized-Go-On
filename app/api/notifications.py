@@ -2,11 +2,11 @@ import logging
 from typing import List, Optional
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.models.user import User
-from app.models.notification import NotificationLog, NotificationType, ScheduledNotification, DeviceToken
+from app.models.notification import NotificationLog, NotificationType, ScheduledNotification, DeviceToken, WebPushSubscription
 from app.schemas.notification import (
     DeviceTokenCreate, DeviceTokenOut,
     NotificationSettingsOut, NotificationSettingsUpdate,
@@ -15,14 +15,19 @@ from app.schemas.notification import (
     ScheduledNotificationOut,
     UnreadCountOut, NotificationActionResponse,
     BulkDeleteUnpinnedResponse,
+    WebPushSubscribeIn, WebPushUnsubscribeIn,
+    WebPushStatusOut, WebPushTestIn,
 )
 from app.api.deps import get_current_user, require_admin
 from app.services.notification_service import NotificationService, TIMEZONE_KOLKATA
+from app.services.web_push_service import WebPushService
+from app.services.sync_bus import sync_bus
+from datetime import timezone
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
-admin_router = APIRouter(prefix="/admin/notifications", tags=["Admin Notifications"])
+admin_router = APIRouter(prefix="/admin/notifications", tags=["Admin Notifications"], dependencies=[Depends(require_admin)])
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -70,6 +75,151 @@ def unregister_device_token(
     }
 
 
+@router.get("/web-push/vapid-public-key")
+def get_vapid_public_key():
+    """
+    Returns the VAPID public key required for browser PushManager subscription.
+    """
+    return {"public_key": WebPushService.get_public_key()}
+
+
+@router.post("/web-push/subscribe")
+def subscribe_web_push(
+    payload: WebPushSubscribeIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Registers or updates a Web Push subscription for the currently authenticated user.
+    """
+    endpoint = payload.endpoint.strip()
+    p256dh = payload.keys.p256dh.strip()
+    auth = payload.keys.auth.strip()
+
+    if not endpoint or not p256dh or not auth:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Endpoint, p256dh, and auth key are required.",
+        )
+
+    sub = (
+        db.query(WebPushSubscription)
+        .filter(WebPushSubscription.endpoint == endpoint)
+        .first()
+    )
+    now_utc = datetime.now(timezone.utc)
+    if sub:
+        sub.user_id = current_user.id
+        sub.p256dh = p256dh
+        sub.auth = auth
+        sub.platform = payload.platform or "web"
+        sub.user_agent = (payload.user_agent or "")[:500]
+        sub.is_active = True
+        sub.updated_at = now_utc
+    else:
+        sub = WebPushSubscription(
+            user_id=current_user.id,
+            endpoint=endpoint,
+            p256dh=p256dh,
+            auth=auth,
+            platform=payload.platform or "web",
+            user_agent=(payload.user_agent or "")[:500],
+            is_active=True,
+            created_at=now_utc,
+            updated_at=now_utc,
+        )
+        db.add(sub)
+    db.commit()
+    db.refresh(sub)
+    logger.info(
+        "[WebPush] User %s subscribed on platform %s (sub_id=%s)",
+        current_user.id, sub.platform, sub.id
+    )
+    return {
+        "success": True,
+        "subscription_id": sub.id,
+        "platform": sub.platform,
+        "message": "Web push subscription successfully registered",
+    }
+
+
+@router.post("/web-push/unsubscribe")
+def unsubscribe_web_push(
+    payload: WebPushUnsubscribeIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Deactivates a Web Push subscription for the currently authenticated user upon logout or toggle off.
+    """
+    endpoint = payload.endpoint.strip()
+    sub = (
+        db.query(WebPushSubscription)
+        .filter(
+            WebPushSubscription.endpoint == endpoint,
+            WebPushSubscription.user_id == current_user.id,
+        )
+        .first()
+    )
+    if sub:
+        sub.is_active = False
+        sub.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"success": True, "message": "Web push subscription deactivated"}
+    return {"success": False, "message": "Subscription not found for this user"}
+
+
+@router.get("/web-push/status", response_model=WebPushStatusOut)
+def get_web_push_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Checks if the currently authenticated user has any active Web Push subscriptions.
+    """
+    active_count = (
+        db.query(WebPushSubscription)
+        .filter(
+            WebPushSubscription.user_id == current_user.id,
+            WebPushSubscription.is_active == True,
+        )
+        .count()
+    )
+    return WebPushStatusOut(
+        has_active_subscription=active_count > 0,
+        active_count=active_count,
+        vapid_public_key=WebPushService.get_public_key(),
+    )
+
+
+@router.post("/web-push/test")
+def test_web_push(
+    payload: Optional[WebPushTestIn] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Dispatches a test push notification to all active web push subscriptions of the current user.
+    """
+    title = (payload.title if payload and payload.title else "Go-On Test Push").strip()
+    body = (payload.body if payload and payload.body else "Web push notifications are working properly on your device!").strip()
+    route = payload.route if payload and payload.route else "/"
+
+    result = WebPushService.send_to_user(
+        db=db,
+        user_id=current_user.id,
+        title=title,
+        body=body,
+        data={"route": route, "test": True, "source": "user_test_action"},
+        tag="goon-test-push",
+    )
+    return {
+        "success": True,
+        "result": result,
+        "message": f"Dispatched to {result.get('sent', 0)} subscription(s)",
+    }
+
+
 @router.get("/my-devices", response_model=List[DeviceTokenOut])
 def get_my_devices(
     current_user: User = Depends(get_current_user),
@@ -81,6 +231,8 @@ def get_my_devices(
     return NotificationService.get_user_device_tokens(db=db, user_id=current_user.id)
 
 
+@router.get("", response_model=List[NotificationLogOut])
+@router.get("/", response_model=List[NotificationLogOut])
 @router.get("/history", response_model=List[NotificationLogOut])
 def get_my_notification_history(
     skip: int = Query(0, ge=0, description="Pagination offset"),
@@ -130,6 +282,7 @@ def mark_notification_read(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Notification not found or access denied",
         )
+    sync_bus.publish(entity="notifications", action="READ", entity_id=log_id, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
@@ -146,6 +299,7 @@ def mark_all_notifications_read(
     Marks all notifications for the current authenticated user as read.
     """
     count = NotificationService.mark_all_notifications_as_read(db=db, user_id=current_user.id)
+    sync_bus.publish(entity="notifications", action="READ_ALL", user_id=current_user.id)
     return {
         "success": True,
         "count": count,
@@ -164,10 +318,28 @@ def delete_all_unpinned_notifications(
     Pinned notifications are strictly preserved and remain in the active inbox.
     Scope is limited strictly to the authenticated user's records.
     """
-    return NotificationService.delete_all_unpinned_notifications(db=db, user_id=current_user.id)
+    res = NotificationService.delete_all_unpinned_notifications(db=db, user_id=current_user.id)
+    sync_bus.publish(entity="notifications", action="DELETE_UNPINNED", user_id=current_user.id)
+    return res
+
+
+@router.delete("/read", response_model=dict)
+@router.post("/delete-read", response_model=dict)
+def delete_all_read_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Deletes all read notifications for the currently authenticated user.
+    Pinned notifications are strictly preserved even if marked read.
+    """
+    res = NotificationService.delete_all_read_notifications(db=db, user_id=current_user.id)
+    sync_bus.publish(entity="notifications", action="DELETE_READ", user_id=current_user.id)
+    return res
 
 
 @router.delete("/{log_id}", response_model=NotificationActionResponse)
+@router.post("/{log_id}/delete", response_model=NotificationActionResponse)
 def delete_notification(
     log_id: int,
     current_user: User = Depends(get_current_user),
@@ -200,6 +372,7 @@ def delete_notification(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Failed to delete notification or notification is pinned",
         )
+    sync_bus.publish(entity="notifications", action="DELETE", entity_id=log_id, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
@@ -222,6 +395,7 @@ def pin_notification(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Notification not found or access denied",
         )
+    sync_bus.publish(entity="notifications", action="PIN", entity_id=log_id, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
@@ -244,6 +418,7 @@ def unpin_notification(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Notification not found or access denied",
         )
+    sync_bus.publish(entity="notifications", action="UNPIN", entity_id=log_id, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
@@ -420,16 +595,30 @@ def trigger_next_class_reminders(
 
 @admin_router.get("/logs", response_model=List[NotificationLogOut])
 def get_notification_logs(
-    notification_type: Optional[str] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
+    notification_type: Optional[str] = Query(None, description="Filter by notification type"),
+    delivery_status: Optional[str] = Query(None, description="Filter by delivery status"),
+    date_filter: Optional[str] = Query(None, description="Filter by reference date (YYYY-MM-DD)"),
+    skip: int = Query(0, ge=0, description="Offset for pagination"),
+    limit: int = Query(100, ge=1, le=500, description="Page limit"),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """
     Retrieves system notification logs for Admin inspection and verification.
+    Supports filtering by type, status, date, and pagination via skip/limit.
     """
-    query = db.query(NotificationLog)
+    query = (
+        db.query(NotificationLog)
+        .options(
+            joinedload(NotificationLog.user).joinedload(User.student_profile),
+            joinedload(NotificationLog.user).joinedload(User.faculty_profile),
+        )
+    )
     if notification_type:
         query = query.filter(NotificationLog.notification_type == notification_type)
-    return query.order_by(NotificationLog.created_at.desc()).limit(limit).all()
+    if delivery_status:
+        query = query.filter(NotificationLog.status == delivery_status)
+    if date_filter:
+        query = query.filter(NotificationLog.reference_date == date_filter)
+    return query.order_by(NotificationLog.created_at.desc()).offset(skip).limit(limit).all()
 

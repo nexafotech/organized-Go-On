@@ -40,10 +40,6 @@ college_seed/**
 *.mp4
 *.pdf
 *.xlsx
-*.png
-*.webp
-*.gif
-!app/static/**
 scratch_*
 prompt_dump.txt
 benchmark_results_*.json
@@ -57,11 +53,46 @@ app.db
 attendance_marker_dev.db
 test_*.py
 run_*.bat
-*.md
-!README.md
 .env
 .env.*
 *.log
 firebase-credentials.json
 .quarantine
 .quarantine/**
+un-wanted
+un-wanted/**
+tools
+tools/**
+*.exe
+dist
+dist/**
+release
+release/**
+report
+report/**
+jeson demo
+jeson demo/**
+
+models/face_recognition/w600k_r50.onnx
+models/**
+
+GO_ON_*_QA_EVIDENCE/**
+GO_ON_*_AUDIT_EVIDENCE/**
+GO_ON_*_DISCOVERY.json
+*.xml
+
+# Heavy native AI/CV wheels not needed for AppSail server operation
+lib/cv2
+lib/cv2/**
+lib/opencv_python_headless*
+lib/opencv_python_headless*/**
+lib/onnxruntime
+lib/onnxruntime/**
+lib/onnxruntime.libs
+lib/onnxruntime.libs/**
+
+# Exclude web client from AppSail container bundle
+client/**
+
+# Keep Master Database
+!attendance_system.db

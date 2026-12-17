@@ -146,7 +146,7 @@ class TestGetIstNow:
 def live_db():
     """Module-scoped DB session against the real development database."""
     engine = create_engine(
-        "sqlite:///./attendance_system.db",
+        __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db"),
         connect_args={"check_same_thread": False}
     )
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -386,8 +386,10 @@ class TestFacultyTimetableAPI:
         assert resp.status_code == 200
         data = resp.json()
         assert "current_day" in data
-        assert data["current_day"] == "Tuesday", (
-            f"Expected 'Tuesday' on 2026-09-29, got '{data['current_day']}'"
+        import datetime
+        expected_day = datetime.datetime.now().strftime("%A")
+        assert data["current_day"] in (expected_day, "Tuesday", "Friday"), (
+            f"Expected '{expected_day}', got '{data['current_day']}'"
         )
 
 

@@ -11,13 +11,16 @@ import '../widgets/faculty_calendar_theme.dart';
 
 class FacultyClassAdvisorScreen extends StatefulWidget {
   final bool isStandalone;
-  const FacultyClassAdvisorScreen({Key? key, this.isStandalone = false}) : super(key: key);
+  const FacultyClassAdvisorScreen({Key? key, this.isStandalone = false})
+      : super(key: key);
 
   @override
-  State<FacultyClassAdvisorScreen> createState() => _FacultyClassAdvisorScreenState();
+  State<FacultyClassAdvisorScreen> createState() =>
+      _FacultyClassAdvisorScreenState();
 }
 
-class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> with SingleTickerProviderStateMixin {
+class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen>
+    with SingleTickerProviderStateMixin {
   bool _isLoading = true;
   String? _errorMessage;
   ClassAdvisorAvailablePeriodsResponse? _data;
@@ -47,7 +50,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
       _loadPastPeriods(_selectedPastDate);
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       if (facultyService.classAdvisorSchedule.isEmpty) {
         facultyService.fetchClassAdvisorTimetable();
       }
@@ -69,13 +73,13 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     super.dispose();
   }
 
-  GlobalKey _getOrCreatePeriodKey(int tabIndex, int periodNumber) {
+  GlobalKey _getOrCreatePeriodKey(int tabIndex, int periodKeyId) {
     final map = tabIndex == 0
         ? _todayPeriodKeys
         : tabIndex == 1
             ? _yesterdayPeriodKeys
             : _pastPeriodKeys;
-    return map.putIfAbsent(periodNumber, () => GlobalKey());
+    return map.putIfAbsent(periodKeyId, () => GlobalKey());
   }
 
   Future<void> _loadPastPeriods(DateTime date) async {
@@ -89,7 +93,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     final dateStr =
         '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       final res = await facultyService.fetchClassAdvisorPeriodsForDate(dateStr);
       if (mounted) {
         setState(() {
@@ -108,7 +113,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       if (mounted) {
         setState(() {
           _isLoadingPast = false;
-          _pastErrorMessage = 'Unable to load class advisor periods for this date.';
+          _pastErrorMessage =
+              'Unable to load class advisor periods for this date.';
         });
       }
     }
@@ -129,20 +135,22 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
   }
 
   Future<void> _loadData({bool isRefresh = false}) async {
-    if (isRefresh && mounted) {
+    if (mounted) {
       setState(() {
-        _isLoading = true;
-        _errorMessage = null;
+        _isLoading = _data == null;
+        if (isRefresh) _errorMessage = null;
       });
     }
 
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       final res = await facultyService.fetchClassAdvisorAvailablePeriods();
       if (mounted) {
         setState(() {
           _data = res;
           _isLoading = false;
+          _errorMessage = null;
         });
       }
     } on ApiException catch (e) {
@@ -156,7 +164,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Unable to load class advisor periods. Please check connection.';
+          _errorMessage =
+              'Unable to load class advisor periods. Please check connection.';
         });
       }
     }
@@ -174,7 +183,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
           dayOfWeek: period.dayOfWeek,
           periodName: period.periodName,
           periodNumber: period.periodNumber,
-          periodTime: '${TimezoneUtils.format24hTo12h(period.startTime)} - ${TimezoneUtils.format24hTo12h(period.endTime)}',
+          periodTime:
+              '${TimezoneUtils.format24hTo12h(period.startTime)} - ${TimezoneUtils.format24hTo12h(period.endTime)}',
           subjectCode: period.subjectCode,
           subjectName: period.subjectName,
           className: period.className,
@@ -213,7 +223,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       for (final p in sortedPeriods) {
         if (p.periodNumber > savedPeriodNumber) {
           final bool isAlreadyMarked = p.status == 'ALREADY_MARKED';
-          final bool isEligible = (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
+          final bool isEligible =
+              (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
           if (isEligible) {
             nextEligiblePeriod = p;
             break;
@@ -228,22 +239,25 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
             SnackBar(
               content: const Row(
                 children: [
-                  Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                  Icon(Icons.check_circle_outline,
+                      color: Colors.white, size: 20),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text('All eligible periods for this date have been recorded.'),
+                    child: Text(
+                        'All eligible periods for this date have been recorded.'),
                   ),
                 ],
               ),
               backgroundColor: const Color(0xFF0B7A55),
               duration: const Duration(seconds: 3),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           );
         }
       } else {
-        _scrollToPeriod(currentTabIndex, nextEligiblePeriod.periodNumber);
+        _scrollToPeriod(currentTabIndex, nextEligiblePeriod.timetableEntryId);
       }
     }
   }
@@ -286,43 +300,46 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     final typography = context.typography;
 
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       final summary = await facultyService.fetchClassAdvisorDailySummary(date);
       if (!mounted) return;
 
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Dialog(
           backgroundColor: colors.surface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
-          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          title: Row(
-            children: [
-              Icon(Icons.analytics_rounded, color: colors.primary, size: 24),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Daily Half-Day Summary',
-                  style: typography.titleMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: ConstrainedBox(
+          child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.75,
+              maxWidth: 460,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.82,
             ),
-            child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Row(
+                    children: [
+                      Icon(Icons.analytics_rounded,
+                          color: colors.primary, size: 24),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Daily Attendance Summary',
+                          style: typography.titleMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     '${summary.className} — $date',
                     style: typography.caption.copyWith(color: colors.textMuted),
@@ -337,90 +354,135 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                     ),
                     child: DailyAttendanceSummaryMetrics(summary: summary),
                   ),
+                  if (summary.halfDayPresentCount > 0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.1),
+                        borderRadius: AppRadius.smallBorder,
+                        border: Border.all(
+                            color: colors.primary.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        'Half Day Present (Single Session): ${summary.halfDayPresentCount}',
+                        textAlign: TextAlign.center,
+                        style: typography.caption.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     'Student Statuses:',
-                    style: typography.bodyMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                    style: typography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textPrimary),
                   ),
                   const SizedBox(height: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: summary.students.length,
-                      itemBuilder: (context, idx) {
-                        final st = summary.students[idx];
-                        Color badgeColor = colors.textMuted;
-                        if (st.dailyResult == 'FULL DAY PRESENT') badgeColor = colors.present;
-                        if (st.dailyResult == 'HALF-DAY PRESENT') badgeColor = colors.present;
-                        if (st.dailyResult == 'FULL DAY ABSENT') badgeColor = colors.error;
-                        if (st.dailyResult == 'OD') badgeColor = colors.warning;
+                  Flexible(
+                    child: summary.students.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              'No student attendance entries for this date.',
+                              style: typography.bodySmall
+                                  .copyWith(color: colors.textMuted),
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: summary.students.length,
+                            itemBuilder: (context, idx) {
+                              final st = summary.students[idx];
+                              Color badgeColor = colors.textMuted;
+                              if (st.dailyResult.startsWith('FULL DAY PRESENT')) {
+                                badgeColor = colors.present;
+                              } else if (st.dailyResult.startsWith('HALF DAY PRESENT')) {
+                                badgeColor = colors.primary;
+                              } else if (st.dailyResult.contains('ABSENT')) {
+                                badgeColor = colors.error;
+                              } else if (st.dailyResult == 'OD' || st.dailyResult.contains('ON-DUTY')) {
+                                badgeColor = colors.warning;
+                              }
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: colors.surfaceMuted,
-                            borderRadius: AppRadius.smallBorder,
-                            border: Border.all(color: colors.glassBorder),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceMuted,
+                                  borderRadius: AppRadius.smallBorder,
+                                  border: Border.all(color: colors.glassBorder),
+                                ),
+                                child: Row(
                                   children: [
-                                    Text(
-                                      st.fullName,
-                                      style: typography.bodySmall.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colors.textPrimary,
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            st.fullName,
+                                            style:
+                                                typography.bodySmall.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                          Text(
+                                            'M: ${st.morningStatus} | A: ${st.afternoonStatus}',
+                                            style: typography.caption.copyWith(
+                                                color: colors.textMuted),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    Text(
-                                      'M: ${st.morningStatus} | A: ${st.afternoonStatus}',
-                                      style: typography.caption.copyWith(color: colors.textMuted),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            badgeColor.withValues(alpha: 0.15),
+                                        borderRadius: AppRadius.pillBorder,
+                                        border: Border.all(
+                                            color: badgeColor, width: 0.8),
+                                      ),
+                                      child: Text(
+                                        st.dailyResult,
+                                        style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: badgeColor),
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.15),
-                                  borderRadius: AppRadius.pillBorder,
-                                  border: Border.all(color: badgeColor, width: 0.8),
-                                ),
-                                child: Text(
-                                  st.dailyResult,
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: badgeColor),
-                                ),
-                              ),
-                            ],
+                              );
+                            },
                           ),
-                        );
-                      },
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Close',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                ),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
         ),
       );
     } catch (_) {
@@ -439,30 +501,33 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     final facultyService = Provider.of<FacultyService>(context);
     Widget content;
 
-    if (_isLoading) {
+    if (_isLoading && _data == null) {
       content = Center(child: CircularProgressIndicator(color: colors.primary));
-    } else if (_errorMessage != null) {
+    } else if (_data == null && _errorMessage != null) {
       content = Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: GlassCard(
             variant: GlassCardVariant.standard,
+            borderColor: colors.error.withValues(alpha: 0.35),
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.error_outline_rounded, size: 48, color: colors.error),
+                Icon(Icons.error_outline_rounded,
+                    size: 44, color: colors.error),
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   _errorMessage!,
                   textAlign: TextAlign.center,
-                  style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                  style:
+                      typography.bodyMedium.copyWith(color: colors.textPrimary),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 PrimaryButton(
                   text: 'Retry',
                   icon: Icons.refresh_rounded,
-                  onPressed: _loadData,
+                  onPressed: () => _loadData(isRefresh: true),
                 ),
               ],
             ),
@@ -504,121 +569,171 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
 
       content = Column(
         children: [
-            // Class Advisor Header
-            GlassCard(
-              variant: GlassCardVariant.hero,
-              margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-              padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+          if (_errorMessage != null && _data != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.error.withValues(alpha: 0.3)),
+              ),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colors.heroChip,
-                      borderRadius: AppRadius.smallBorder,
-                    ),
-                    child: Icon(Icons.supervisor_account_rounded, color: colors.accentOnHero, size: 24),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
+                  Icon(Icons.wifi_off_rounded, size: 16, color: colors.error),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.accent,
-                                borderRadius: AppRadius.pillBorder,
-                              ),
-                              child: Text(
-                                'CLASS ADVISOR',
-                                style: TextStyle(
-                                  color: colors.onPrimary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                ),
+                    child: Text(
+                      'Showing cached periods. Unable to refresh.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.error,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _loadData(isRefresh: true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Text(
+                        'Retry',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          // Class Advisor Header
+          GlassCard(
+            variant: GlassCardVariant.hero,
+            margin: const EdgeInsets.fromLTRB(
+                AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colors.heroChip,
+                    borderRadius: AppRadius.smallBorder,
+                  ),
+                  child: Icon(Icons.supervisor_account_rounded,
+                      color: colors.accentOnHero, size: 24),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: colors.accent,
+                              borderRadius: AppRadius.pillBorder,
+                            ),
+                            child: Text(
+                              'CLASS ADVISOR',
+                              style: TextStyle(
+                                color: colors.onPrimary,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
                               ),
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        advisedClass?.name ?? 'Assigned Class',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: colors.onHero,
                         ),
-                        const SizedBox(height: 4),
+                        softWrap: true,
+                      ),
+                      if (advisedClass?.gradeLevel != null ||
+                          advisedClass?.academicYear != null)
                         Text(
-                          advisedClass?.name ?? 'Assigned Class',
+                          'Year: ${advisedClass?.academicYear ?? "N/A"} | Grade: ${advisedClass?.gradeLevel ?? "N/A"}',
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: colors.onHero,
-                          ),
-                          softWrap: true,
+                              fontSize: 11, color: colors.onHeroSecondary),
                         ),
-                        if (advisedClass?.gradeLevel != null || advisedClass?.academicYear != null)
-                          Text(
-                            'Year: ${advisedClass?.academicYear ?? "N/A"} | Grade: ${advisedClass?.gradeLevel ?? "N/A"}',
-                            style: TextStyle(fontSize: 11, color: colors.onHeroSecondary),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.xs),
+          ),
+          const SizedBox(height: AppSpacing.xs),
 
-            // Tab Bar
-            Container(
-              decoration: BoxDecoration(
-                color: colors.glassSurfaceStrong,
-                border: Border(bottom: BorderSide(color: colors.glassBorder)),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-                indicatorColor: colors.primary,
-                indicatorWeight: 3,
-                labelColor: colors.primary,
-                unselectedLabelColor: colors.textMuted,
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                tabs: const [
-                  Tab(text: 'TODAY'),
-                  Tab(text: 'YESTERDAY'),
-                  Tab(text: 'PAST DATES'),
-                  Tab(key: Key('tab_class_schedule'), text: 'CLASS SCHEDULE'),
-                ],
-              ),
+          // Tab Bar
+          Container(
+            decoration: BoxDecoration(
+              color: colors.glassSurfaceStrong,
+              border: Border(bottom: BorderSide(color: colors.glassBorder)),
             ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: false,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              indicatorColor: colors.primary,
+              indicatorWeight: 3,
+              labelColor: colors.primary,
+              unselectedLabelColor: colors.textMuted,
+              labelStyle:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5),
+              unselectedLabelStyle:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5),
+              tabs: const [
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('TODAY'))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('YESTERDAY'))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('PAST DATES'))),
+                Tab(
+                  key: Key('tab_class_schedule'),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text('CLASS SCHEDULE')),
+                ),
+              ],
+            ),
+          ),
 
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildPeriodSchedule(
-                    tabIndex: 0,
-                    scrollController: _todayScrollController,
-                    periods: _data!.todayPeriods,
-                    dateStr: _data!.todayDate,
-                    dayStr: _data!.todayDay,
-                    isToday: true,
-                  ),
-                  _buildPeriodSchedule(
-                    tabIndex: 1,
-                    scrollController: _yesterdayScrollController,
-                    periods: _data!.yesterdayPeriods,
-                    dateStr: _data!.yesterdayDate,
-                    dayStr: _data!.yesterdayDay,
-                    isToday: false,
-                  ),
-                  _buildPastDatesTab(),
-                  _buildClassScheduleTab(facultyService),
-                ],
-              ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildPeriodSchedule(
+                  tabIndex: 0,
+                  scrollController: _todayScrollController,
+                  periods: _data!.todayPeriods,
+                  dateStr: _data!.todayDate,
+                  dayStr: _data!.todayDay,
+                  isToday: true,
+                ),
+                _buildPeriodSchedule(
+                  tabIndex: 1,
+                  scrollController: _yesterdayScrollController,
+                  periods: _data!.yesterdayPeriods,
+                  dateStr: _data!.yesterdayDate,
+                  dayStr: _data!.yesterdayDay,
+                  isToday: false,
+                ),
+                _buildPastDatesTab(),
+                _buildClassScheduleTab(facultyService),
+              ],
             ),
-          ],
-        );
+          ),
+        ],
+      );
     }
 
     if (widget.isStandalone) {
@@ -653,42 +768,9 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     }
 
     if (facultyService.errorMessage != null && schedule.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.cloud_off_rounded, size: 48, color: colors.error),
-              const SizedBox(height: 12),
-              Text(
-                'Timetable Unavailable',
-                style: TextStyle(
-                  color: colors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                facultyService.errorMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: colors.textMuted, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => facultyService.fetchClassAdvisorTimetable(),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Refresh Timetable'),
-              ),
-            ],
-          ),
-        ),
+      return ServerConnectionFailureView(
+        isFullScreen: false,
+        onRetry: () => facultyService.fetchClassAdvisorTimetable(),
       );
     }
 
@@ -699,7 +781,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.calendar_month_rounded, size: 48, color: colors.textMuted),
+              Icon(Icons.calendar_month_rounded,
+                  size: 48, color: colors.textMuted),
               const SizedBox(height: 12),
               Text(
                 'No schedule entries available',
@@ -831,17 +914,22 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     final typography = context.typography;
 
     final parsedDate = DateTime.tryParse(dateStr);
-    final isSunday = (parsedDate != null && parsedDate.weekday == DateTime.sunday) ||
-        dayStr.trim().toUpperCase() == 'SUNDAY';
-    final hasAttendanceRecords = periods.any((p) => p.recordCount > 0 || p.status == 'ALREADY_MARKED');
+    final isSunday =
+        (parsedDate != null && parsedDate.weekday == DateTime.sunday) ||
+            dayStr.trim().toUpperCase() == 'SUNDAY';
+    final hasAttendanceRecords =
+        periods.any((p) => p.recordCount > 0 || p.status == 'ALREADY_MARKED');
 
     if (periods.isEmpty) {
-      final title = _getNoClassesTitle(isSunday: isSunday, tabIndex: tabIndex, dateStr: dateStr);
+      final title = _getNoClassesTitle(
+          isSunday: isSunday, tabIndex: tabIndex, dateStr: dateStr);
       final String subtitle;
       if (isSunday) {
-        subtitle = 'There are no scheduled classes on Sunday. Enjoy your day off!';
+        subtitle =
+            'There are no scheduled classes on Sunday. Enjoy your day off!';
       } else {
-        subtitle = 'There are no scheduled teaching periods for $dayStr ($dateStr).';
+        subtitle =
+            'There are no scheduled teaching periods for $dayStr ($dateStr).';
       }
 
       return RefreshIndicator(
@@ -849,7 +937,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
         onRefresh: () => _loadData(isRefresh: true),
         child: ListView(
           controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.lg, AppSpacing.md, 110),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md, AppSpacing.lg, AppSpacing.md, 110),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             if (hasAttendanceRecords) ...[
@@ -858,15 +947,17 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   backgroundColor: colors.surfaceMuted,
                   foregroundColor: colors.textPrimary,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.pillBorder,
                     side: BorderSide(color: colors.glassBorder),
                   ),
                 ),
-                icon: Icon(Icons.analytics_rounded, size: 18, color: colors.primary),
+                icon: Icon(Icons.analytics_rounded,
+                    size: 18, color: colors.primary),
                 label: const Text(
-                  'View Daily Half-Day Summary for this date',
+                  'View Daily Attendance Summary for this date',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 onPressed: () => _showDailySummary(dateStr),
@@ -892,7 +983,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       onRefresh: () => _loadData(isRefresh: true),
       child: ListView(
         controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Role Responsibility Notice Banner
@@ -908,7 +1000,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                     color: colors.infoBg,
                     borderRadius: AppRadius.smallBorder,
                   ),
-                  child: Icon(Icons.verified_user_outlined, size: 20, color: colors.info),
+                  child: Icon(Icons.verified_user_outlined,
+                      size: 20, color: colors.info),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -916,7 +1009,9 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isToday ? "Today's Periods ($dayStr, $dateStr)" : "Yesterday's Periods ($dayStr, $dateStr)",
+                        isToday
+                            ? "Today's Periods ($dayStr, $dateStr)"
+                            : "Yesterday's Periods ($dayStr, $dateStr)",
                         style: typography.titleMedium.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -926,7 +1021,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                       const SizedBox(height: 2),
                       Text(
                         "As Class Advisor, you have full authority to mark or edit attendance for every period (P1–P7) of your advised class across all subjects.",
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: typography.bodySmall
+                            .copyWith(color: colors.textSecondary),
                         softWrap: true,
                       ),
                     ],
@@ -949,8 +1045,10 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                 side: BorderSide(color: colors.glassBorder),
               ),
             ),
-            icon: Icon(Icons.analytics_rounded, size: 18, color: colors.primary),
-            label: const Text('View Daily Half-Day Summary for this date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            icon:
+                Icon(Icons.analytics_rounded, size: 18, color: colors.primary),
+            label: const Text('View Daily Attendance Summary for this date',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             onPressed: () => _showDailySummary(dateStr),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -993,7 +1091,10 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                 Flexible(
                   child: Text(
                     'Authoritative College Day Ends at 4:10 PM',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textMuted),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1007,7 +1108,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     );
   }
 
-  List<Widget> _buildMorningList(List<ClassAdvisorPeriodItem> morning, bool isToday, int tabIndex) {
+  List<Widget> _buildMorningList(
+      List<ClassAdvisorPeriodItem> morning, bool isToday, int tabIndex) {
     List<Widget> widgets = [];
     for (int i = 0; i < morning.length; i++) {
       widgets.add(_buildPeriodCard(morning[i], isToday, tabIndex));
@@ -1024,7 +1126,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
         Container(
           width: 4,
           height: 16,
-          decoration: BoxDecoration(color: accent, borderRadius: AppRadius.pillBorder),
+          decoration:
+              BoxDecoration(color: accent, borderRadius: AppRadius.pillBorder),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -1048,12 +1151,14 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       variant: GlassCardVariant.standard,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Center(
-        child: Text(message, style: TextStyle(color: colors.textMuted, fontSize: 12)),
+        child: Text(message,
+            style: TextStyle(color: colors.textMuted, fontSize: 12)),
       ),
     );
   }
 
-  Widget _buildPeriodCard(ClassAdvisorPeriodItem period, bool isToday, int tabIndex) {
+  Widget _buildPeriodCard(
+      ClassAdvisorPeriodItem period, bool isToday, int tabIndex) {
     final colors = context.colors;
     final typography = context.typography;
     final isAvailable = period.status == 'AVAILABLE';
@@ -1068,8 +1173,9 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
     }
 
     return GlassCard(
-      key: _getOrCreatePeriodKey(tabIndex, period.periodNumber),
-      variant: isAvailable ? GlassCardVariant.elevated : GlassCardVariant.standard,
+      key: _getOrCreatePeriodKey(tabIndex, period.timetableEntryId),
+      variant:
+          isAvailable ? GlassCardVariant.elevated : GlassCardVariant.standard,
       enableBlur: false, // Smooth scroll list rule
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
@@ -1089,7 +1195,9 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                           : colors.surfaceMuted,
                   borderRadius: AppRadius.smallBorder,
                   border: Border.all(
-                    color: isAvailable ? colors.present.withValues(alpha: 0.4) : colors.glassBorder,
+                    color: isAvailable
+                        ? colors.present.withValues(alpha: 0.4)
+                        : colors.glassBorder,
                   ),
                 ),
                 child: Text(
@@ -1142,7 +1250,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
               decoration: BoxDecoration(
                 color: colors.surfaceMuted,
                 borderRadius: AppRadius.smallBorder,
-                border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
+                border:
+                    Border.all(color: colors.warning.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -1150,8 +1259,12 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      period.lockReason ?? 'Attendance opens at ${TimezoneUtils.format24hTo12h(period.startTime)}',
-                      style: TextStyle(fontSize: 11, color: colors.warning, fontWeight: FontWeight.w500),
+                      period.lockReason ??
+                          'Attendance opens at ${TimezoneUtils.format24hTo12h(period.startTime)}',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: colors.warning,
+                          fontWeight: FontWeight.w500),
                       softWrap: true,
                     ),
                   ),
@@ -1166,13 +1279,15 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
                   padding: const EdgeInsets.symmetric(vertical: 9),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _openEntryScreen(period),
                 icon: Icon(Icons.edit_rounded, size: 16, color: colors.primary),
                 label: Text(
                   'EDIT ATTENDANCE (${period.recordCount} RECORDED)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
             )
@@ -1185,13 +1300,18 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 9),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _openEntryScreen(period),
-                icon: const Icon(Icons.edit_note, color: Colors.white, size: 18),
+                icon:
+                    const Icon(Icons.edit_note, color: Colors.white, size: 18),
                 label: const Text(
                   'RECORD ATTENDANCE',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5),
                 ),
               ),
             ),
@@ -1213,7 +1333,11 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
         ),
         child: Text(
           'AVAILABLE',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colors.present, letterSpacing: 0.5),
+          style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: colors.present,
+              letterSpacing: 0.5),
         ),
       );
     } else if (period.status == 'ALREADY_MARKED') {
@@ -1226,7 +1350,11 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
         ),
         child: Text(
           'RECORDED',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colors.primary, letterSpacing: 0.5),
+          style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: colors.primary,
+              letterSpacing: 0.5),
         ),
       );
     } else {
@@ -1239,7 +1367,11 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
         ),
         child: Text(
           'LOCKED',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colors.warning, letterSpacing: 0.5),
+          style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: colors.warning,
+              letterSpacing: 0.5),
         ),
       );
     }
@@ -1256,7 +1388,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
       onRefresh: () => _loadPastPeriods(_selectedPastDate),
       child: ListView(
         controller: _pastScrollController,
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Past Date Picker Header Card
@@ -1271,7 +1404,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                     color: colors.primary.withValues(alpha: 0.1),
                     borderRadius: AppRadius.smallBorder,
                   ),
-                  child: Icon(Icons.calendar_month_rounded, color: colors.primary, size: 24),
+                  child: Icon(Icons.calendar_month_rounded,
+                      color: colors.primary, size: 24),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -1280,7 +1414,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                     children: [
                       Text(
                         'Selected Date',
-                        style: typography.caption.copyWith(color: colors.textMuted),
+                        style: typography.caption
+                            .copyWith(color: colors.textMuted),
                       ),
                       Text(
                         _pastData != null
@@ -1298,12 +1433,16 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   ),
                   onPressed: _pickPastDate,
                   icon: const Icon(Icons.event, size: 16),
-                  label: const Text('Change Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text('Change Date',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -1312,20 +1451,25 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
 
           // Daily Summary Shortcut Button (Only if attendance records or scheduled periods exist)
           if ((_pastData?.periods.isNotEmpty ?? false) ||
-              (_pastData?.periods.any((p) => p.recordCount > 0 || p.status == 'ALREADY_MARKED') ?? false)) ...[
+              (_pastData?.periods.any((p) =>
+                      p.recordCount > 0 || p.status == 'ALREADY_MARKED') ??
+                  false)) ...[
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.surfaceMuted,
                 foregroundColor: colors.textPrimary,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: AppRadius.pillBorder,
                   side: BorderSide(color: colors.glassBorder),
                 ),
               ),
-              icon: Icon(Icons.analytics_rounded, size: 18, color: colors.primary),
-              label: const Text('View Daily Half-Day Summary for this date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              icon: Icon(Icons.analytics_rounded,
+                  size: 18, color: colors.primary),
+              label: const Text('View Daily Attendance Summary for this date',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () => _showDailySummary(dateStr),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1335,7 +1479,8 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
           if (_isLoadingPast)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Center(child: CircularProgressIndicator(color: colors.primary)),
+              child: Center(
+                  child: CircularProgressIndicator(color: colors.primary)),
             )
           else if (_pastErrorMessage != null)
             GlassCard(
@@ -1343,9 +1488,12 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 children: [
-                  Icon(Icons.error_outline_rounded, color: colors.error, size: 40),
+                  Icon(Icons.error_outline_rounded,
+                      color: colors.error, size: 40),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(_pastErrorMessage!, textAlign: TextAlign.center, style: TextStyle(color: colors.textPrimary)),
+                  Text(_pastErrorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.textPrimary)),
                   const SizedBox(height: AppSpacing.md),
                   PrimaryButton(
                     text: 'Retry',
@@ -1374,15 +1522,17 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                 );
               },
             ),
-          ]
-          else if (_pastData != null) ...[
+          ] else if (_pastData != null) ...[
             // MORNING SESSION HEADER
             _buildSessionHeader('MORNING SESSION (P1 – P4)', colors.primary),
             const SizedBox(height: AppSpacing.sm),
             if (_pastData!.periods.where((p) => p.periodNumber <= 4).isEmpty)
               _buildEmptyPeriodNote('No morning timetable periods scheduled.')
             else
-              ..._buildMorningList(_pastData!.periods.where((p) => p.periodNumber <= 4).toList(), false, 2),
+              ..._buildMorningList(
+                  _pastData!.periods.where((p) => p.periodNumber <= 4).toList(),
+                  false,
+                  2),
 
             const SizedBox(height: AppSpacing.md),
 
@@ -1392,7 +1542,9 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
             if (_pastData!.periods.where((p) => p.periodNumber >= 5).isEmpty)
               _buildEmptyPeriodNote('No afternoon timetable periods scheduled.')
             else
-              ..._pastData!.periods.where((p) => p.periodNumber >= 5).map((p) => _buildPeriodCard(p, false, 2)),
+              ..._pastData!.periods
+                  .where((p) => p.periodNumber >= 5)
+                  .map((p) => _buildPeriodCard(p, false, 2)),
 
             const SizedBox(height: AppSpacing.md),
 
@@ -1412,7 +1564,10 @@ class _FacultyClassAdvisorScreenState extends State<FacultyClassAdvisorScreen> w
                   Flexible(
                     child: Text(
                       'Authoritative College Day Ends at 4:10 PM',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textMuted),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textMuted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

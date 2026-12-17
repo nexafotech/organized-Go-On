@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 from typing import Optional, Any, Dict, List
-from datetime import datetime
+from datetime import datetime, timezone
 
 class SupportSessionStartRequest(BaseModel):
     admin_password: str = Field(..., min_length=1, description="Current admin password for re-authentication")
@@ -24,6 +24,14 @@ class SupportSessionOut(BaseModel):
     expires_at: datetime
     is_active: bool
     seconds_remaining: int
+
+    @field_serializer("created_at", "expires_at", when_used="always")
+    def serialize_utc_datetime(self, v: datetime) -> str:
+        if v is None:
+            return None
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        return v.isoformat()
 
     class Config:
         from_attributes = True

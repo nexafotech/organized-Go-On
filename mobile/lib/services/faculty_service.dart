@@ -13,6 +13,8 @@ class FacultyService extends ChangeNotifier {
   List<FacultyScheduleItem> _schedule = [];
   ActiveClassSlot? _activeSlot;
   bool _hasActiveSlot = false;
+  ActiveClassSlot? _upcomingSlot;
+  bool _hasUpcomingSlot = false;
 
   int? _activeSessionId;
   String? _activeSessionStatus;
@@ -39,6 +41,8 @@ class FacultyService extends ChangeNotifier {
   String? get classAdvisorClassName => _classAdvisorClassName;
   ActiveClassSlot? get activeSlot => _activeSlot;
   bool get hasActiveSlot => _hasActiveSlot;
+  ActiveClassSlot? get upcomingSlot => _upcomingSlot;
+  bool get hasUpcomingSlot => _hasUpcomingSlot;
   int? get activeSessionId => _activeSessionId;
   String? get activeSessionStatus => _activeSessionStatus;
   List<RosterStudentModel> get roster => _roster;
@@ -49,7 +53,8 @@ class FacultyService extends ChangeNotifier {
   String? get scheduleErrorMessage => _scheduleErrorMessage;
 
   bool get isClassAdvisorScheduleLoading => _isClassAdvisorScheduleLoading;
-  String? get classAdvisorScheduleErrorMessage => _classAdvisorScheduleErrorMessage;
+  String? get classAdvisorScheduleErrorMessage =>
+      _classAdvisorScheduleErrorMessage;
 
   bool get isClassAdvisor => _isClassAdvisor;
   AdvisedClassInfo? get advisedClass => _advisedClass;
@@ -70,8 +75,10 @@ class FacultyService extends ChangeNotifier {
     String? errorMessage,
   }) {
     if (schedule != null) _schedule = schedule;
-    if (classAdvisorSchedule != null) _classAdvisorSchedule = classAdvisorSchedule;
-    if (classAdvisorClassName != null) _classAdvisorClassName = classAdvisorClassName;
+    if (classAdvisorSchedule != null)
+      _classAdvisorSchedule = classAdvisorSchedule;
+    if (classAdvisorClassName != null)
+      _classAdvisorClassName = classAdvisorClassName;
     if (activeSlot != null) {
       _activeSlot = activeSlot;
       _hasActiveSlot = true;
@@ -80,9 +87,12 @@ class FacultyService extends ChangeNotifier {
     if (isClassAdvisor != null) _isClassAdvisor = isClassAdvisor;
     if (advisedClass != null) _advisedClass = advisedClass;
     if (isScheduleLoading != null) _isScheduleLoading = isScheduleLoading;
-    if (scheduleErrorMessage != null) _scheduleErrorMessage = scheduleErrorMessage;
-    if (isClassAdvisorScheduleLoading != null) _isClassAdvisorScheduleLoading = isClassAdvisorScheduleLoading;
-    if (classAdvisorScheduleErrorMessage != null) _classAdvisorScheduleErrorMessage = classAdvisorScheduleErrorMessage;
+    if (scheduleErrorMessage != null)
+      _scheduleErrorMessage = scheduleErrorMessage;
+    if (isClassAdvisorScheduleLoading != null)
+      _isClassAdvisorScheduleLoading = isClassAdvisorScheduleLoading;
+    if (classAdvisorScheduleErrorMessage != null)
+      _classAdvisorScheduleErrorMessage = classAdvisorScheduleErrorMessage;
     if (isLoading != null) _isLoading = isLoading;
     if (errorMessage != null) _errorMessage = errorMessage;
     notifyListeners();
@@ -95,24 +105,33 @@ class FacultyService extends ChangeNotifier {
 
     try {
       final response = await _apiClient.get(ApiConfig.facultyTimetable);
-      if (response is Map && response.containsKey('timetable') && response['timetable'] is List) {
+      if (response is Map &&
+          response.containsKey('timetable') &&
+          response['timetable'] is List) {
         final List rawList = response['timetable'];
         _schedule = rawList
-            .map((item) => FacultyScheduleItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .map((item) => FacultyScheduleItem.fromJson(
+                Map<String, dynamic>.from(item as Map)))
             .toList();
         _scheduleErrorMessage = null;
       } else {
-        _scheduleErrorMessage = 'Invalid timetable data format from server';
+        if (_schedule.isEmpty) {
+          _scheduleErrorMessage = 'Invalid timetable data format from server';
+        }
       }
       _isScheduleLoading = false;
       notifyListeners();
     } on ApiException catch (e) {
       _isScheduleLoading = false;
-      _scheduleErrorMessage = e.message;
+      if (_schedule.isEmpty) {
+        _scheduleErrorMessage = e.message;
+      }
       notifyListeners();
     } catch (_) {
       _isScheduleLoading = false;
-      _scheduleErrorMessage = 'Failed to load faculty schedule';
+      if (_schedule.isEmpty) {
+        _scheduleErrorMessage = 'Failed to load faculty schedule';
+      }
       notifyListeners();
     }
   }
@@ -123,28 +142,38 @@ class FacultyService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _apiClient.get(ApiConfig.facultyClassAdvisorTimetable);
+      final response =
+          await _apiClient.get(ApiConfig.facultyClassAdvisorTimetable);
       if (response is Map && response['timetable'] is List) {
         _classAdvisorClassName = response['class_name'] as String?;
         final List rawList = response['timetable'];
         _classAdvisorSchedule = rawList
-            .map((item) => FacultyScheduleItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .map((item) => FacultyScheduleItem.fromJson(
+                Map<String, dynamic>.from(item as Map)))
             .toList();
         _classAdvisorScheduleErrorMessage = null;
         _isClassAdvisorScheduleLoading = false;
         notifyListeners();
       } else {
         _isClassAdvisorScheduleLoading = false;
-        _classAdvisorScheduleErrorMessage = 'Invalid timetable data format from server';
+        if (_classAdvisorSchedule.isEmpty) {
+          _classAdvisorScheduleErrorMessage =
+              'Invalid timetable data format from server';
+        }
         notifyListeners();
       }
     } on ApiException catch (e) {
       _isClassAdvisorScheduleLoading = false;
-      _classAdvisorScheduleErrorMessage = e.message;
+      if (_classAdvisorSchedule.isEmpty) {
+        _classAdvisorScheduleErrorMessage = e.message;
+      }
       notifyListeners();
     } catch (e) {
       _isClassAdvisorScheduleLoading = false;
-      _classAdvisorScheduleErrorMessage = 'Unable to reach the server. Check your connection or server address.';
+      if (_classAdvisorSchedule.isEmpty) {
+        _classAdvisorScheduleErrorMessage =
+            kTemporarilyUnavailableMessage;
+      }
       notifyListeners();
     }
   }
@@ -156,19 +185,22 @@ class FacultyService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _apiClient.get(ApiConfig.facultyClassTimetable(classId));
+      final response =
+          await _apiClient.get(ApiConfig.facultyClassTimetable(classId));
       if (response is Map && response['timetable'] is List) {
         _classAdvisorClassName = response['class_name'] as String?;
         final List rawList = response['timetable'];
         _classAdvisorSchedule = rawList
-            .map((item) => FacultyScheduleItem.fromJson(Map<String, dynamic>.from(item as Map)))
+            .map((item) => FacultyScheduleItem.fromJson(
+                Map<String, dynamic>.from(item as Map)))
             .toList();
         _isClassAdvisorScheduleLoading = false;
         _classAdvisorScheduleErrorMessage = null;
         notifyListeners();
       } else {
         _isClassAdvisorScheduleLoading = false;
-        _classAdvisorScheduleErrorMessage = 'Invalid timetable data format from server';
+        _classAdvisorScheduleErrorMessage =
+            'Invalid timetable data format from server';
         notifyListeners();
       }
     } on ApiException catch (e) {
@@ -177,7 +209,8 @@ class FacultyService extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _isClassAdvisorScheduleLoading = false;
-      _classAdvisorScheduleErrorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _classAdvisorScheduleErrorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
     }
   }
@@ -187,15 +220,29 @@ class FacultyService extends ChangeNotifier {
       final response = await _apiClient.get(ApiConfig.facultyActiveClass);
       if (response is Map) {
         _hasActiveSlot = response['has_active_class'] as bool? ?? false;
-        if (response['active_class'] != null && response['active_class'] is Map) {
-          _activeSlot = ActiveClassSlot.fromJson(Map<String, dynamic>.from(response['active_class'] as Map));
+        if (response['active_class'] != null &&
+            response['active_class'] is Map) {
+          _activeSlot = ActiveClassSlot.fromJson(
+              Map<String, dynamic>.from(response['active_class'] as Map));
         } else {
           _activeSlot = null;
         }
 
+        if (response['upcoming_class'] != null &&
+            response['upcoming_class'] is Map) {
+          _upcomingSlot = ActiveClassSlot.fromJson(
+              Map<String, dynamic>.from(response['upcoming_class'] as Map));
+          _hasUpcomingSlot = true;
+        } else {
+          _upcomingSlot = null;
+          _hasUpcomingSlot = false;
+        }
+
         _isClassAdvisor = response['is_class_advisor'] as bool? ?? false;
-        if (response['advised_class'] != null && response['advised_class'] is Map) {
-          _advisedClass = AdvisedClassInfo.fromJson(Map<String, dynamic>.from(response['advised_class'] as Map));
+        if (response['advised_class'] != null &&
+            response['advised_class'] is Map) {
+          _advisedClass = AdvisedClassInfo.fromJson(
+              Map<String, dynamic>.from(response['advised_class'] as Map));
         } else {
           _advisedClass = null;
         }
@@ -216,7 +263,8 @@ class FacultyService extends ChangeNotifier {
           if (session.containsKey('roster') && session['roster'] is List) {
             final List rawRoster = session['roster'];
             _roster = rawRoster
-                .map((item) => RosterStudentModel.fromJson(Map<String, dynamic>.from(item as Map)))
+                .map((item) => RosterStudentModel.fromJson(
+                    Map<String, dynamic>.from(item as Map)))
                 .toList();
           }
           notifyListeners();
@@ -350,11 +398,13 @@ class FacultyService extends ChangeNotifier {
     try {
       final path = ApiConfig.facultyConfirmRecognition(_activeSessionId!);
       final payload = {
-        "confirmed_candidates": confirmedStudentIds.map((id) => {
-          "student_id": id,
-          "status": "PRESENT",
-          "recognized_via": "GROUP_PHOTO"
-        }).toList()
+        "confirmed_candidates": confirmedStudentIds
+            .map((id) => {
+                  "student_id": id,
+                  "status": "PRESENT",
+                  "recognized_via": "GROUP_PHOTO"
+                })
+            .toList()
       };
 
       await _apiClient.post(path, body: payload);
@@ -400,7 +450,9 @@ class FacultyService extends ChangeNotifier {
     await Future.wait([
       fetchSchedule().catchError((e) {
         _isScheduleLoading = false;
-        _scheduleErrorMessage = 'Failed to load faculty schedule';
+        if (_schedule.isEmpty) {
+          _scheduleErrorMessage = 'Failed to load faculty schedule';
+        }
         notifyListeners();
       }),
       checkActiveClassSlot().catchError((_) {}),
@@ -417,13 +469,15 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return AvailablePeriodsResponse.fromJson(response);
       } else if (response is Map) {
-        return AvailablePeriodsResponse.fromJson(Map<String, dynamic>.from(response));
+        return AvailablePeriodsResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load attendance periods. Check your connection.');
+      throw ApiException(
+          0, 'Unable to load attendance periods. Check your connection.');
     }
   }
 
@@ -435,13 +489,15 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyAttendanceRosterResponse.fromJson(response);
       } else if (response is Map) {
-        return FacultyAttendanceRosterResponse.fromJson(Map<String, dynamic>.from(response));
+        return FacultyAttendanceRosterResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load class roster. Check your connection.');
+      throw ApiException(
+          0, 'Unable to load class roster. Check your connection.');
     }
   }
 
@@ -468,7 +524,8 @@ class FacultyService extends ChangeNotifier {
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to submit attendance. Check your connection.');
+      throw ApiException(
+          0, 'Unable to submit attendance. Check your connection.');
     }
   }
 
@@ -476,19 +533,23 @@ class FacultyService extends ChangeNotifier {
   // Class Advisor API Methods
   // ─────────────────────────────────────────────────────────────
 
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     try {
-      final response = await _apiClient.get(ApiConfig.facultyClassAdvisorAvailablePeriods);
+      final response =
+          await _apiClient.get(ApiConfig.facultyClassAdvisorAvailablePeriods);
       if (response is Map<String, dynamic>) {
         return ClassAdvisorAvailablePeriodsResponse.fromJson(response);
       } else if (response is Map) {
-        return ClassAdvisorAvailablePeriodsResponse.fromJson(Map<String, dynamic>.from(response));
+        return ClassAdvisorAvailablePeriodsResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load class advisor periods. Check your connection.');
+      throw ApiException(
+          0, 'Unable to load class advisor periods. Check your connection.');
     }
   }
 
@@ -500,13 +561,15 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return ClassAdvisorAttendanceRosterResponse.fromJson(response);
       } else if (response is Map) {
-        return ClassAdvisorAttendanceRosterResponse.fromJson(Map<String, dynamic>.from(response));
+        return ClassAdvisorAttendanceRosterResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load class advisor roster. Check your connection.');
+      throw ApiException(
+          0, 'Unable to load class advisor roster. Check your connection.');
     }
   }
 
@@ -523,36 +586,42 @@ class FacultyService extends ChangeNotifier {
           'timetable_entry_id': timetableEntryId,
           'date': date,
           'records': records,
-          if (expectedLastUpdated != null) 'expected_last_updated': expectedLastUpdated,
+          if (expectedLastUpdated != null)
+            'expected_last_updated': expectedLastUpdated,
         },
       );
       if (response is Map<String, dynamic>) {
         return ClassAdvisorAttendanceSubmitResponse.fromJson(response);
       } else if (response is Map) {
-        return ClassAdvisorAttendanceSubmitResponse.fromJson(Map<String, dynamic>.from(response));
+        return ClassAdvisorAttendanceSubmitResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to submit attendance. Check your connection.');
+      throw ApiException(
+          0, 'Unable to submit attendance. Check your connection.');
     }
   }
 
-  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(String date) async {
+  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(
+      String date) async {
     try {
       final path = ApiConfig.facultyClassAdvisorDailySummary(date);
       final response = await _apiClient.get(path);
       if (response is Map<String, dynamic>) {
         return ClassDailySummaryResponse.fromJson(response);
       } else if (response is Map) {
-        return ClassDailySummaryResponse.fromJson(Map<String, dynamic>.from(response));
+        return ClassDailySummaryResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load daily summary. Check your connection.');
+      throw ApiException(
+          0, 'Unable to load daily summary. Check your connection.');
     }
   }
 
@@ -560,13 +629,16 @@ class FacultyService extends ChangeNotifier {
   // Attendance Reports Methods
   // ─────────────────────────────────────────────────────────────
 
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     try {
-      final response = await _apiClient.get(ApiConfig.facultyReportAuthorizedOptions);
+      final response =
+          await _apiClient.get(ApiConfig.facultyReportAuthorizedOptions);
       if (response is Map<String, dynamic>) {
         return FacultyAuthorizedReportOptionsModel.fromJson(response);
       } else if (response is Map) {
-        return FacultyAuthorizedReportOptionsModel.fromJson(Map<String, dynamic>.from(response));
+        return FacultyAuthorizedReportOptionsModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -593,7 +665,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyClassSummaryModel.fromJson(response);
       } else if (response is Map) {
-        return FacultyClassSummaryModel.fromJson(Map<String, dynamic>.from(response));
+        return FacultyClassSummaryModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -620,7 +693,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyStudentDetailModel.fromJson(response);
       } else if (response is Map) {
-        return FacultyStudentDetailModel.fromJson(Map<String, dynamic>.from(response));
+        return FacultyStudentDetailModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -645,7 +719,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyDateMatrixModel.fromJson(response);
       } else if (response is Map) {
-        return FacultyDateMatrixModel.fromJson(Map<String, dynamic>.from(response));
+        return FacultyDateMatrixModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -672,7 +747,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyHistoricalMatrixModel.fromJson(response);
       } else if (response is Map) {
-        return FacultyHistoricalMatrixModel.fromJson(Map<String, dynamic>.from(response));
+        return FacultyHistoricalMatrixModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -693,7 +769,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return FacultyPeriodsForDateResponse.fromJson(response);
       } else if (response is Map) {
-        return FacultyPeriodsForDateResponse.fromJson(Map<String, dynamic>.from(response));
+        return FacultyPeriodsForDateResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -703,20 +780,23 @@ class FacultyService extends ChangeNotifier {
     }
   }
 
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     try {
       final path = ApiConfig.facultyClassAdvisorPeriodsForDate(date);
       final response = await _apiClient.get(path);
       if (response is Map<String, dynamic>) {
         return ClassAdvisorPeriodsForDateResponse.fromJson(response);
       } else if (response is Map) {
-        return ClassAdvisorPeriodsForDateResponse.fromJson(Map<String, dynamic>.from(response));
+        return ClassAdvisorPeriodsForDateResponse.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
       rethrow;
     } catch (e) {
-      throw ApiException(0, 'Unable to load class advisor periods for date: $e');
+      throw ApiException(
+          0, 'Unable to load class advisor periods for date: $e');
     }
   }
 
@@ -731,25 +811,74 @@ class FacultyService extends ChangeNotifier {
 
     try {
       final path = ApiConfig.facultyAttendanceBatchRecognize;
-      final response = await _apiClient.multipartPostMultipleFilesBytes(
-        path,
-        fileField: 'files',
-        files: files,
-        fields: {
-          'timetable_entry_id': timetableEntryId.toString(),
-          'date': date,
-        },
-      );
+      final fields = {
+        'timetable_entry_id': timetableEntryId.toString(),
+        'date': date,
+      };
+
+      Future<BatchRecognitionResultModel> sendChunk(
+          List<({String filename, List<int> bytes})> chunk) async {
+        final response = await _apiClient.multipartPostMultipleFilesBytes(
+          path,
+          fileField: 'files',
+          files: chunk,
+          fields: fields,
+        );
+        if (response is Map<String, dynamic>) {
+          return BatchRecognitionResultModel.fromJson(response);
+        } else if (response is Map) {
+          return BatchRecognitionResultModel.fromJson(
+              Map<String, dynamic>.from(response));
+        }
+        throw ApiException(500, 'Invalid server response format');
+      }
+
+      if (files.length <= 1) {
+        final result = await sendChunk(files);
+        _isLoading = false;
+        notifyListeners();
+        return result;
+      }
+
+      // Process multi-photo batches 1 photo per request to prevent gateway 408
+      // timeouts and oversized multipart payloads on mobile connections.
+      final List<BatchRecognitionResultModel> partialResults = [];
+      ApiException? lastApiException;
+
+      for (final file in files) {
+        try {
+          final singleResult = await sendChunk([file]);
+          partialResults.add(singleResult);
+        } on ApiException catch (e) {
+          lastApiException = e;
+          partialResults.add(BatchRecognitionResultModel(
+            totalPhotos: 1,
+            photosProcessed: 0,
+            photosFailed: 1,
+            totalFacesDetected: 0,
+            uniqueRecognizedCount: 0,
+            recognizedStudents: const [],
+            photoSummaries: [
+              BatchPhotoSummary(
+                filename: file.filename,
+                facesDetected: 0,
+                recognizedCount: 0,
+                status: 'ERROR',
+                errorDetail: e.message,
+              ),
+            ],
+          ));
+        }
+      }
+
+      final merged = BatchRecognitionResultModel.merge(partialResults);
+      if (merged.photosProcessed == 0 && lastApiException != null) {
+        throw lastApiException;
+      }
 
       _isLoading = false;
       notifyListeners();
-
-      if (response is Map<String, dynamic>) {
-        return BatchRecognitionResultModel.fromJson(response);
-      } else if (response is Map) {
-        return BatchRecognitionResultModel.fromJson(Map<String, dynamic>.from(response));
-      }
-      throw ApiException(500, 'Invalid server response format');
+      return merged;
     } on ApiException catch (e) {
       _isLoading = false;
       _errorMessage = e.message;
@@ -784,7 +913,8 @@ class FacultyService extends ChangeNotifier {
       if (response is Map<String, dynamic>) {
         return AttendanceRangeReportModel.fromJson(response);
       } else if (response is Map) {
-        return AttendanceRangeReportModel.fromJson(Map<String, dynamic>.from(response));
+        return AttendanceRangeReportModel.fromJson(
+            Map<String, dynamic>.from(response));
       }
       throw ApiException(500, 'Invalid server response format');
     } on ApiException {
@@ -832,17 +962,20 @@ class FacultyService extends ChangeNotifier {
     String? avatarId,
   }) async {
     final payload = <String, dynamic>{};
-    if (fullName != null && fullName.trim().isNotEmpty) payload['full_name'] = fullName.trim();
+    if (fullName != null && fullName.trim().isNotEmpty)
+      payload['full_name'] = fullName.trim();
     if (email != null) payload['email'] = email.trim();
     if (phone != null) payload['phone'] = phone.trim();
-    if (avatarId != null && avatarId.trim().isNotEmpty) payload['avatar_id'] = avatarId.trim();
+    if (avatarId != null && avatarId.trim().isNotEmpty)
+      payload['avatar_id'] = avatarId.trim();
 
     try {
       final response = await _apiClient.patch(
         ApiConfig.facultyProfile,
         body: payload,
       );
-      return response is Map && (response['success'] == true || response.containsKey('user_id'));
+      return response is Map &&
+          (response['success'] == true || response.containsKey('user_id'));
     } catch (e) {
       debugPrint('[FacultyService] updateProfileDetails error: $e');
       rethrow;
@@ -863,5 +996,3 @@ class FacultyService extends ChangeNotifier {
     }
   }
 }
-
-

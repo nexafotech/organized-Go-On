@@ -21,17 +21,20 @@ class FacultyAttendanceReportScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<FacultyAttendanceReportScreen> createState() => _FacultyAttendanceReportScreenState();
+  State<FacultyAttendanceReportScreen> createState() =>
+      _FacultyAttendanceReportScreenState();
 }
 
-class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportScreen> {
+class _FacultyAttendanceReportScreenState
+    extends State<FacultyAttendanceReportScreen> {
   bool _isLoadingOptions = true;
   bool _isLoadingReport = false;
   String? _errorMessage;
 
   FacultyAuthorizedReportOptionsModel? _options;
   AuthorizedClassOptionModel? _selectedClass;
-  AuthorizedSubjectOptionModel? _selectedSubject; // null means "All Subjects" for Advisor
+  AuthorizedSubjectOptionModel?
+      _selectedSubject; // null means "All Subjects" for Advisor
 
   // View Mode: 0 = Class Summary, 1 = Daily Matrix, 2 = Historical Matrix, 3 = Date Range Export
   int _viewMode = 0;
@@ -41,7 +44,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
   String _searchQuery = '';
   DateTime? _summaryStartDate;
   DateTime? _summaryEndDate;
-  int _summaryPresetIndex = 0; // 0: All Recorded, 1: Today, 2: Yesterday, 3: Past 7 Days, 4: Custom
+  int _summaryPresetIndex =
+      0; // 0: All Recorded, 1: Today, 2: Yesterday, 3: Past 7 Days, 4: Custom
 
   // Date Matrix State
   FacultyDateMatrixModel? _dateMatrix;
@@ -56,7 +60,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
   // Phase 9: Date Range Report & Export State
   AttendanceRangeReportModel? _rangeReport;
-  DateTime _rangeFromDate = TimezoneUtils.todayIst().subtract(const Duration(days: 6));
+  DateTime _rangeFromDate =
+      TimezoneUtils.todayIst().subtract(const Duration(days: 6));
   DateTime _rangeToDate = TimezoneUtils.todayIst();
   bool _isExportingPdf = false;
   bool _isExportingExcel = false;
@@ -82,11 +87,13 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
     });
 
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       final options = await facultyService.fetchReportAuthorizedOptions();
       final todayIst = TimezoneUtils.todayIst();
 
-      if (options.attendanceStartDate != null && options.attendanceStartDate!.isNotEmpty) {
+      if (options.attendanceStartDate != null &&
+          options.attendanceStartDate!.isNotEmpty) {
         _minAttendanceDate = DateTime.tryParse(options.attendanceStartDate!);
         _histStartDate = _minAttendanceDate;
       }
@@ -104,7 +111,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
       _rangeToDate = _maxAllowedDate ?? todayIst;
       // Default to Past 7 Days: today and previous 6 calendar days
       _rangeFromDate = _rangeToDate.subtract(const Duration(days: 6));
-      if (_minAttendanceDate != null && _rangeFromDate.isBefore(_minAttendanceDate!)) {
+      if (_minAttendanceDate != null &&
+          _rangeFromDate.isBefore(_minAttendanceDate!)) {
         _rangeFromDate = _minAttendanceDate!;
       }
 
@@ -172,8 +180,11 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         final summary = await facultyService.fetchClassSummaryReport(
           classId: _selectedClass!.id,
           subjectId: _selectedSubject?.id,
-          startDate: _summaryStartDate != null ? _formatDate(_summaryStartDate!) : null,
-          endDate: _summaryEndDate != null ? _formatDate(_summaryEndDate!) : null,
+          startDate: _summaryStartDate != null
+              ? _formatDate(_summaryStartDate!)
+              : null,
+          endDate:
+              _summaryEndDate != null ? _formatDate(_summaryEndDate!) : null,
         );
         setState(() {
           _classSummary = summary;
@@ -212,7 +223,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           final histMatrix = await facultyService.fetchHistoricalMatrixReport(
             classId: _selectedClass!.id,
             subjectId: _selectedSubject?.id,
-            startDate: _histStartDate != null ? _formatDate(_histStartDate!) : null,
+            startDate:
+                _histStartDate != null ? _formatDate(_histStartDate!) : null,
             endDate: _histEndDate != null ? _formatDate(_histEndDate!) : null,
           );
           setState(() {
@@ -236,8 +248,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         }
       } else {
         // Load Date Range Report (_viewMode == 3)
-        final dFrom = DateTime(_rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
-        final dTo = DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
+        final dFrom = DateTime(
+            _rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
+        final dTo =
+            DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
         final todayIst = TimezoneUtils.todayIst();
 
         if (dFrom.isAfter(dTo)) {
@@ -315,7 +329,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
     final calendarLastDate = DateTime(2035, 12, 31);
     final initial = _selectedDate.isBefore(calendarFirstDate)
         ? calendarFirstDate
-        : (_selectedDate.isAfter(calendarLastDate) ? calendarLastDate : _selectedDate);
+        : (_selectedDate.isAfter(calendarLastDate)
+            ? calendarLastDate
+            : _selectedDate);
 
     final picked = await showDatePicker(
       context: context,
@@ -375,7 +391,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
     final initialDate = _rangeFromDate.isBefore(calendarFirstDate)
         ? calendarFirstDate
-        : (_rangeFromDate.isAfter(calendarLastDate) ? calendarLastDate : _rangeFromDate);
+        : (_rangeFromDate.isAfter(calendarLastDate)
+            ? calendarLastDate
+            : _rangeFromDate);
 
     final picked = await showDatePicker(
       context: context,
@@ -387,7 +405,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
     if (picked != null) {
       final pickedDate = DateTime(picked.year, picked.month, picked.day);
-      final currentToDate = DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
+      final currentToDate =
+          DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
       if (pickedDate.isAfter(currentToDate)) {
         setState(() {
           _rangeValidationError = 'From date cannot be after To date.';
@@ -420,7 +439,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
     final initialDate = _rangeToDate.isBefore(calendarFirstDate)
         ? calendarFirstDate
-        : (_rangeToDate.isAfter(calendarLastDate) ? calendarLastDate : _rangeToDate);
+        : (_rangeToDate.isAfter(calendarLastDate)
+            ? calendarLastDate
+            : _rangeToDate);
 
     final picked = await showDatePicker(
       context: context,
@@ -432,7 +453,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
     if (picked != null) {
       final pickedDate = DateTime(picked.year, picked.month, picked.day);
-      final currentFromDate = DateTime(_rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
+      final currentFromDate = DateTime(
+          _rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
       if (pickedDate.isBefore(currentFromDate)) {
         setState(() {
           _rangeValidationError = 'To date cannot be before From date.';
@@ -489,7 +511,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         // This Month: the first calendar day of current month through today
         _rangeFromDate = DateTime(today.year, today.month, 1);
       }
-      if (_minAttendanceDate != null && _rangeFromDate.isBefore(_minAttendanceDate!)) {
+      if (_minAttendanceDate != null &&
+          _rangeFromDate.isBefore(_minAttendanceDate!)) {
         _rangeFromDate = _minAttendanceDate!;
       }
       _rangeValidationError = null;
@@ -499,13 +522,16 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
 
   int? get _activeQuickRangePreset {
     final today = TimezoneUtils.todayIst();
-    final dFrom = DateTime(_rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
-    final dTo = DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
+    final dFrom =
+        DateTime(_rangeFromDate.year, _rangeFromDate.month, _rangeFromDate.day);
+    final dTo =
+        DateTime(_rangeToDate.year, _rangeToDate.month, _rangeToDate.day);
 
     if (dTo != today) return null;
 
     final minD = _minAttendanceDate != null
-        ? DateTime(_minAttendanceDate!.year, _minAttendanceDate!.month, _minAttendanceDate!.day)
+        ? DateTime(_minAttendanceDate!.year, _minAttendanceDate!.month,
+            _minAttendanceDate!.day)
         : null;
 
     DateTime p7 = today.subtract(const Duration(days: 6));
@@ -534,19 +560,23 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           .replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_')
           .replaceAll(RegExp(r'_+'), '_')
           .trim();
-      if (classNameClean.startsWith('_')) classNameClean = classNameClean.substring(1);
-      if (classNameClean.endsWith('_')) classNameClean = classNameClean.substring(0, classNameClean.length - 1);
-      if (classNameClean.length > 25) classNameClean = classNameClean.substring(0, 25);
+      if (classNameClean.startsWith('_'))
+        classNameClean = classNameClean.substring(1);
+      if (classNameClean.endsWith('_'))
+        classNameClean = classNameClean.substring(0, classNameClean.length - 1);
+      if (classNameClean.length > 25)
+        classNameClean = classNameClean.substring(0, 25);
     }
 
     String subjectPart = 'all_subjects';
     if (_selectedSubject != null && _selectedSubject!.code.isNotEmpty) {
-      subjectPart = _selectedSubject!.code.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+      subjectPart =
+          _selectedSubject!.code.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
     }
 
     final fromStr = _formatDate(_rangeFromDate);
     final toStr = _formatDate(_rangeToDate);
-    return 'go-on_attendance_${classNameClean}_${subjectPart}_${fromStr}_to_${toStr}.$extension';
+    return 'Go-On_attendance_${classNameClean}_${subjectPart}_${fromStr}_to_${toStr}.$extension';
   }
 
   Future<void> _exportPdf() async {
@@ -589,7 +619,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 children: [
                   Text(
                     'PDF generated: ${saveResult.fileName}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -602,7 +633,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   ? SnackBarAction(
                       label: 'OPEN',
                       textColor: Colors.yellowAccent,
-                      onPressed: () => openFile(saveResult, mimeType: 'application/pdf'),
+                      onPressed: () =>
+                          openFile(saveResult, mimeType: 'application/pdf'),
                     )
                   : null,
             ),
@@ -611,7 +643,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: context.colors.error,
-              content: Text('Failed to save PDF: ${saveResult.errorMessage ?? "Unknown error"}'),
+              content: Text(
+                  'Failed to save PDF: ${saveResult.errorMessage ?? "Unknown error"}'),
             ),
           );
         }
@@ -661,7 +694,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
       final saveResult = await saveFile(
         bytes,
         fileName,
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       );
 
       if (mounted) {
@@ -676,7 +710,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 children: [
                   Text(
                     'Excel generated: ${saveResult.fileName}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -691,7 +726,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       textColor: Colors.yellowAccent,
                       onPressed: () => openFile(
                         saveResult,
-                        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        mimeType:
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                       ),
                     )
                   : null,
@@ -701,7 +737,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: context.colors.error,
-              content: Text('Failed to save Excel: ${saveResult.errorMessage ?? "Unknown error"}'),
+              content: Text(
+                  'Failed to save Excel: ${saveResult.errorMessage ?? "Unknown error"}'),
             ),
           );
         }
@@ -725,7 +762,6 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
       }
     }
   }
-
 
   Future<void> _showStudentDetail(int studentId) async {
     showModalBottomSheet(
@@ -787,7 +823,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     maxLines: 1,
                     style: typography.caption.copyWith(
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w600,
                       color: isSelected ? Colors.white : colors.textSecondary,
                     ),
                   ),
@@ -825,7 +862,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   color: colors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.school_rounded, size: 18, color: colors.primary),
+                child:
+                    Icon(Icons.school_rounded, size: 18, color: colors.primary),
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
@@ -844,7 +882,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     isDense: true,
                     filled: true,
                     fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.medium),
                       borderSide: BorderSide(color: colors.border),
@@ -859,7 +898,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     return DropdownMenuItem<AuthorizedClassOptionModel>(
                       value: c,
                       child: Text(
-                        c.name + (c.isAdvisorForClass ? ' (Class Advisor)' : ''),
+                        c.name +
+                            (c.isAdvisorForClass ? ' (Class Advisor)' : ''),
                         style: typography.bodyMedium.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -886,7 +926,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   color: colors.accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.menu_book_rounded, size: 18, color: colors.accent),
+                child: Icon(Icons.menu_book_rounded,
+                    size: 18, color: colors.accent),
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
@@ -899,14 +940,16 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: DropdownButtonFormField<AuthorizedSubjectOptionModel?>(
-                  key: ValueKey('${_selectedClass?.id}_${_selectedSubject?.id}_$isAdvisorForSelected'),
+                  key: ValueKey(
+                      '${_selectedClass?.id}_${_selectedSubject?.id}_$isAdvisorForSelected'),
                   initialValue: _selectedSubject,
                   isExpanded: true,
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
                     fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.medium),
                       borderSide: BorderSide(color: colors.border),
@@ -995,7 +1038,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.filter_alt_rounded, size: 16, color: colors.primary),
+                          Icon(Icons.filter_alt_rounded,
+                              size: 16, color: colors.primary),
                           const SizedBox(width: 6),
                           Text(
                             'Reporting Scope:',
@@ -1010,7 +1054,7 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         onTap: _pickSummaryCustomRange,
                         child: Text(
                           _summaryStartDate != null
-                              ? '${_formatDate(_summaryStartDate!)} → ${_formatDate(_summaryEndDate ?? _summaryStartDate!)}'
+                              ? '${_formatDate(_summaryStartDate!)} to ${_formatDate(_summaryEndDate ?? _summaryStartDate!)}'
                               : 'All Recorded Dates',
                           style: typography.caption.copyWith(
                             color: colors.primary,
@@ -1051,7 +1095,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               onTap: _pickDate,
               borderRadius: BorderRadius.circular(AppRadius.small),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
                   color: colors.surfaceElevated.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(AppRadius.small),
@@ -1059,7 +1104,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.calendar_month_rounded, size: 18, color: colors.primary),
+                    Icon(Icons.calendar_month_rounded,
+                        size: 18, color: colors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1074,7 +1120,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: colors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
@@ -1100,7 +1147,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               onTap: _pickDateRange,
               borderRadius: BorderRadius.circular(AppRadius.small),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
                   color: colors.surfaceElevated.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(AppRadius.small),
@@ -1108,11 +1156,12 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.date_range_rounded, size: 18, color: colors.primary),
+                    Icon(Icons.date_range_rounded,
+                        size: 18, color: colors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Range: ${_histStartDate != null ? _formatDate(_histStartDate!) : "Start"} → ${_histEndDate != null ? _formatDate(_histEndDate!) : "Today"}',
+                        'Range: ${_histStartDate != null ? _formatDate(_histStartDate!) : "Start"} to ${_histEndDate != null ? _formatDate(_histEndDate!) : "Today"}',
                         style: typography.caption.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colors.textPrimary,
@@ -1123,7 +1172,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: colors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
@@ -1150,11 +1200,13 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               decoration: BoxDecoration(
                 color: colors.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(AppRadius.small),
-                border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+                border:
+                    Border.all(color: colors.primary.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.picture_as_pdf_rounded, size: 16, color: colors.primary),
+                  Icon(Icons.picture_as_pdf_rounded,
+                      size: 16, color: colors.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1251,7 +1303,7 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           label,
           style: typography.caption.copyWith(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected ? Colors.white : colors.textPrimary,
+            color: isSelected ? colors.onPrimary : colors.textPrimary,
             fontSize: 11,
           ),
         ),
@@ -1269,10 +1321,12 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         _summaryStartDate = TimezoneUtils.todayIst();
         _summaryEndDate = _summaryStartDate;
       } else if (index == 2) {
-        _summaryStartDate = TimezoneUtils.todayIst().subtract(const Duration(days: 1));
+        _summaryStartDate =
+            TimezoneUtils.todayIst().subtract(const Duration(days: 1));
         _summaryEndDate = _summaryStartDate;
       } else if (index == 3) {
-        _summaryStartDate = TimezoneUtils.todayIst().subtract(const Duration(days: 6));
+        _summaryStartDate =
+            TimezoneUtils.todayIst().subtract(const Duration(days: 6));
         _summaryEndDate = TimezoneUtils.todayIst();
       }
     });
@@ -1309,15 +1363,20 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
     if (_classSummary == null) {
       return _buildNoRecordsAvailableCard(
         title: 'NO RECORDS AVAILABLE',
-        message: 'No attendance records are available for this class selection.',
+        message:
+            'No attendance records are available for this class selection.',
       );
     }
 
     final s = _classSummary!;
     if (s.isSunday && !s.hasScheduledClasses) {
-      final msgParts = (s.noClassMessage ?? 'No Classes on Sunday\nThere are no scheduled classes on Sunday. Enjoy your day off!').split('\n');
+      final msgParts = (s.noClassMessage ??
+              'No Classes on Sunday\nThere are no scheduled classes on Sunday. Enjoy your day off!')
+          .split('\n');
       final title = msgParts.isNotEmpty ? msgParts[0] : 'No Classes Today';
-      final subtitle = msgParts.length > 1 ? msgParts[1] : 'There are no scheduled classes on Sunday. Enjoy your day off!';
+      final subtitle = msgParts.length > 1
+          ? msgParts[1]
+          : 'There are no scheduled classes on Sunday. Enjoy your day off!';
       return _buildNoRecordsAvailableCard(
         title: title,
         message: subtitle,
@@ -1338,7 +1397,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
     final filteredStudents = s.students.where((st) {
       if (_searchQuery.isEmpty) return true;
       final query = _searchQuery.toLowerCase();
-      return st.fullName.toLowerCase().contains(query) || st.rollNumber.toLowerCase().contains(query);
+      return st.fullName.toLowerCase().contains(query) ||
+          st.rollNumber.toLowerCase().contains(query);
     }).toList();
 
     return Column(
@@ -1368,12 +1428,14 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         const SizedBox(height: 2),
                         Text(
                           s.subjectName ?? 'All Subjects Aggregate',
-                          style: typography.bodySmall.copyWith(color: colors.textMuted),
+                          style: typography.bodySmall
+                              .copyWith(color: colors.textMuted),
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.date_range_rounded, size: 12, color: colors.primary),
+                            Icon(Icons.date_range_rounded,
+                                size: 12, color: colors.primary),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
@@ -1393,7 +1455,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(AppRadius.small),
@@ -1412,7 +1475,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
-                  _buildMiniStat('Periods', '${s.totalPeriods}', colors.textPrimary),
+                  _buildMiniStat(
+                      'Periods', '${s.totalPeriods}', colors.textPrimary),
                   const SizedBox(width: AppSpacing.xs),
                   _buildMiniStat('P (Marks)', '${s.present}', colors.present),
                   const SizedBox(width: AppSpacing.xs),
@@ -1420,7 +1484,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   const SizedBox(width: AppSpacing.xs),
                   _buildMiniStat('OD (Marks)', '${s.od}', colors.od),
                   const SizedBox(width: AppSpacing.xs),
-                  _buildMiniStat('Students', '${s.effectiveTotalStudents}', colors.textPrimary),
+                  _buildMiniStat('Students', '${s.effectiveTotalStudents}',
+                      colors.textPrimary),
                 ],
               ),
               const SizedBox(height: 8),
@@ -1443,11 +1508,13 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           decoration: InputDecoration(
             hintText: 'Search by student name or roll number...',
             hintStyle: typography.bodyMedium.copyWith(color: colors.textMuted),
-            prefixIcon: Icon(Icons.search_rounded, size: 20, color: colors.textMuted),
+            prefixIcon:
+                Icon(Icons.search_rounded, size: 20, color: colors.textMuted),
             isDense: true,
             filled: true,
             fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.medium),
               borderSide: BorderSide(color: colors.border),
@@ -1485,12 +1552,15 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               final student = filteredStudents[idx];
               Color pctColor = student.percentage >= 75.0
                   ? colors.present
-                  : (student.percentage >= 65.0 ? colors.warning : colors.error);
+                  : (student.percentage >= 65.0
+                      ? colors.warning
+                      : colors.error);
 
               return GlassCard(
                 variant: GlassCardVariant.standard,
                 margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Material(
                   color: Colors.transparent,
                   child: ListTile(
@@ -1515,16 +1585,19 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     ),
                     subtitle: Text(
                       'Roll: ${student.rollNumber} • P: ${student.od > 0 ? student.purePresent : student.present} | A: ${student.absent} | OD: ${student.od}',
-                      style: typography.bodySmall.copyWith(color: colors.textMuted),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textMuted),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: pctColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(AppRadius.small),
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.small),
                             border: Border.all(color: pctColor, width: 1),
                           ),
                           child: Text(
@@ -1536,7 +1609,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.chevron_right_rounded, color: colors.textMuted, size: 20),
+                        Icon(Icons.chevron_right_rounded,
+                            color: colors.textMuted, size: 20),
                       ],
                     ),
                     onTap: () => _showStudentDetail(student.studentId),
@@ -1644,49 +1718,92 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           dataRowMinHeight: 44,
           dataRowMaxHeight: 52,
           horizontalMargin: 14,
-          headingRowColor: WidgetStateProperty.all(colors.surfaceMuted.withValues(alpha: 0.5)),
+          headingRowColor: WidgetStateProperty.all(
+              colors.surfaceMuted.withValues(alpha: 0.5)),
           columns: isAdvisorScope
               ? [
                   DataColumn(
-                    label: Text('Roll No', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Roll No',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                   DataColumn(
-                    label: Text('Student', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Student',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                   // Morning P1 to P4
                   ...morningPeriods.map((p) {
-                    final title = p.subjectCode != null && p.subjectCode!.isNotEmpty ? '${p.subjectCode}\nP${p.periodNumber}' : 'P${p.periodNumber}';
+                    final title =
+                        p.subjectCode != null && p.subjectCode!.isNotEmpty
+                            ? '${p.subjectCode}\nP${p.periodNumber}'
+                            : 'P${p.periodNumber}';
                     return DataColumn(
-                      label: Text(title, style: typography.caption.copyWith(fontWeight: FontWeight.bold, fontSize: 10, color: colors.primary), textAlign: TextAlign.center),
+                      label: Text(title,
+                          style: typography.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                              color: colors.primary),
+                          textAlign: TextAlign.center),
                     );
                   }),
                   // Afternoon P5 to P7
                   ...afternoonPeriods.map((p) {
-                    final title = p.subjectCode != null && p.subjectCode!.isNotEmpty ? '${p.subjectCode}\nP${p.periodNumber}' : 'P${p.periodNumber}';
+                    final title =
+                        p.subjectCode != null && p.subjectCode!.isNotEmpty
+                            ? '${p.subjectCode}\nP${p.periodNumber}'
+                            : 'P${p.periodNumber}';
                     return DataColumn(
-                      label: Text(title, style: typography.caption.copyWith(fontWeight: FontWeight.bold, fontSize: 10, color: colors.primary), textAlign: TextAlign.center),
+                      label: Text(title,
+                          style: typography.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                              color: colors.primary),
+                          textAlign: TextAlign.center),
                     );
                   }),
                   // Daily Result
                   DataColumn(
-                    label: Text('Daily Result', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Daily Result',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                 ]
               : [
                   DataColumn(
-                    label: Text('Roll No', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Roll No',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                   DataColumn(
-                    label: Text('Student', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Student',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                   ...periods.map((p) {
-                    final title = p.subjectCode != null && p.subjectCode!.isNotEmpty ? '${p.subjectCode}\nP${p.periodNumber}' : 'P${p.periodNumber}';
+                    final title =
+                        p.subjectCode != null && p.subjectCode!.isNotEmpty
+                            ? '${p.subjectCode}\nP${p.periodNumber}'
+                            : 'P${p.periodNumber}';
                     return DataColumn(
-                      label: Text(title, style: typography.caption.copyWith(fontWeight: FontWeight.bold, fontSize: 10, color: colors.primary), textAlign: TextAlign.center),
+                      label: Text(title,
+                          style: typography.caption.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 10,
+                              color: colors.primary),
+                          textAlign: TextAlign.center),
                     );
                   }),
                   DataColumn(
-                    label: Text('Status', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+                    label: Text('Status',
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary)),
                   ),
                 ],
           rows: students.map((student) {
@@ -1695,9 +1812,6 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
               case 'FULL_DAY_PRESENT':
               case 'PRESENT':
                 dailyColor = colors.present;
-                break;
-              case 'HALF_DAY_PRESENT':
-                dailyColor = colors.warning;
                 break;
               case 'FULL_DAY_ABSENT':
               case 'ABSENT':
@@ -1713,13 +1827,16 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 onTap: () => _showStudentDetail(student.studentId),
                 child: Text(
                   student.fullName,
-                  style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                  style: typography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w600, color: colors.textPrimary),
                 ),
               ),
             );
 
             final rollCell = DataCell(
-              Text(student.rollNumber, style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textMuted)),
+              Text(student.rollNumber,
+                  style: typography.bodySmall
+                      .copyWith(fontSize: 11, color: colors.textMuted)),
             );
 
             final statusResultCell = DataCell(
@@ -1732,7 +1849,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 ),
                 child: Text(
                   student.dailyResult.replaceAll('_', ' '),
-                  style: typography.caption.copyWith(fontSize: 9, fontWeight: FontWeight.bold, color: dailyColor),
+                  style: typography.caption.copyWith(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: dailyColor),
                 ),
               ),
             );
@@ -1742,8 +1862,14 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 cells: [
                   rollCell,
                   nameCell,
-                  ...morningPeriods.map((p) => DataCell(_buildMatrixCell(student.periodStatuses[p.periodNumber.toString()] ?? student.periodStatuses['${p.periodNumber}'] ?? '-'))),
-                  ...afternoonPeriods.map((p) => DataCell(_buildMatrixCell(student.periodStatuses[p.periodNumber.toString()] ?? student.periodStatuses['${p.periodNumber}'] ?? '-'))),
+                  ...morningPeriods.map((p) => DataCell(_buildMatrixCell(
+                      student.periodStatuses[p.periodNumber.toString()] ??
+                          student.periodStatuses['${p.periodNumber}'] ??
+                          '-'))),
+                  ...afternoonPeriods.map((p) => DataCell(_buildMatrixCell(
+                      student.periodStatuses[p.periodNumber.toString()] ??
+                          student.periodStatuses['${p.periodNumber}'] ??
+                          '-'))),
                   statusResultCell,
                 ],
               );
@@ -1752,7 +1878,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 cells: [
                   rollCell,
                   nameCell,
-                  ...periods.map((p) => DataCell(_buildMatrixCell(student.periodStatuses[p.periodNumber.toString()] ?? student.periodStatuses['${p.periodNumber}'] ?? '-'))),
+                  ...periods.map((p) => DataCell(_buildMatrixCell(
+                      student.periodStatuses[p.periodNumber.toString()] ??
+                          student.periodStatuses['${p.periodNumber}'] ??
+                          '-'))),
                   statusResultCell,
                 ],
               );
@@ -1802,7 +1931,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     const SizedBox(height: 2),
                     Text(
                       '${m.className} • ${m.subjectName ?? "All Subjects"} • ${m.students.length} Students',
-                      style: typography.bodySmall.copyWith(color: colors.textMuted),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textMuted),
                     ),
                   ],
                 ),
@@ -1849,61 +1979,109 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
             dataRowMinHeight: 40,
             dataRowMaxHeight: 48,
             horizontalMargin: isCompact ? 12 : 16,
-            headingRowColor: WidgetStateProperty.all(colors.surfaceMuted.withValues(alpha: 0.5)),
-          columns: [
-            DataColumn(label: Text('Roll No', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary))),
-            DataColumn(label: Text('Student', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary))),
-            DataColumn(label: Text('Total', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textMuted))),
-            DataColumn(label: Text('P', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.present))),
-            DataColumn(label: Text('A', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.absent))),
-            DataColumn(label: Text('OD', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.od))),
-            DataColumn(label: Text('Attendance %', style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.primary))),
-          ],
-          rows: hm.students.map((st) {
-            Color pctColor = st.percentage >= 75.0
-                ? colors.present
-                : (st.percentage >= 65.0 ? colors.warning : colors.error);
+            headingRowColor: WidgetStateProperty.all(
+                colors.surfaceMuted.withValues(alpha: 0.5)),
+            columns: [
+              DataColumn(
+                  label: Text('Roll No',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary))),
+              DataColumn(
+                  label: Text('Student',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.textPrimary))),
+              DataColumn(
+                  label: Text('Total',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colors.textMuted))),
+              DataColumn(
+                  label: Text('P',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold, color: colors.present))),
+              DataColumn(
+                  label: Text('A',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold, color: colors.absent))),
+              DataColumn(
+                  label: Text('OD',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold, color: colors.od))),
+              DataColumn(
+                  label: Text('Attendance %',
+                      style: typography.caption.copyWith(
+                          fontWeight: FontWeight.bold, color: colors.primary))),
+            ],
+            rows: hm.students.map((st) {
+              Color pctColor = st.percentage >= 75.0
+                  ? colors.present
+                  : (st.percentage >= 65.0 ? colors.warning : colors.error);
 
-            return DataRow(
-              cells: [
-                DataCell(Text(st.rollNumber, style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textMuted))),
-                DataCell(
-                  InkWell(
-                    onTap: () => _showStudentDetail(st.studentId),
-                    child: Text(
-                      st.fullName,
-                      style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+              return DataRow(
+                cells: [
+                  DataCell(Text(st.rollNumber,
+                      style: typography.bodySmall
+                          .copyWith(fontSize: 11, color: colors.textMuted))),
+                  DataCell(
+                    InkWell(
+                      onTap: () => _showStudentDetail(st.studentId),
+                      child: Text(
+                        st.fullName,
+                        style: typography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary),
+                      ),
                     ),
                   ),
-                ),
-                DataCell(Text('${st.total}', style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textPrimary))),
-                DataCell(Text('${st.present}', style: typography.bodySmall.copyWith(fontSize: 11, fontWeight: FontWeight.bold, color: colors.present))),
-                DataCell(Text('${st.absent}', style: typography.bodySmall.copyWith(fontSize: 11, fontWeight: FontWeight.bold, color: colors.absent))),
-                DataCell(Text('${st.od}', style: typography.bodySmall.copyWith(fontSize: 11, fontWeight: FontWeight.bold, color: colors.od))),
-                DataCell(
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: pctColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: pctColor, width: 1),
-                    ),
-                    child: Text(
-                      '${st.percentage.toStringAsFixed(1)}%',
-                      style: typography.caption.copyWith(fontSize: 11, fontWeight: FontWeight.bold, color: pctColor),
+                  DataCell(Text('${st.total}',
+                      style: typography.bodySmall
+                          .copyWith(fontSize: 11, color: colors.textPrimary))),
+                  DataCell(Text('${st.present}',
+                      style: typography.bodySmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colors.present))),
+                  DataCell(Text('${st.absent}',
+                      style: typography.bodySmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colors.absent))),
+                  DataCell(Text('${st.od}',
+                      style: typography.bodySmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: colors.od))),
+                  DataCell(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: pctColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: pctColor, width: 1),
+                      ),
+                      child: Text(
+                        '${st.percentage.toStringAsFixed(1)}%',
+                        style: typography.caption.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: pctColor),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            );
-          }).toList(),
+                ],
+              );
+            }).toList(),
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _buildHistoricalDateCard(HistoricalMatrixDateEntryModel dateEntry, bool isAdvisorScope) {
+  Widget _buildHistoricalDateCard(
+      HistoricalMatrixDateEntryModel dateEntry, bool isAdvisorScope) {
     final colors = context.colors;
     final typography = context.typography;
 
@@ -1916,45 +2094,49 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         child: Material(
           color: Colors.transparent,
           child: ExpansionTile(
-          initiallyExpanded: false,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          leading: CircleAvatar(
-            radius: 16,
-            backgroundColor: colors.surfaceMuted,
-            child: Icon(Icons.event_note_rounded, size: 16, color: colors.primary),
-          ),
-          title: Text(
-            '${dateEntry.date} (${dateEntry.dayOfWeek})',
-            style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
-          ),
-          subtitle: Text(
-            dateEntry.hasAttendanceRecords
-                ? '${dateEntry.periods.length} scheduled period(s) • ${dateEntry.students.length} students'
-                : 'No attendance records',
-            style: typography.bodySmall.copyWith(color: colors.textMuted),
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
-              child: dateEntry.hasAttendanceRecords
-                  ? _buildMatrixTable(
-                      periods: dateEntry.periods,
-                      students: dateEntry.students,
-                      isAdvisorScope: isAdvisorScope,
-                      lunchInterval: dateEntry.lunchInterval,
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Text(
-                        'No attendance records are available for ${dateEntry.date}.',
-                        style: typography.bodyMedium.copyWith(color: colors.textMuted),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+            initiallyExpanded: false,
+            tilePadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            leading: CircleAvatar(
+              radius: 16,
+              backgroundColor: colors.surfaceMuted,
+              child: Icon(Icons.event_note_rounded,
+                  size: 16, color: colors.primary),
             ),
-          ],
+            title: Text(
+              '${dateEntry.date} (${dateEntry.dayOfWeek})',
+              style: typography.titleMedium.copyWith(
+                  fontWeight: FontWeight.bold, color: colors.textPrimary),
+            ),
+            subtitle: Text(
+              dateEntry.hasAttendanceRecords
+                  ? '${dateEntry.periods.length} scheduled period(s) • ${dateEntry.students.length} students'
+                  : 'No attendance records',
+              style: typography.bodySmall.copyWith(color: colors.textMuted),
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 12, right: 12, bottom: 12),
+                child: dateEntry.hasAttendanceRecords
+                    ? _buildMatrixTable(
+                        periods: dateEntry.periods,
+                        students: dateEntry.students,
+                        isAdvisorScope: isAdvisorScope,
+                        lunchInterval: dateEntry.lunchInterval,
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Text(
+                          'No attendance records are available for ${dateEntry.date}.',
+                          style: typography.bodyMedium
+                              .copyWith(color: colors.textMuted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2006,28 +2188,36 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                           hm.subjectName != null
                               ? '${hm.subjectCode} - ${hm.subjectName}'
                               : 'All Subjects (Class Advisor Scope)',
-                          style: typography.bodySmall.copyWith(color: colors.textMuted),
+                          style: typography.bodySmall
+                              .copyWith(color: colors.textMuted),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: hm.isClassAdvisorScope
                           ? colors.primary.withValues(alpha: 0.15)
                           : colors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(AppRadius.small),
                       border: Border.all(
-                        color: hm.isClassAdvisorScope ? colors.primary : colors.accent,
+                        color: hm.isClassAdvisorScope
+                            ? colors.primary
+                            : colors.accent,
                         width: 1,
                       ),
                     ),
                     child: Text(
-                      hm.isClassAdvisorScope ? 'Advisor Scope' : 'Subject Faculty',
+                      hm.isClassAdvisorScope
+                          ? 'Advisor Scope'
+                          : 'Subject Faculty',
                       style: typography.caption.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: hm.isClassAdvisorScope ? colors.primary : colors.accent,
+                        color: hm.isClassAdvisorScope
+                            ? colors.primary
+                            : colors.accent,
                       ),
                     ),
                   ),
@@ -2051,14 +2241,16 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   ),
                   Text(
                     '${hm.totalDates} Day(s) • ${hm.students.length} Students',
-                    style: typography.bodySmall.copyWith(color: colors.textMuted),
+                    style:
+                        typography.bodySmall.copyWith(color: colors.textMuted),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
                 'Start Date: ${hm.attendanceStartDate} | Today (IST): ${hm.currentDate}',
-                style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textMuted),
+                style: typography.bodySmall
+                    .copyWith(fontSize: 11, color: colors.textMuted),
               ),
             ],
           ),
@@ -2090,7 +2282,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
         const SizedBox(height: AppSpacing.sm),
 
         // Date-by-Date Accordions
-        ...hm.dates.map((dateEntry) => _buildHistoricalDateCard(dateEntry, hm.isClassAdvisorScope)).toList(),
+        ...hm.dates
+            .map((dateEntry) =>
+                _buildHistoricalDateCard(dateEntry, hm.isClassAdvisorScope))
+            .toList(),
       ],
     );
   }
@@ -2110,7 +2305,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
     final colors = context.colors;
     final typography = context.typography;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isRangeInvalid = _rangeValidationError != null && _rangeFromDate.isAfter(_rangeToDate);
+    final isRangeInvalid =
+        _rangeValidationError != null && _rangeFromDate.isAfter(_rangeToDate);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2124,7 +2320,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
             children: [
               Row(
                 children: [
-                  Icon(Icons.calendar_month_rounded, color: colors.textPrimary, size: 20),
+                  Icon(Icons.calendar_month_rounded,
+                      color: colors.textPrimary, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'Date Range Selection',
@@ -2143,19 +2340,23 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       onTap: _pickRangeFromDate,
                       borderRadius: BorderRadius.circular(AppRadius.small),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
                           color: isDark
                               ? colors.surfaceElevated.withValues(alpha: 0.6)
                               : Colors.white,
                           borderRadius: BorderRadius.circular(AppRadius.small),
                           border: Border.all(
-                            color: isRangeInvalid ? colors.error : colors.glassBorder,
+                            color: isRangeInvalid
+                                ? colors.error
+                                : colors.glassBorder,
                             width: isRangeInvalid ? 1.5 : 1.0,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                              color: Colors.black
+                                  .withValues(alpha: isDark ? 0.2 : 0.04),
                               blurRadius: 4,
                               offset: const Offset(0, 1),
                             ),
@@ -2190,7 +2391,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                                 Icon(
                                   Icons.calendar_today_outlined,
                                   size: 16,
-                                  color: colors.textPrimary.withValues(alpha: 0.7),
+                                  color:
+                                      colors.textPrimary.withValues(alpha: 0.7),
                                 ),
                               ],
                             ),
@@ -2205,19 +2407,23 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       onTap: _pickRangeToDate,
                       borderRadius: BorderRadius.circular(AppRadius.small),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
                           color: isDark
                               ? colors.surfaceElevated.withValues(alpha: 0.6)
                               : Colors.white,
                           borderRadius: BorderRadius.circular(AppRadius.small),
                           border: Border.all(
-                            color: isRangeInvalid ? colors.error : colors.glassBorder,
+                            color: isRangeInvalid
+                                ? colors.error
+                                : colors.glassBorder,
                             width: isRangeInvalid ? 1.5 : 1.0,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                              color: Colors.black
+                                  .withValues(alpha: isDark ? 0.2 : 0.04),
                               blurRadius: 4,
                               offset: const Offset(0, 1),
                             ),
@@ -2252,7 +2458,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                                 Icon(
                                   Icons.calendar_today_outlined,
                                   size: 16,
-                                  color: colors.textPrimary.withValues(alpha: 0.7),
+                                  color:
+                                      colors.textPrimary.withValues(alpha: 0.7),
                                 ),
                               ],
                             ),
@@ -2268,7 +2475,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 const SizedBox(height: AppSpacing.xs),
                 Row(
                   children: [
-                    Icon(Icons.error_outline_rounded, size: 14, color: colors.error),
+                    Icon(Icons.error_outline_rounded,
+                        size: 14, color: colors.error),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -2305,18 +2513,25 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     child: SizedBox(
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: (_isExportingPdf || _isExportingExcel || _rangeValidationError != null || _selectedClass == null)
+                        onPressed: (_isExportingPdf ||
+                                _isExportingExcel ||
+                                _rangeValidationError != null ||
+                                _selectedClass == null)
                             ? null
                             : _exportPdf,
                         icon: _isExportingPdf
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
                               )
-                            : const Icon(Icons.picture_as_pdf_rounded, size: 20),
+                            : const Icon(Icons.picture_as_pdf_rounded,
+                                size: 20),
                         label: Text(
-                          _isExportingPdf ? 'Generating PDF...' : 'Generate PDF',
+                          _isExportingPdf
+                              ? 'Generating PDF...'
+                              : 'Generate PDF',
                           style: typography.labelLarge.copyWith(
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
@@ -2325,8 +2540,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFDC2626),
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFFDC2626).withValues(alpha: 0.5),
-                          disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+                          disabledBackgroundColor:
+                              const Color(0xFFDC2626).withValues(alpha: 0.5),
+                          disabledForegroundColor:
+                              Colors.white.withValues(alpha: 0.8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -2341,14 +2558,18 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     child: SizedBox(
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: (_isExportingPdf || _isExportingExcel || _rangeValidationError != null || _selectedClass == null)
+                        onPressed: (_isExportingPdf ||
+                                _isExportingExcel ||
+                                _rangeValidationError != null ||
+                                _selectedClass == null)
                             ? null
                             : _exportExcel,
                         icon: _isExportingExcel
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
                               )
                             : const Icon(Icons.table_view_rounded, size: 20),
                         label: Text(
@@ -2361,8 +2582,10 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF16A34A),
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.5),
-                          disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+                          disabledBackgroundColor:
+                              const Color(0xFF16A34A).withValues(alpha: 0.5),
+                          disabledForegroundColor:
+                              Colors.white.withValues(alpha: 0.8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -2442,9 +2665,7 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           style: typography.caption.copyWith(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected
-                ? Colors.white
-                : colors.textPrimary,
+            color: isSelected ? colors.onPrimary : colors.textPrimary,
           ),
         ),
       ),
@@ -2484,20 +2705,23 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       report.subjectName != null
                           ? '${report.subjectCode} - ${report.subjectName}'
                           : 'All Subjects (Class Advisor Scope)',
-                      style: typography.bodySmall.copyWith(color: colors.textMuted),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textMuted),
                     ),
                     if (report.scopeNote != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         report.scopeNote!,
-                        style: typography.caption.copyWith(color: colors.accent, fontStyle: FontStyle.italic),
+                        style: typography.caption.copyWith(
+                            color: colors.accent, fontStyle: FontStyle.italic),
                       ),
                     ],
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: pctColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(AppRadius.small),
@@ -2540,7 +2764,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              _buildMiniStat('Total Marked', '${report.totalMarked}', colors.textPrimary),
+              _buildMiniStat(
+                  'Total Marked', '${report.totalMarked}', colors.textPrimary),
               const SizedBox(width: AppSpacing.xs),
               _buildMiniStat('Present', '${report.present}', colors.present),
               const SizedBox(width: AppSpacing.xs),
@@ -2610,14 +2835,16 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   width: 30,
                   child: Text(
                     '#',
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textMuted),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textMuted),
                   ),
                 ),
                 Expanded(
                   flex: 3,
                   child: Text(
                     'Student',
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.textMuted),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textMuted),
                   ),
                 ),
                 SizedBox(
@@ -2625,7 +2852,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   child: Text(
                     'P',
                     textAlign: TextAlign.center,
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.present),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.present),
                   ),
                 ),
                 SizedBox(
@@ -2633,7 +2861,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   child: Text(
                     'A',
                     textAlign: TextAlign.center,
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.absent),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.absent),
                   ),
                 ),
                 SizedBox(
@@ -2641,7 +2870,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   child: Text(
                     'OD',
                     textAlign: TextAlign.center,
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.od),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.od),
                   ),
                 ),
                 SizedBox(
@@ -2649,7 +2879,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                   child: Text(
                     'Att %',
                     textAlign: TextAlign.end,
-                    style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.primary),
+                    style: typography.caption.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.primary),
                   ),
                 ),
               ],
@@ -2662,7 +2893,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: report.summary.length,
-            separatorBuilder: (_, __) => Divider(height: 1, color: colors.border.withValues(alpha: 0.5)),
+            separatorBuilder: (_, __) =>
+                Divider(height: 1, color: colors.border.withValues(alpha: 0.5)),
             itemBuilder: (ctx, idx) {
               final st = report.summary[idx];
               final pct = st.percentage;
@@ -2681,7 +2913,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       width: 30,
                       child: Text(
                         '${idx + 1}',
-                        style: typography.caption.copyWith(color: colors.textMuted),
+                        style: typography.caption
+                            .copyWith(color: colors.textMuted),
                       ),
                     ),
                     Expanded(
@@ -2700,7 +2933,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                           ),
                           Text(
                             st.rollNumber,
-                            style: typography.caption.copyWith(fontSize: 10, color: colors.textMuted),
+                            style: typography.caption.copyWith(
+                                fontSize: 10, color: colors.textMuted),
                           ),
                         ],
                       ),
@@ -2710,7 +2944,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       child: Text(
                         '${st.present}',
                         textAlign: TextAlign.center,
-                        style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                        style: typography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary),
                       ),
                     ),
                     SizedBox(
@@ -2718,7 +2954,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       child: Text(
                         '${st.absent}',
                         textAlign: TextAlign.center,
-                        style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                        style: typography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary),
                       ),
                     ),
                     SizedBox(
@@ -2726,7 +2964,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       child: Text(
                         '${st.od}',
                         textAlign: TextAlign.center,
-                        style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                        style: typography.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary),
                       ),
                     ),
                     SizedBox(
@@ -2776,7 +3016,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: report.periodSummary.length,
-            separatorBuilder: (_, __) => Divider(height: 1, color: colors.border.withValues(alpha: 0.5)),
+            separatorBuilder: (_, __) =>
+                Divider(height: 1, color: colors.border.withValues(alpha: 0.5)),
             itemBuilder: (ctx, idx) {
               final p = report.periodSummary[idx];
               return Padding(
@@ -2784,7 +3025,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: colors.surfaceElevated,
                         borderRadius: BorderRadius.circular(6),
@@ -2792,7 +3034,8 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                       ),
                       child: Text(
                         'P${p.periodNumber}',
-                        style: typography.caption.copyWith(fontWeight: FontWeight.bold, color: colors.primary),
+                        style: typography.caption.copyWith(
+                            fontWeight: FontWeight.bold, color: colors.primary),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2802,11 +3045,14 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         children: [
                           Text(
                             '${p.date} • ${p.periodName}',
-                            style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                            style: typography.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary),
                           ),
                           Text(
                             '${p.subjectCode} - ${p.subjectName}',
-                            style: typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                            style: typography.caption.copyWith(
+                                color: colors.textMuted, fontSize: 11),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2816,9 +3062,17 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('P:${p.present} ', style: typography.caption.copyWith(color: colors.present, fontWeight: FontWeight.bold)),
-                        Text('A:${p.absent} ', style: typography.caption.copyWith(color: colors.absent, fontWeight: FontWeight.bold)),
-                        Text('OD:${p.od}', style: typography.caption.copyWith(color: colors.od, fontWeight: FontWeight.bold)),
+                        Text('P:${p.present} ',
+                            style: typography.caption.copyWith(
+                                color: colors.present,
+                                fontWeight: FontWeight.bold)),
+                        Text('A:${p.absent} ',
+                            style: typography.caption.copyWith(
+                                color: colors.absent,
+                                fontWeight: FontWeight.bold)),
+                        Text('OD:${p.od}',
+                            style: typography.caption.copyWith(
+                                color: colors.od, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ],
@@ -2846,8 +3100,11 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            isAdvisor ? 'CLASS ADVISOR ATTENDANCE MATRIX' : 'FACULTY ATTENDANCE REPORT',
-            style: typography.headlineMedium.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            isAdvisor
+                ? 'CLASS ADVISOR ATTENDANCE MATRIX'
+                : 'FACULTY ATTENDANCE REPORT',
+            style: typography.headlineMedium
+                .copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         actions: [
@@ -2881,12 +3138,14 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline_rounded, color: colors.error, size: 20),
+                            Icon(Icons.error_outline_rounded,
+                                color: colors.error, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _errorMessage!,
-                                style: typography.bodySmall.copyWith(color: colors.error),
+                                style: typography.bodySmall
+                                    .copyWith(color: colors.error),
                               ),
                             ),
                           ],
@@ -2902,7 +3161,9 @@ class _FacultyAttendanceReportScreenState extends State<FacultyAttendanceReportS
                     if (_isLoadingReport)
                       Padding(
                         padding: const EdgeInsets.all(40.0),
-                        child: Center(child: CircularProgressIndicator(color: colors.primary)),
+                        child: Center(
+                            child: CircularProgressIndicator(
+                                color: colors.primary)),
                       )
                     else if (_viewMode == 0)
                       _buildClassSummaryView()
@@ -2963,7 +3224,8 @@ class _StudentDetailModalState extends State<_StudentDetailModal> {
 
   Future<void> _loadDetail() async {
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
       final detail = await facultyService.fetchStudentDetailReport(
         studentId: widget.studentId,
         subjectId: widget.subjectId,
@@ -2991,7 +3253,8 @@ class _StudentDetailModalState extends State<_StudentDetailModal> {
       ),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
         border: Border.all(color: colors.glassBorder),
       ),
       child: Column(
@@ -3007,11 +3270,11 @@ class _StudentDetailModalState extends State<_StudentDetailModal> {
             ),
           ),
           const SizedBox(height: 12),
-
           if (_loading)
             Padding(
               padding: const EdgeInsets.all(40.0),
-              child: Center(child: CircularProgressIndicator(color: colors.primary)),
+              child: Center(
+                  child: CircularProgressIndicator(color: colors.primary)),
             )
           else if (_error != null)
             Padding(
@@ -3042,13 +3305,15 @@ class _StudentDetailModalState extends State<_StudentDetailModal> {
                         ),
                         Text(
                           'Roll: ${_detail!.rollNumber} • ${_detail!.className}',
-                          style: typography.bodySmall.copyWith(color: colors.textMuted),
+                          style: typography.bodySmall
+                              .copyWith(color: colors.textMuted),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(AppRadius.small),
@@ -3066,28 +3331,29 @@ class _StudentDetailModalState extends State<_StudentDetailModal> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  _buildDetailMiniStat('Total', '${_detail!.total}', colors.textPrimary),
+                  _buildDetailMiniStat(
+                      'Total', '${_detail!.total}', colors.textPrimary),
                   const SizedBox(width: AppSpacing.xs),
-                  _buildDetailMiniStat('Present', '${_detail!.present}', colors.present),
+                  _buildDetailMiniStat(
+                      'Present', '${_detail!.present}', colors.present),
                   const SizedBox(width: AppSpacing.xs),
-                  _buildDetailMiniStat('Absent', '${_detail!.absent}', colors.absent),
+                  _buildDetailMiniStat(
+                      'Absent', '${_detail!.absent}', colors.absent),
                   const SizedBox(width: AppSpacing.xs),
                   _buildDetailMiniStat('OD', '${_detail!.od}', colors.od),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-
             Divider(height: 20, color: colors.border),
-
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 itemCount: _detail!.dateWise.length,
                 itemBuilder: (ctx, idx) {
                   final d = _detail!.dateWise[idx];

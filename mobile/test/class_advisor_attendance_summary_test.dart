@@ -11,7 +11,8 @@ import 'package:attendance_marker_mobile/utils/timezone_utils.dart';
 String formatDate(DateTime dt) =>
     '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
 
-class MockFacultyServiceForSummary extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForSummary extends ChangeNotifier
+    implements FacultyService {
   int fetchSummaryCallCount = 0;
   int? lastClassId;
   int? lastSubjectId;
@@ -20,7 +21,8 @@ class MockFacultyServiceForSummary extends ChangeNotifier implements FacultyServ
 
   FacultyClassSummaryModel? customSummaryResponse;
 
-  FacultyAuthorizedReportOptionsModel mockOptions = FacultyAuthorizedReportOptionsModel(
+  FacultyAuthorizedReportOptionsModel mockOptions =
+      FacultyAuthorizedReportOptionsModel(
     facultyId: 1,
     facultyName: 'Dr. Summary Advisor',
     isClassAdvisor: true,
@@ -88,7 +90,7 @@ class MockFacultyServiceForSummary extends ChangeNotifier implements FacultyServ
         fullName: 'Student 2',
         total: 13,
         present: 10, // Under COUNT_AS_PRESENT
-        purePresent: 9,  // Pure classroom attendance
+        purePresent: 9, // Pure classroom attendance
         absent: 3,
         od: 1,
         percentage: 76.92,
@@ -97,7 +99,8 @@ class MockFacultyServiceForSummary extends ChangeNotifier implements FacultyServ
   );
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     return mockOptions;
   }
 
@@ -140,7 +143,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Class Adviser Attendance Summary Model Tests', () {
-    test('FacultyClassSummaryModel correctly parses new aggregation fields and fallbacks', () {
+    test(
+        'FacultyClassSummaryModel correctly parses new aggregation fields and fallbacks',
+        () {
       final json = {
         'class_id': 4,
         'class_name': 'II Year CSE Cyber Security - Class 1',
@@ -207,7 +212,9 @@ void main() {
       expect(model.students[1].od, 1);
     });
 
-    test('FacultyClassSummaryModel gracefully falls back when total_students or total_marks are omitted', () {
+    test(
+        'FacultyClassSummaryModel gracefully falls back when total_students or total_marks are omitted',
+        () {
       final json = {
         'class_id': 4,
         'class_name': 'Legacy Class',
@@ -248,7 +255,8 @@ void main() {
   });
 
   group('Class Adviser Attendance Summary UI & Aggregation Tests', () {
-    testWidgets('1. Summary card renders explicit P (Marks), A (Marks), OD (Marks) and Students',
+    testWidgets(
+        '1. Summary card renders explicit P (Marks), A (Marks), OD (Marks) and Students',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
@@ -270,23 +278,46 @@ void main() {
       // Verify distinct labels and stat values: Periods, P (Marks), A (Marks), OD (Marks), Students
       expect(find.text('Periods'), findsOneWidget);
       expect(find.byKey(const Key('mini_stat_value_Periods')), findsOneWidget);
-      expect((tester.widget(find.byKey(const Key('mini_stat_value_Periods'))) as Text).data, '13');
+      expect(
+          (tester.widget(find.byKey(const Key('mini_stat_value_Periods')))
+                  as Text)
+              .data,
+          '13');
 
       expect(find.text('P (Marks)'), findsOneWidget);
-      expect(find.byKey(const Key('mini_stat_value_P (Marks)')), findsOneWidget);
-      expect((tester.widget(find.byKey(const Key('mini_stat_value_P (Marks)'))) as Text).data, '640');
+      expect(
+          find.byKey(const Key('mini_stat_value_P (Marks)')), findsOneWidget);
+      expect(
+          (tester.widget(find.byKey(const Key('mini_stat_value_P (Marks)')))
+                  as Text)
+              .data,
+          '640');
 
       expect(find.text('A (Marks)'), findsOneWidget);
-      expect(find.byKey(const Key('mini_stat_value_A (Marks)')), findsOneWidget);
-      expect((tester.widget(find.byKey(const Key('mini_stat_value_A (Marks)'))) as Text).data, '192');
+      expect(
+          find.byKey(const Key('mini_stat_value_A (Marks)')), findsOneWidget);
+      expect(
+          (tester.widget(find.byKey(const Key('mini_stat_value_A (Marks)')))
+                  as Text)
+              .data,
+          '192');
 
       expect(find.text('OD (Marks)'), findsOneWidget);
-      expect(find.byKey(const Key('mini_stat_value_OD (Marks)')), findsOneWidget);
-      expect((tester.widget(find.byKey(const Key('mini_stat_value_OD (Marks)'))) as Text).data, '1');
+      expect(
+          find.byKey(const Key('mini_stat_value_OD (Marks)')), findsOneWidget);
+      expect(
+          (tester.widget(find.byKey(const Key('mini_stat_value_OD (Marks)')))
+                  as Text)
+              .data,
+          '1');
 
       expect(find.text('Students'), findsOneWidget);
       expect(find.byKey(const Key('mini_stat_value_Students')), findsOneWidget);
-      expect((tester.widget(find.byKey(const Key('mini_stat_value_Students'))) as Text).data, '64');
+      expect(
+          (tester.widget(find.byKey(const Key('mini_stat_value_Students')))
+                  as Text)
+              .data,
+          '64');
 
       // Verify explanatory footnote distinguishing marks from student count
       expect(
@@ -303,7 +334,8 @@ void main() {
       expect(find.text('Roll: 25CS002 • P: 9 | A: 3 | OD: 1'), findsOneWidget);
     });
 
-    testWidgets('2. Date preset chips filter Tab 0 scope and invoke API with date bounds',
+    testWidgets(
+        '2. Date preset chips filter Tab 0 scope and invoke API with date bounds',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
@@ -333,7 +365,8 @@ void main() {
       await tester.tap(find.text('Yesterday'));
       await tester.pumpAndSettle();
 
-      final yesterdayStr = formatDate(TimezoneUtils.todayIst().subtract(const Duration(days: 1)));
+      final yesterdayStr = formatDate(
+          TimezoneUtils.todayIst().subtract(const Duration(days: 1)));
       expect(service.lastStartDate, yesterdayStr);
       expect(service.lastEndDate, yesterdayStr);
 
@@ -344,7 +377,8 @@ void main() {
       expect(service.lastEndDate, isNull);
     });
 
-    testWidgets('3. Sunday with no scheduled classes displays friendly message card',
+    testWidgets(
+        '3. Sunday with no scheduled classes displays friendly message card',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
@@ -364,7 +398,8 @@ void main() {
         percentage: 0.0,
         isSunday: true,
         hasScheduledClasses: false,
-        noClassMessage: 'No Classes on Sunday\nThere are no scheduled classes on Sunday. Enjoy your day off!',
+        noClassMessage:
+            'No Classes on Sunday\nThere are no scheduled classes on Sunday. Enjoy your day off!',
         students: [],
       );
 
@@ -373,7 +408,10 @@ void main() {
 
       // Verify Sunday message and icon
       expect(find.text('No Classes on Sunday'), findsOneWidget);
-      expect(find.text('There are no scheduled classes on Sunday. Enjoy your day off!'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled classes on Sunday. Enjoy your day off!'),
+          findsOneWidget);
       expect(find.byIcon(Icons.beach_access_rounded), findsOneWidget);
 
       // Ensure no raw/empty error message
@@ -388,7 +426,8 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       final service = MockFacultyServiceForSummary();
-      await tester.pumpWidget(createTestApp(service, theme: AppTheme.darkTheme));
+      await tester
+          .pumpWidget(createTestApp(service, theme: AppTheme.darkTheme));
       await tester.pumpAndSettle();
 
       // No rendering overflow or exceptions

@@ -17,17 +17,25 @@ void main() {
   }
 
   group('DailyScheduleCard Widget Tests', () {
-    testWidgets('Renders YOUR DAY card with all reference design elements', (WidgetTester tester) async {
+    testWidgets('Renders YOUR DAY card with all reference design elements',
+        (WidgetTester tester) async {
       final mockEntry = DateWiseEntryModel(
         date: '2026-10-14',
         periods: [
-          PeriodEntryModel(periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
-          PeriodEntryModel(periodNumber: 2, status: 'ABSENT', subjectCode: '19IT502'),
-          PeriodEntryModel(periodNumber: 3, status: 'ABSENT', subjectCode: '19IT503'),
-          PeriodEntryModel(periodNumber: 4, status: 'ABSENT', subjectCode: '19IT504'),
-          PeriodEntryModel(periodNumber: 5, status: 'ABSENT', subjectCode: '19IT505'),
-          PeriodEntryModel(periodNumber: 6, status: 'ABSENT', subjectCode: '19IT506'),
-          PeriodEntryModel(periodNumber: 7, status: 'ABSENT', subjectCode: '19IT507'),
+          PeriodEntryModel(
+              periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
+          PeriodEntryModel(
+              periodNumber: 2, status: 'ABSENT', subjectCode: '19IT502'),
+          PeriodEntryModel(
+              periodNumber: 3, status: 'ABSENT', subjectCode: '19IT503'),
+          PeriodEntryModel(
+              periodNumber: 4, status: 'ABSENT', subjectCode: '19IT504'),
+          PeriodEntryModel(
+              periodNumber: 5, status: 'ABSENT', subjectCode: '19IT505'),
+          PeriodEntryModel(
+              periodNumber: 6, status: 'ABSENT', subjectCode: '19IT506'),
+          PeriodEntryModel(
+              periodNumber: 7, status: 'ABSENT', subjectCode: '19IT507'),
         ],
         dailyResult: 'ABSENT',
       );
@@ -44,11 +52,14 @@ void main() {
       expect(find.text('Wed, 14 Oct'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
-          (w) => w is RichText && w.text.toPlainText().contains('You missed 7 classes today.'),
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains('You missed 7 classes today.'),
         ),
         findsOneWidget,
       );
-      expect(find.text('Schedule will update as classes proceed.'), findsOneWidget);
+      expect(find.text('Schedule will update as classes proceed.'),
+          findsOneWidget);
 
       // Verify YOUR DAY track header and period circles
       expect(find.text('YOUR DAY'), findsOneWidget);
@@ -81,11 +92,13 @@ void main() {
       );
     });
 
-    testWidgets('Explicitly passing showOverallToday: true renders target bar', (WidgetTester tester) async {
+    testWidgets('Explicitly passing showOverallToday: true renders target bar',
+        (WidgetTester tester) async {
       final mockEntry = DateWiseEntryModel(
         date: '2026-10-14',
         periods: [
-          PeriodEntryModel(periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
+          PeriodEntryModel(
+              periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
         ],
         dailyResult: 'ABSENT',
       );
@@ -108,17 +121,25 @@ void main() {
       );
     });
 
-    testWidgets('Tapping period in grid updates the featured card', (WidgetTester tester) async {
+    testWidgets('Tapping period in grid updates the featured card',
+        (WidgetTester tester) async {
       final mockEntry = DateWiseEntryModel(
         date: '2026-10-14',
         periods: [
-          PeriodEntryModel(periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
-          PeriodEntryModel(periodNumber: 2, status: 'PRESENT', subjectCode: '19IT502'),
-          PeriodEntryModel(periodNumber: 3, status: 'ABSENT', subjectCode: '19IT503'),
-          PeriodEntryModel(periodNumber: 4, status: 'ABSENT', subjectCode: '19IT504'),
-          PeriodEntryModel(periodNumber: 5, status: 'ABSENT', subjectCode: '19IT505'),
-          PeriodEntryModel(periodNumber: 6, status: 'ABSENT', subjectCode: '19IT506'),
-          PeriodEntryModel(periodNumber: 7, status: 'ABSENT', subjectCode: '19IT507'),
+          PeriodEntryModel(
+              periodNumber: 1, status: 'ABSENT', subjectCode: '19IT501'),
+          PeriodEntryModel(
+              periodNumber: 2, status: 'PRESENT', subjectCode: '19IT502'),
+          PeriodEntryModel(
+              periodNumber: 3, status: 'ABSENT', subjectCode: '19IT503'),
+          PeriodEntryModel(
+              periodNumber: 4, status: 'ABSENT', subjectCode: '19IT504'),
+          PeriodEntryModel(
+              periodNumber: 5, status: 'ABSENT', subjectCode: '19IT505'),
+          PeriodEntryModel(
+              periodNumber: 6, status: 'ABSENT', subjectCode: '19IT506'),
+          PeriodEntryModel(
+              periodNumber: 7, status: 'ABSENT', subjectCode: '19IT507'),
         ],
         dailyResult: 'PARTIAL',
       );
@@ -140,7 +161,9 @@ void main() {
       expect(find.text('Present'), findsWidgets);
     });
 
-    testWidgets('Resolves Monday true curriculum names and displays suitable colors with full legend', (WidgetTester tester) async {
+    testWidgets(
+        'Resolves Monday true curriculum names and displays suitable colors with full legend',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -149,8 +172,16 @@ void main() {
       final mondayEntry = DateWiseEntryModel(
         date: '2026-10-12',
         periods: [
-          PeriodEntryModel(periodNumber: 2, status: 'ABSENT', subjectCode: 'DMC', subjectName: 'Discrete Mathematics for Computing'),
-          PeriodEntryModel(periodNumber: 3, status: 'PRESENT', subjectCode: 'FDS LAB', subjectName: 'Foundations of Data Science Laboratory'),
+          PeriodEntryModel(
+              periodNumber: 2,
+              status: 'ABSENT',
+              subjectCode: 'DMC',
+              subjectName: 'Discrete Mathematics for Computing'),
+          PeriodEntryModel(
+              periodNumber: 3,
+              status: 'PRESENT',
+              subjectCode: 'FDS LAB',
+              subjectName: 'Foundations of Data Science Laboratory'),
         ],
         dailyResult: 'PARTIAL',
       );
@@ -166,7 +197,9 @@ void main() {
       // 1. Verify headline
       expect(
         find.byWidgetPredicate(
-          (w) => w is RichText && w.text.toPlainText().contains('You missed 1 class today.'),
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains('You missed 1 class today.'),
         ),
         findsOneWidget,
       );
@@ -205,7 +238,9 @@ void main() {
       expect(find.text('Foundations of Data Science Laboratory'), findsWidgets);
     });
 
-    testWidgets('Unrecorded day renders canonical No Record pending state without fake absent records', (WidgetTester tester) async {
+    testWidgets(
+        'Unrecorded day renders canonical No Record pending state without fake absent records',
+        (WidgetTester tester) async {
       await tester.pumpWidget(wrapWidget(
         DailyScheduleCard(
           entry: null,
@@ -218,11 +253,14 @@ void main() {
       // Verify headline does not say "You missed 7 classes"
       expect(
         find.byWidgetPredicate(
-          (w) => w is RichText && w.text.toPlainText().contains('No attendance recorded today.'),
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains('No attendance recorded today.'),
         ),
         findsOneWidget,
       );
-      expect(find.text('Schedule will update as classes proceed.'), findsOneWidget);
+      expect(find.text('Schedule will update as classes proceed.'),
+          findsOneWidget);
 
       // Verify bottom bar is NOT rendered by default
       expect(find.text('Overall today'), findsNothing);

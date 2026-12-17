@@ -1,7 +1,10 @@
 import json
 import io
 import os
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
 
 try:

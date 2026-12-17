@@ -5,7 +5,9 @@ import 'package:attendance_marker_mobile/faculty/widgets/faculty_calendar_theme.
 
 void main() {
   group('Faculty & Staff Calendar Neutral Gray Highlight Tests', () {
-    testWidgets('Light Theme: selected date is neutral gray #E6E0D9 and in-range is lighter gray #EFE9E2', (tester) async {
+    testWidgets(
+        'Light Theme: selected date is neutral gray #E6E0D9 and in-range is lighter gray #EFE9E2',
+        (tester) async {
       late BuildContext capturedContext;
 
       await tester.pumpWidget(
@@ -29,7 +31,8 @@ void main() {
       final datePickerTheme = themeData.datePickerTheme;
 
       // Verify selected day background is neutral gray #E6E0D9
-      final selectedDayBg = datePickerTheme.dayBackgroundColor?.resolve({WidgetState.selected});
+      final selectedDayBg =
+          datePickerTheme.dayBackgroundColor?.resolve({WidgetState.selected});
       expect(selectedDayBg, equals(const Color(0xFFE6E0D9)));
 
       // Verify unselected day background is null (transparent)
@@ -37,21 +40,28 @@ void main() {
       expect(unselectedDayBg, isNull);
 
       // Verify selected day text is readable dark espresso #22150F
-      final selectedDayFg = datePickerTheme.dayForegroundColor?.resolve({WidgetState.selected});
+      final selectedDayFg =
+          datePickerTheme.dayForegroundColor?.resolve({WidgetState.selected});
       expect(selectedDayFg, equals(const Color(0xFF22150F)));
 
       // Verify in-range background is a lighter neutral gray
-      expect(datePickerTheme.rangeSelectionBackgroundColor, equals(const Color(0xFFEFE9E2)));
+      expect(datePickerTheme.rangeSelectionBackgroundColor,
+          equals(const Color(0xFFEFE9E2)));
 
       // Verify today border is distinct outline
-      expect(datePickerTheme.todayBorder?.color, equals(const Color(0xFF75665A)));
+      expect(
+          datePickerTheme.todayBorder?.color, equals(const Color(0xFF75665A)));
 
       // Verify header colors match theme
-      expect(datePickerTheme.rangePickerHeaderForegroundColor, equals(const Color(0xFF22150F)));
-      expect(datePickerTheme.rangePickerHeaderBackgroundColor, equals(const Color(0xFFF6F1EA)));
+      expect(datePickerTheme.rangePickerHeaderForegroundColor,
+          equals(const Color(0xFF22150F)));
+      expect(datePickerTheme.rangePickerHeaderBackgroundColor,
+          equals(const Color(0xFFF6F1EA)));
     });
 
-    testWidgets('Dark Theme: selected date is accessible slate gray #4A4856 and in-range is #594A4856', (tester) async {
+    testWidgets(
+        'Dark Theme: selected date is accessible slate gray #4A4856 and in-range is #594A4856',
+        (tester) async {
       late BuildContext capturedContext;
 
       await tester.pumpWidget(
@@ -75,25 +85,33 @@ void main() {
       final datePickerTheme = themeData.datePickerTheme;
 
       // Verify selected day background in dark mode is slate gray #4A4856
-      final selectedDayBg = datePickerTheme.dayBackgroundColor?.resolve({WidgetState.selected});
+      final selectedDayBg =
+          datePickerTheme.dayBackgroundColor?.resolve({WidgetState.selected});
       expect(selectedDayBg, equals(const Color(0xFF4A4856)));
 
       // Verify selected day text is luminous pearl cream #F7F5EE
-      final selectedDayFg = datePickerTheme.dayForegroundColor?.resolve({WidgetState.selected});
+      final selectedDayFg =
+          datePickerTheme.dayForegroundColor?.resolve({WidgetState.selected});
       expect(selectedDayFg, equals(const Color(0xFFF7F5EE)));
 
       // Verify in-range background in dark mode
-      expect(datePickerTheme.rangeSelectionBackgroundColor, equals(const Color(0x594A4856)));
+      expect(datePickerTheme.rangeSelectionBackgroundColor,
+          equals(const Color(0x594A4856)));
 
       // Verify today border in dark mode
-      expect(datePickerTheme.todayBorder?.color, equals(const Color(0xFFC5BDD3)));
+      expect(
+          datePickerTheme.todayBorder?.color, equals(const Color(0xFFC5BDD3)));
 
       // Verify header colors
-      expect(datePickerTheme.rangePickerHeaderForegroundColor, equals(const Color(0xFFF7F5EE)));
-      expect(datePickerTheme.rangePickerHeaderBackgroundColor, equals(const Color(0xFF0D0C13)));
+      expect(datePickerTheme.rangePickerHeaderForegroundColor,
+          equals(const Color(0xFFF7F5EE)));
+      expect(datePickerTheme.rangePickerHeaderBackgroundColor,
+          equals(const Color(0xFF0D0C13)));
     });
 
-    testWidgets('showDateRangePicker renders cleanly with neutral gray theme and allows range selection', (tester) async {
+    testWidgets(
+        'showDateRangePicker renders cleanly with neutral gray theme and allows range selection',
+        (tester) async {
       DateTimeRange? pickedRange;
 
       await tester.pumpWidget(
@@ -112,7 +130,8 @@ void main() {
                       ),
                       firstDate: DateTime(2020, 1, 1),
                       lastDate: DateTime(2035, 12, 31),
-                      builder: (ctx, child) => buildFacultyDatePickerTheme(ctx, child!),
+                      builder: (ctx, child) =>
+                          buildFacultyDatePickerTheme(ctx, child!),
                     );
                   },
                   child: const Text('Open Range Picker'),
@@ -140,7 +159,9 @@ void main() {
       expect(pickedRange!.end, equals(DateTime(2026, 10, 20)));
     });
 
-    testWidgets('showDatePicker renders single date picker with neutral gray theme and allows selection', (tester) async {
+    testWidgets(
+        'showDatePicker renders single date picker with neutral gray theme and allows selection',
+        (tester) async {
       DateTime? pickedDate;
 
       await tester.pumpWidget(
@@ -156,7 +177,8 @@ void main() {
                       initialDate: DateTime(2026, 10, 14),
                       firstDate: DateTime(2020, 1, 1),
                       lastDate: DateTime(2035, 12, 31),
-                      builder: (ctx, child) => buildFacultyDatePickerTheme(ctx, child!),
+                      builder: (ctx, child) =>
+                          buildFacultyDatePickerTheme(ctx, child!),
                     );
                   },
                   child: const Text('Open Date Picker'),

@@ -16,17 +16,20 @@ class MockFacultyService extends FacultyService {
   });
 
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return mockAvailable;
   }
 
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     return mockPast;
   }
 }
 
-List<ClassAdvisorPeriodItem> _createSamplePeriods(String date, String dayOfWeek) {
+List<ClassAdvisorPeriodItem> _createSamplePeriods(
+    String date, String dayOfWeek) {
   return [
     ClassAdvisorPeriodItem(
       timetableEntryId: 101,
@@ -166,7 +169,8 @@ void main() {
 
   final mockAvailable = ClassAdvisorAvailablePeriodsResponse(
     isClassAdvisor: true,
-    advisedClass: AdvisedClassInfo(id: 1, name: 'CSE - A', academicYear: '2025-2026', gradeLevel: 'IV'),
+    advisedClass: AdvisedClassInfo(
+        id: 1, name: 'CSE - A', academicYear: '2025-2026', gradeLevel: 'IV'),
     todayDate: '2026-10-18',
     todayDay: 'Sunday',
     yesterdayDate: '2026-10-17',
@@ -179,7 +183,8 @@ void main() {
 
   final mockPast = ClassAdvisorPeriodsForDateResponse(
     isClassAdvisor: true,
-    advisedClass: AdvisedClassInfo(id: 1, name: 'CSE - A', academicYear: '2025-2026', gradeLevel: 'IV'),
+    advisedClass: AdvisedClassInfo(
+        id: 1, name: 'CSE - A', academicYear: '2025-2026', gradeLevel: 'IV'),
     date: '2026-10-16',
     dayOfWeek: 'Friday',
     isToday: false,
@@ -188,7 +193,8 @@ void main() {
   );
 
   group('Faculty / Class Advisor Lunch Break Card Removal & Layout Tests', () {
-    testWidgets('Today & Yesterday views do NOT render the Lunch Break card on Samsung Galaxy S24',
+    testWidgets(
+        'Today & Yesterday views do NOT render the Lunch Break card on Samsung Galaxy S24',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -221,7 +227,8 @@ void main() {
       // 1. Confirm that the unwanted Lunch Break card is NOT found anywhere
       expect(find.text('Lunch Break (12:50 PM – 01:40 PM)'), findsNothing);
       expect(
-        find.textContaining('Institutional College Break — Strictly excluded from attendance marking'),
+        find.textContaining(
+            'Institutional College Break — Strictly excluded from attendance marking'),
         findsNothing,
       );
       expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
@@ -229,8 +236,10 @@ void main() {
       // 2. Confirm legitimate teaching sessions and periods remain present
       expect(find.text('MORNING SESSION (P1 – P4)'), findsOneWidget);
       expect(find.text('Cyber Forensics (CF)'), findsOneWidget); // P1
-      expect(find.text('Artificial Intelligence & Machine Learning (AIML)'), findsOneWidget); // P2
-      expect(find.textContaining('Short Break'), findsNothing); // All breaks removed across project
+      expect(find.text('Artificial Intelligence & Machine Learning (AIML)'),
+          findsOneWidget); // P2
+      expect(find.textContaining('Short Break'),
+          findsNothing); // All breaks removed across project
       expect(find.text('AFTERNOON SESSION (P5 – P7)'), findsOneWidget);
       expect(find.text('Cloud Computing (CC)'), findsOneWidget); // P5
 
@@ -246,7 +255,8 @@ void main() {
 
       expect(find.text('Lunch Break (12:50 PM – 01:40 PM)'), findsNothing);
       expect(
-        find.textContaining('Institutional College Break — Strictly excluded from attendance marking'),
+        find.textContaining(
+            'Institutional College Break — Strictly excluded from attendance marking'),
         findsNothing,
       );
       expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
@@ -255,7 +265,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Past Dates view does NOT render the Lunch Break card in Dark Theme',
+    testWidgets(
+        'Past Dates view does NOT render the Lunch Break card in Dark Theme',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -294,7 +305,8 @@ void main() {
       // Confirm that the Lunch Break card is NOT found in Past Dates view either
       expect(find.text('Lunch Break (12:50 PM – 01:40 PM)'), findsNothing);
       expect(
-        find.textContaining('Institutional College Break — Strictly excluded from attendance marking'),
+        find.textContaining(
+            'Institutional College Break — Strictly excluded from attendance marking'),
         findsNothing,
       );
       expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
@@ -308,7 +320,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    test('Data model & business rule preservation: Teaching periods exclude lunch break', () {
+    test(
+        'Data model & business rule preservation: Teaching periods exclude lunch break',
+        () {
       final samplePeriods = [
         ClassAdvisorPeriodItem.fromJson({
           'timetable_entry_id': 1,

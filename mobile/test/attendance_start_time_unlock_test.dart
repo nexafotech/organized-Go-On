@@ -22,7 +22,8 @@ class MockFacultyServiceForStartTimeUnlock extends FacultyService {
   }
 
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return mockAdvisorPeriods;
   }
 }
@@ -31,7 +32,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Faculty & Class Adviser Attendance Start Time Unlock Tests', () {
-    testWidgets('Faculty Attendance Screen: Period 5 displays "Attendance opens at 1:40 PM" when LOCKED',
+    testWidgets(
+        'Faculty Attendance Screen: Period 5 displays "Attendance opens at 1:40 PM" when LOCKED',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -104,7 +106,8 @@ void main() {
       // 1. Verify period header and subject name
       expect(find.text('P5'), findsOneWidget);
       expect(find.textContaining('1:40 PM'), findsWidgets);
-      expect(find.text('Engineering Secure Software Systems (ESSS)'), findsOneWidget);
+      expect(find.text('Engineering Secure Software Systems (ESSS)'),
+          findsOneWidget);
 
       // 2. Verify LOCKED status pill
       expect(find.text('LOCKED'), findsOneWidget);
@@ -118,7 +121,8 @@ void main() {
       expect(find.text('MARK ATTENDANCE'), findsNothing);
     });
 
-    testWidgets('Faculty Attendance Screen: Period 5 becomes AVAILABLE with MARK ATTENDANCE at 1:40 PM',
+    testWidgets(
+        'Faculty Attendance Screen: Period 5 becomes AVAILABLE with MARK ATTENDANCE at 1:40 PM',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -198,7 +202,8 @@ void main() {
       expect(find.text('MARK ATTENDANCE'), findsOneWidget);
     });
 
-    testWidgets('Class Advisor Portal: Period 5 displays "Attendance opens at 1:40 PM" when locked',
+    testWidgets(
+        'Class Advisor Portal: Period 5 displays "Attendance opens at 1:40 PM" when locked',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -209,7 +214,11 @@ void main() {
 
       final mockAdvisor = ClassAdvisorAvailablePeriodsResponse(
         isClassAdvisor: true,
-        advisedClass: AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2', academicYear: '2025-2026', gradeLevel: 'III'),
+        advisedClass: AdvisedClassInfo(
+            id: 2,
+            name: 'III Year CSE Cyber Security - Class 2',
+            academicYear: '2025-2026',
+            gradeLevel: 'III'),
         todayDate: '2026-10-19',
         todayDay: 'Monday',
         yesterdayDate: '2026-10-18',
@@ -272,7 +281,8 @@ void main() {
       expect(find.text('RECORD ATTENDANCE'), findsNothing);
     });
 
-    testWidgets('Class Advisor Portal: Period 5 renders RECORD ATTENDANCE when AVAILABLE at start time',
+    testWidgets(
+        'Class Advisor Portal: Period 5 renders RECORD ATTENDANCE when AVAILABLE at start time',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -283,7 +293,11 @@ void main() {
 
       final mockAdvisor = ClassAdvisorAvailablePeriodsResponse(
         isClassAdvisor: true,
-        advisedClass: AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2', academicYear: '2025-2026', gradeLevel: 'III'),
+        advisedClass: AdvisedClassInfo(
+            id: 2,
+            name: 'III Year CSE Cyber Security - Class 2',
+            academicYear: '2025-2026',
+            gradeLevel: 'III'),
         todayDate: '2026-10-19',
         todayDay: 'Monday',
         yesterdayDate: '2026-10-18',

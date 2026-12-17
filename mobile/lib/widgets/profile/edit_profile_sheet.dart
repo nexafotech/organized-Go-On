@@ -32,7 +32,8 @@ class EditProfileSheet extends StatefulWidget {
         context: context,
         builder: (ctx) => Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: EditProfileSheet(
             summary: summary,
             studentService: studentService,
@@ -127,19 +128,22 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 20),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
                     'Profile details updated successfully!',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, color: Colors.white),
                   ),
                 ),
               ],
             ),
             backgroundColor: const Color(0xFF0B7A55),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
             duration: const Duration(seconds: 3),
           ),
@@ -154,7 +158,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorMessage = e is ApiException ? e.message : 'Failed to update profile. Please try again.';
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'Failed to update profile. Please try again.';
       });
     }
   }
@@ -174,9 +180,11 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         maxWidth: 640,
         maxHeight: maxHeight,
       ),
-      margin: isDesktop ? EdgeInsets.zero : EdgeInsets.only(bottom: bottomInset),
+      margin:
+          isDesktop ? EdgeInsets.zero : EdgeInsets.only(bottom: bottomInset),
       decoration: BoxDecoration(
-        color: colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
+        color:
+            colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
         borderRadius: isDesktop
             ? BorderRadius.circular(28)
             : const BorderRadius.vertical(top: Radius.circular(28)),
@@ -186,7 +194,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0x242B1A13),
+            color: colors.isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0x242B1A13),
             blurRadius: 28,
             offset: const Offset(0, -6),
           ),
@@ -225,7 +235,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                           color: colors.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.manage_accounts_rounded, color: colors.primary, size: 22),
+                        child: Icon(Icons.manage_accounts_rounded,
+                            color: colors.primary, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -257,7 +268,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: colors.textSecondary, size: 22),
+                  icon: Icon(Icons.close_rounded,
+                      color: colors.textSecondary, size: 22),
                   tooltip: 'Close',
                 ),
               ],
@@ -306,7 +318,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                     decoration: BoxDecoration(
                                       color: colors.primary,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: colors.surface, width: 2),
+                                      border: Border.all(
+                                          color: colors.surface, width: 2),
                                     ),
                                     child: Icon(
                                       Icons.palette_rounded,
@@ -343,15 +356,25 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: colors.primary,
-                                    side: BorderSide(color: colors.primary.withValues(alpha: 0.45)),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    side: BorderSide(
+                                        color: colors.primary
+                                            .withValues(alpha: 0.45)),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(16)),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 9),
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: _handleChooseAvatar,
-                                  icon: const Icon(Icons.palette_outlined, size: 14),
-                                  label: const Text('Change Avatar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                  icon: const Icon(Icons.palette_outlined,
+                                      size: 14),
+                                  label: const Text('Change Avatar',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700)),
                                 ),
                               ],
                             ),
@@ -365,7 +388,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                     // Section: Editable Personal Information
                     Row(
                       children: [
-                        Icon(Icons.person_rounded, size: 18, color: colors.primary),
+                        Icon(Icons.person_rounded,
+                            size: 18, color: colors.primary),
                         const SizedBox(width: 8),
                         Text(
                           'Personal Details',
@@ -412,7 +436,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                       validator: (val) {
                         if (val != null && val.trim().isNotEmpty) {
                           final email = val.trim();
-                          final emailRegExp = RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$');
+                          final emailRegExp =
+                              RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$');
                           if (!emailRegExp.hasMatch(email)) {
                             return 'Please enter a valid email address';
                           }
@@ -433,7 +458,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                       typography: typography,
                       validator: (val) {
                         if (val != null && val.trim().isNotEmpty) {
-                          final clean = val.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
+                          final clean =
+                              val.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
                           if (clean.length < 7 || clean.length > 15) {
                             return 'Please enter a valid contact number';
                           }
@@ -459,7 +485,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.lock_outline_rounded, size: 16, color: colors.textSecondary),
+                              Icon(Icons.lock_outline_rounded,
+                                  size: 16, color: colors.textSecondary),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -472,7 +499,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: colors.surface,
                                   borderRadius: BorderRadius.circular(6),
@@ -514,7 +542,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                           _buildReadOnlyRow(
                             label: 'Academic Semester',
                             value: widget.summary.semester != null
-                                ? (widget.summary.semester!.toLowerCase().contains('semester')
+                                ? (widget.summary.semester!
+                                        .toLowerCase()
+                                        .contains('semester')
                                     ? widget.summary.semester!
                                     : 'Semester ${widget.summary.semester}')
                                 : 'Semester 1',
@@ -528,15 +558,18 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
                           color: colors.error.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+                          border: Border.all(
+                              color: colors.error.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline_rounded, color: colors.error, size: 18),
+                            Icon(Icons.error_outline_rounded,
+                                color: colors.error, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -565,10 +598,14 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                               foregroundColor: colors.textPrimary,
                               side: BorderSide(color: colors.border),
                               padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
                             ),
-                            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                            onPressed: _isSaving
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            child: const Text('Cancel',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -626,7 +663,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
             hintText: hint,
             hintStyle: typography.bodyMedium.copyWith(color: colors.textMuted),
             prefixIcon: Icon(icon, size: 20, color: colors.textSecondary),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(color: colors.border),

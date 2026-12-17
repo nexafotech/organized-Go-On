@@ -17,12 +17,18 @@ class MockAuth extends ChangeNotifier implements AuthService {
     role: 'FACULTY',
     isActive: true,
   );
-  @override UserModel? get currentUser => _user;
-  @override bool get isAuthenticated => true;
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override Future<void> logout() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  UserModel? get currentUser => _user;
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  Future<void> logout() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class MockFaculty extends ChangeNotifier implements FacultyService {
@@ -37,16 +43,38 @@ class MockFaculty extends ChangeNotifier implements FacultyService {
   bool loadDashboardDataCalled = false;
   bool fetchScheduleCalled = false;
 
-  @override List<FacultyScheduleItem> get schedule => _schedule;
-  @override ActiveClassSlot? get activeSlot => _activeSlot;
-  @override bool get hasActiveSlot => _hasActiveSlot;
-  @override int? get activeSessionId => _activeSessionId;
-  @override String? get activeSessionStatus => _activeSessionStatus;
-  @override List<RosterStudentModel> get roster => _roster;
-  @override bool get isLoading => _isLoading;
-  @override String? get errorMessage => _errorMessage;
-  @override bool get isClassAdvisor => false;
-  @override AdvisedClassInfo? get advisedClass => null;
+  @override
+  List<FacultyScheduleItem> get schedule => _schedule;
+  @override
+  ActiveClassSlot? get activeSlot => _activeSlot;
+  @override
+  bool get hasActiveSlot => _hasActiveSlot;
+  @override
+  int? get activeSessionId => _activeSessionId;
+  @override
+  String? get activeSessionStatus => _activeSessionStatus;
+  @override
+  List<RosterStudentModel> get roster => _roster;
+  @override
+  bool get isLoading => _isLoading;
+  @override
+  String? get errorMessage => _errorMessage;
+  @override
+  bool get isClassAdvisor => false;
+  @override
+  AdvisedClassInfo? get advisedClass => null;
+  @override
+  bool get isScheduleLoading => false;
+  @override
+  String? get scheduleErrorMessage => _errorMessage;
+  @override
+  bool get isClassAdvisorScheduleLoading => false;
+  @override
+  String? get classAdvisorScheduleErrorMessage => null;
+  @override
+  List<FacultyScheduleItem> get classAdvisorSchedule => [];
+  @override
+  String? get classAdvisorClassName => null;
 
   @override
   Future<void> loadDashboardData() async {
@@ -60,8 +88,10 @@ class MockFaculty extends ChangeNotifier implements FacultyService {
     notifyListeners();
   }
 
-  @override Future<void> checkActiveClassSlot() async {}
-  @override Future<void> checkActiveSession() async {}
+  @override
+  Future<void> checkActiveClassSlot() async {}
+  @override
+  Future<void> checkActiveSession() async {}
 
   @override
   Future<AvailablePeriodsResponse> fetchAvailableAttendancePeriods() async {
@@ -94,11 +124,14 @@ class MockFaculty extends ChangeNotifier implements FacultyService {
     );
   }
 
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
-  test('Safe Map casting unit test in AvailablePeriodsResponse and FacultyAttendanceRosterResponse', () {
+  test(
+      'Safe Map casting unit test in AvailablePeriodsResponse and FacultyAttendanceRosterResponse',
+      () {
     // Simulating dynamic Map from jsonDecode where nested maps are typed as Map<dynamic, dynamic>
     final dynamic rawPeriodsData = <dynamic, dynamic>{
       'today_date': '2026-09-30',
@@ -146,7 +179,8 @@ void main() {
       ],
     };
 
-    final periodsParsed = AvailablePeriodsResponse.fromJson(Map<String, dynamic>.from(rawPeriodsData));
+    final periodsParsed = AvailablePeriodsResponse.fromJson(
+        Map<String, dynamic>.from(rawPeriodsData));
     expect(periodsParsed.todayPeriods.length, 1);
     expect(periodsParsed.todayPeriods.first.subjectCode, 'SEC01');
     expect(periodsParsed.yesterdayPeriods.length, 1);
@@ -180,12 +214,15 @@ void main() {
       ],
     };
 
-    final rosterParsed = FacultyAttendanceRosterResponse.fromJson(Map<String, dynamic>.from(rawRosterData));
+    final rosterParsed = FacultyAttendanceRosterResponse.fromJson(
+        Map<String, dynamic>.from(rawRosterData));
     expect(rosterParsed.roster.length, 1);
     expect(rosterParsed.roster.first.fullName, 'Alice Johnson');
   });
 
-  testWidgets('Faculty Dashboard with attendance data loaded and smooth tab switching', (tester) async {
+  testWidgets(
+      'Faculty Dashboard with attendance data loaded and smooth tab switching',
+      (tester) async {
     final mockAuth = MockAuth();
     final mockFaculty = MockFaculty();
 
@@ -236,7 +273,9 @@ void main() {
     expect(find.text('Faculty Dashboard'), findsOneWidget);
   });
 
-  testWidgets('Faculty Dashboard loading state renders spinner and does not blank screen', (tester) async {
+  testWidgets(
+      'Faculty Dashboard loading state renders spinner and does not blank screen',
+      (tester) async {
     final mockAuth = MockAuth();
     final mockFaculty = MockFaculty();
     mockFaculty._isLoading = true;
@@ -260,7 +299,9 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsWidgets);
   });
 
-  testWidgets('Faculty Dashboard when APIs fail does not blank and shows error/retry', (tester) async {
+  testWidgets(
+      'Faculty Dashboard when APIs fail does not blank and shows error/retry',
+      (tester) async {
     final mockAuth = MockAuth();
     final mockFaculty = MockFaculty();
     mockFaculty._errorMessage = 'Unable to reach server';
@@ -284,8 +325,7 @@ void main() {
     expect(find.text('Faculty Dashboard'), findsOneWidget);
     // Should still show header with faculty identity
     expect(find.text('Shankar'), findsOneWidget);
-    expect(find.text('Schedule Data Unavailable'), findsOneWidget);
-    expect(find.text('Unable to reach server'), findsOneWidget);
+    expect(find.text('Unable to Connect'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Retry'), findsOneWidget);
 
     // Tap retry
@@ -294,7 +334,9 @@ void main() {
     expect(mockFaculty.loadDashboardDataCalled, isTrue);
   });
 
-  testWidgets('Faculty Timetable tab shows error and retry button when timetable fails to load', (tester) async {
+  testWidgets(
+      'Faculty Timetable tab shows error and retry button when timetable fails to load',
+      (tester) async {
     final mockAuth = MockAuth();
     final mockFaculty = MockFaculty();
     mockFaculty._errorMessage = 'Connection timeout';
@@ -318,12 +360,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Faculty Timetable'), findsOneWidget);
-    expect(find.text('Timetable Unavailable'), findsOneWidget);
-    expect(find.text('Connection timeout'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Retry'), findsOneWidget);
+    expect(find.text('Unable to Connect'), findsWidgets);
+    expect(find.text('Retry'), findsWidgets);
 
     // Tap retry in timetable tab
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Retry'));
+    await tester.tap(find.text('Retry').last);
     await tester.pump();
     expect(mockFaculty.fetchScheduleCalled, isTrue);
   });

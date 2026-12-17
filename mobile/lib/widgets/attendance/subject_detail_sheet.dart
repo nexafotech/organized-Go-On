@@ -24,7 +24,8 @@ class SubjectDetailSheet extends StatelessWidget {
     return colors.absent;
   }
 
-  Widget _buildStatBox(String label, String value, Color color, AppColors colors) {
+  Widget _buildStatBox(
+      String label, String value, Color color, AppColors colors) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -67,7 +68,8 @@ class SubjectDetailSheet extends StatelessWidget {
     return ClipRRect(
       borderRadius: AppRadius.sheetBorder,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: AppGlass.blurSheet, sigmaY: AppGlass.blurSheet),
+        filter: ImageFilter.blur(
+            sigmaX: AppGlass.blurSheet, sigmaY: AppGlass.blurSheet),
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
@@ -95,107 +97,111 @@ class SubjectDetailSheet extends StatelessWidget {
                   ),
                 ),
               ),
-          const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.md),
 
-          // Subject Name and Code
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      subject.subjectName,
+              // Subject Name and Code
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          subject.subjectName,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Code: ${subject.subjectCode}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: pctColor.withValues(alpha: 0.15),
+                      borderRadius: AppRadius.pillBorder,
+                      border: Border.all(color: pctColor, width: 1.2),
+                    ),
+                    child: Text(
+                      '${subject.percentage.toStringAsFixed(1)}%',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: pctColor,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Code: ${subject.subjectCode}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w500,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Progress bar
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (subject.percentage / 100.0).clamp(0.0, 1.0),
+                  minHeight: 8,
+                  backgroundColor: colors.surfaceElevated,
+                  valueColor: AlwaysStoppedAnimation<Color>(pctColor),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              // Stats row
+              Row(
+                children: [
+                  _buildStatBox(
+                      'Total', '${subject.total}', colors.textPrimary, colors),
+                  const SizedBox(width: 8),
+                  _buildStatBox(
+                      'Present', '${subject.present}', colors.present, colors),
+                  const SizedBox(width: 8),
+                  _buildStatBox(
+                      'Absent', '${subject.absent}', colors.absent, colors),
+                  const SizedBox(width: 8),
+                  _buildStatBox('OD', '${subject.od}', colors.od, colors),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Note on policy
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                decoration: BoxDecoration(
+                  color: colors.glassSurfaceSubtle,
+                  borderRadius: AppRadius.mediumBorder,
+                  border: Border.all(color: colors.glassBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.rule_rounded, size: 18, color: colors.textMuted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Subject attendance is calculated strictly per period. OD periods are counted as present.',
+                        style: TextStyle(fontSize: 11, color: colors.textMuted),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: pctColor.withValues(alpha: 0.15),
-                  borderRadius: AppRadius.pillBorder,
-                  border: Border.all(color: pctColor, width: 1.2),
-                ),
-                child: Text(
-                  '${subject.percentage.toStringAsFixed(1)}%',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: pctColor,
-                  ),
-                ),
-              ),
+              const SizedBox(height: AppSpacing.md),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (subject.percentage / 100.0).clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: colors.surfaceElevated,
-              valueColor: AlwaysStoppedAnimation<Color>(pctColor),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Stats row
-          Row(
-            children: [
-              _buildStatBox('Total', '${subject.total}', colors.textPrimary, colors),
-              const SizedBox(width: 8),
-              _buildStatBox('Present', '${subject.present}', colors.present, colors),
-              const SizedBox(width: 8),
-              _buildStatBox('Absent', '${subject.absent}', colors.absent, colors),
-              const SizedBox(width: 8),
-              _buildStatBox('OD', '${subject.od}', colors.od, colors),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Note on policy
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
-            decoration: BoxDecoration(
-              color: colors.glassSurfaceSubtle,
-              borderRadius: AppRadius.mediumBorder,
-              border: Border.all(color: colors.glassBorder),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.rule_rounded, size: 18, color: colors.textMuted),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Subject attendance is calculated strictly per period. OD periods are counted as present.',
-                    style: TextStyle(fontSize: 11, color: colors.textMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-        ],
-      ),
-    ),
+        ),
       ),
     );
   }

@@ -16,13 +16,16 @@ void main() {
   });
 
   group('Theme Consistency & Instant Switching Tests', () {
-    testWidgets('1. Cold launch with light theme saved renders light canvas without black flash', (tester) async {
+    testWidgets(
+        '1. Cold launch with light theme saved renders light canvas without black flash',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'pref_theme_mode': 'light'});
       final prefs = AppPreferencesService();
       final saved = await prefs.getThemeMode();
       expect(saved, equals('light'));
 
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<ThemeService>.value(
@@ -34,7 +37,9 @@ void main() {
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
                 themeMode: ts.themeMode,
-                color: isDark ? AppColors.dark.background : AppColors.light.background,
+                color: isDark
+                    ? AppColors.dark.background
+                    : AppColors.light.background,
                 themeAnimationDuration: Duration.zero,
                 home: const AppScaffold(
                   body: Center(child: Text('Content')),
@@ -50,20 +55,26 @@ void main() {
       expect(scaffold.backgroundColor, equals(AppColors.light.background));
 
       // Verify AnnotatedRegion SystemUiOverlayStyle matches light theme
-      final annotatedRegion = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      final annotatedRegion =
+          tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
         find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
       );
-      expect(annotatedRegion.value.systemNavigationBarColor, equals(AppColors.light.background));
-      expect(annotatedRegion.value.statusBarIconBrightness, equals(Brightness.dark));
+      expect(annotatedRegion.value.systemNavigationBarColor,
+          equals(AppColors.light.background));
+      expect(annotatedRegion.value.statusBarIconBrightness,
+          equals(Brightness.dark));
     });
 
-    testWidgets('2. Cold launch with dark theme saved renders dark canvas immediately', (tester) async {
+    testWidgets(
+        '2. Cold launch with dark theme saved renders dark canvas immediately',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'pref_theme_mode': 'dark'});
       final prefs = AppPreferencesService();
       final saved = await prefs.getThemeMode();
       expect(saved, equals('dark'));
 
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: ThemeMode.dark);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: ThemeMode.dark);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<ThemeService>.value(
@@ -75,7 +86,9 @@ void main() {
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
                 themeMode: ts.themeMode,
-                color: isDark ? AppColors.dark.background : AppColors.light.background,
+                color: isDark
+                    ? AppColors.dark.background
+                    : AppColors.light.background,
                 themeAnimationDuration: Duration.zero,
                 home: const AppScaffold(
                   body: Center(child: Text('Content')),
@@ -91,14 +104,19 @@ void main() {
       expect(scaffold.backgroundColor, equals(AppColors.dark.background));
 
       // Verify AnnotatedRegion SystemUiOverlayStyle matches dark theme
-      final annotatedRegion = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      final annotatedRegion =
+          tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
         find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
       );
-      expect(annotatedRegion.value.systemNavigationBarColor, equals(AppColors.dark.background));
-      expect(annotatedRegion.value.statusBarIconBrightness, equals(Brightness.light));
+      expect(annotatedRegion.value.systemNavigationBarColor,
+          equals(AppColors.dark.background));
+      expect(annotatedRegion.value.statusBarIconBrightness,
+          equals(Brightness.light));
     });
 
-    testWidgets('3. Rapid repeated light-to-dark-to-light switching updates atomically in 1 frame', (tester) async {
+    testWidgets(
+        '3. Rapid repeated light-to-dark-to-light switching updates atomically in 1 frame',
+        (tester) async {
       final themeService = ThemeService(initialThemeMode: ThemeMode.light);
 
       await tester.pumpWidget(
@@ -111,7 +129,9 @@ void main() {
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
                 themeMode: ts.themeMode,
-                color: isDark ? AppColors.dark.background : AppColors.light.background,
+                color: isDark
+                    ? AppColors.dark.background
+                    : AppColors.light.background,
                 themeAnimationDuration: Duration.zero,
                 home: const AppScaffold(
                   body: Center(child: Text('Content')),
@@ -122,25 +142,31 @@ void main() {
         ),
       );
 
-      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, equals(AppColors.light.background));
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          equals(AppColors.light.background));
 
       // Switch to Dark
       await themeService.setThemeMode(ThemeMode.dark);
       await tester.pump(); // Exactly 1 frame
-      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, equals(AppColors.dark.background));
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          equals(AppColors.dark.background));
 
       // Switch back to Light
       await themeService.setThemeMode(ThemeMode.light);
       await tester.pump(); // Exactly 1 frame
-      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, equals(AppColors.light.background));
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          equals(AppColors.light.background));
 
       // Switch to Dark again
       await themeService.setThemeMode(ThemeMode.dark);
       await tester.pump(); // Exactly 1 frame
-      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, equals(AppColors.dark.background));
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          equals(AppColors.dark.background));
     });
 
-    testWidgets('4. Form inputs and scroll positions are fully preserved when switching themes', (tester) async {
+    testWidgets(
+        '4. Form inputs and scroll positions are fully preserved when switching themes',
+        (tester) async {
       final themeService = ThemeService(initialThemeMode: ThemeMode.light);
       final scrollController = ScrollController();
       final textController = TextEditingController(text: 'Initial Input');
@@ -155,7 +181,9 @@ void main() {
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
                 themeMode: ts.themeMode,
-                color: isDark ? AppColors.dark.background : AppColors.light.background,
+                color: isDark
+                    ? AppColors.dark.background
+                    : AppColors.light.background,
                 themeAnimationDuration: Duration.zero,
                 home: Scaffold(
                   body: ListView(
@@ -191,20 +219,27 @@ void main() {
       expect(textController.text, equals('Modified User Input'));
     });
 
-    test('5. AppTheme lightTheme and darkTheme define systemOverlayStyle on AppBarTheme', () {
+    test(
+        '5. AppTheme lightTheme and darkTheme define systemOverlayStyle on AppBarTheme',
+        () {
       final lightOverlay = AppTheme.lightTheme.appBarTheme.systemOverlayStyle;
       expect(lightOverlay, isNotNull);
       expect(lightOverlay!.statusBarIconBrightness, equals(Brightness.dark));
-      expect(lightOverlay.systemNavigationBarColor, equals(const Color(0xFFF6F1EA)));
+      expect(lightOverlay.systemNavigationBarColor,
+          equals(const Color(0xFFF6F1EA)));
 
       final darkOverlay = AppTheme.darkTheme.appBarTheme.systemOverlayStyle;
       expect(darkOverlay, isNotNull);
       expect(darkOverlay!.statusBarIconBrightness, equals(Brightness.light));
-      expect(darkOverlay.systemNavigationBarColor, equals(const Color(0xFF0D0C13)));
+      expect(darkOverlay.systemNavigationBarColor,
+          equals(const Color(0xFF0D0C13)));
     });
 
-    test('6. AppTheme lightTheme and darkTheme define explicit canvasColor matching background', () {
-      expect(AppTheme.lightTheme.canvasColor, equals(AppColors.light.background));
+    test(
+        '6. AppTheme lightTheme and darkTheme define explicit canvasColor matching background',
+        () {
+      expect(
+          AppTheme.lightTheme.canvasColor, equals(AppColors.light.background));
       expect(AppTheme.darkTheme.canvasColor, equals(AppColors.dark.background));
     });
   });

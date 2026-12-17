@@ -9,7 +9,7 @@ import '../../widgets/widgets.dart';
 
 enum TimetableViewMode {
   weeklyGrid, // Editorial Matrix Table Grid View
-  dayAgenda,  // Modernized Day-wise List View
+  dayAgenda, // Modernized Day-wise List View
 }
 
 enum PeriodClassStatus {
@@ -22,9 +22,9 @@ enum PeriodClassStatus {
 
 enum TimetableHighlightTone {
   sapphireIndigo, // Default: Signature Obsidian Electric Indigo / Sapphire Crystal
-  electricCyan,   // High-tech Ice Cyan & Cerulean Azure
-  solarAmber,     // Radiant Solar Amber & CAD Gold
-  emeraldMint,    // Refined High-contrast Emerald Mint
+  electricCyan, // High-tech Ice Cyan & Cerulean Azure
+  solarAmber, // Radiant Solar Amber & CAD Gold
+  emeraldMint, // Refined High-contrast Emerald Mint
 }
 
 class TimetableColorPair {
@@ -81,13 +81,16 @@ class HighlightPalette {
         return HighlightPalette(
           label: 'Sapphire Indigo',
           primary: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
-          accentLight: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
+          accentLight:
+              isDark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
           headerBg: isDark ? const Color(0xFF201D38) : const Color(0xFFE2EAF4),
           columnBg: isDark ? const Color(0xFF151326) : const Color(0xFFEFF3F8),
-          glow: (isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)).withValues(alpha: 0.35),
+          glow: (isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5))
+              .withValues(alpha: 0.35),
           badgeBg: isDark ? const Color(0xFF6366F1) : const Color(0xFF4F46E5),
           badgeFg: Colors.white,
-          cardBorder: isDark ? const Color(0xFF818CF8) : const Color(0xFFC5D5E6),
+          cardBorder:
+              isDark ? const Color(0xFF818CF8) : const Color(0xFFC5D5E6),
           dockGradient: isDark
               ? const [Color(0xFF1F1D38), Color(0xFF141324)]
               : const [Color(0xFFEFF3F8), Color(0xFFE5EDF5)],
@@ -97,13 +100,16 @@ class HighlightPalette {
         return HighlightPalette(
           label: 'Electric Cyan',
           primary: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-          accentLight: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
+          accentLight:
+              isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
           headerBg: isDark ? const Color(0xFF12283A) : const Color(0xFFE2EAF4),
           columnBg: isDark ? const Color(0xFF0E1C27) : const Color(0xFFEFF3F8),
-          glow: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+          glow: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+              .withValues(alpha: 0.35),
           badgeBg: isDark ? const Color(0xFF0284C7) : const Color(0xFF0369A1),
           badgeFg: Colors.white,
-          cardBorder: isDark ? const Color(0xFF38BDF8) : const Color(0xFFB5CCE0),
+          cardBorder:
+              isDark ? const Color(0xFF38BDF8) : const Color(0xFFB5CCE0),
           dockGradient: isDark
               ? const [Color(0xFF142938), Color(0xFF0E1A24)]
               : const [Color(0xFFEFF3F8), Color(0xFFE2EAF4)],
@@ -113,13 +119,16 @@ class HighlightPalette {
         return HighlightPalette(
           label: 'Solar Amber',
           primary: isDark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B),
-          accentLight: isDark ? const Color(0xFFFDE68A) : const Color(0xFFD97706),
+          accentLight:
+              isDark ? const Color(0xFFFDE68A) : const Color(0xFFD97706),
           headerBg: isDark ? const Color(0xFF342310) : const Color(0xFFE8EEF5),
           columnBg: isDark ? const Color(0xFF22170D) : const Color(0xFFEFF3F8),
-          glow: (isDark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B)).withValues(alpha: 0.35),
+          glow: (isDark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B))
+              .withValues(alpha: 0.35),
           badgeBg: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
           badgeFg: Colors.white,
-          cardBorder: isDark ? const Color(0xFFFBBF24) : const Color(0xFFE2D6BE),
+          cardBorder:
+              isDark ? const Color(0xFFFBBF24) : const Color(0xFFE2D6BE),
           dockGradient: isDark
               ? const [Color(0xFF332010), Color(0xFF1F140A)]
               : const [Color(0xFFEFF3F8), Color(0xFFF9F5EB)],
@@ -129,13 +138,16 @@ class HighlightPalette {
         return HighlightPalette(
           label: 'Emerald Mint',
           primary: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
-          accentLight: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
+          accentLight:
+              isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
           headerBg: isDark ? const Color(0xFF152A20) : const Color(0xFFE2EAF4),
           columnBg: isDark ? const Color(0xFF0E1C15) : const Color(0xFFEFF3F8),
-          glow: (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)).withValues(alpha: 0.35),
+          glow: (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
+              .withValues(alpha: 0.35),
           badgeBg: isDark ? const Color(0xFF059669) : const Color(0xFF047857),
           badgeFg: Colors.white,
-          cardBorder: isDark ? const Color(0xFF34D399) : const Color(0xFFB4D8C7),
+          cardBorder:
+              isDark ? const Color(0xFF34D399) : const Color(0xFFB4D8C7),
           dockGradient: isDark
               ? const [Color(0xFF162B21), Color(0xFF0E1B15)]
               : const [Color(0xFFEFF3F8), Color(0xFFE4EFEA)],
@@ -196,13 +208,48 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
   ];
 
   static const List<ScheduleSlotConfig> _slots = [
-    ScheduleSlotConfig(periodNumber: 1, label: 'P1', startTime: '08:45 AM', endTime: '09:40 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 2, label: 'P2', startTime: '09:40 AM', endTime: '10:35 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 3, label: 'P3', startTime: '10:55 AM', endTime: '11:50 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 4, label: 'P4', startTime: '11:50 AM', endTime: '12:45 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 5, label: 'P5', startTime: '01:45 PM', endTime: '02:40 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 6, label: 'P6', startTime: '02:40 PM', endTime: '03:30 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 7, label: 'P7', startTime: '03:30 PM', endTime: '04:20 PM', height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 1,
+        label: 'P1',
+        startTime: '08:45 AM',
+        endTime: '09:40 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 2,
+        label: 'P2',
+        startTime: '09:40 AM',
+        endTime: '10:35 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 3,
+        label: 'P3',
+        startTime: '10:55 AM',
+        endTime: '11:50 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 4,
+        label: 'P4',
+        startTime: '11:50 AM',
+        endTime: '12:45 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 5,
+        label: 'P5',
+        startTime: '01:45 PM',
+        endTime: '02:40 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 6,
+        label: 'P6',
+        startTime: '02:40 PM',
+        endTime: '03:30 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 7,
+        label: 'P7',
+        startTime: '03:30 PM',
+        endTime: '04:20 PM',
+        height: 58.0),
   ];
 
   TimetableViewMode _viewMode = TimetableViewMode.dayAgenda;
@@ -222,7 +269,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     _selectedDay = _getInitialWeekday();
     _startLiveTicker();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final studentService = Provider.of<StudentService>(context, listen: false);
+      final studentService =
+          Provider.of<StudentService>(context, listen: false);
       if (studentService.timetable.isEmpty) {
         studentService.fetchTimetable();
       }
@@ -312,7 +360,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     return nowMin >= startMin && nowMin < endMin;
   }
 
-  PeriodClassStatus _determinePeriodStatus(TimetableItemModel item, List<TimetableItemModel> dayItems) {
+  PeriodClassStatus _determinePeriodStatus(
+      TimetableItemModel item, List<TimetableItemModel> dayItems) {
     if (item.subjectCode == null || item.subjectCode!.isEmpty) {
       return PeriodClassStatus.freePeriod;
     }
@@ -369,7 +418,6 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     TimetableSessionPopUp.showFromItem(context, item);
   }
 
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -386,43 +434,22 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
       );
     }
 
-    if (anyError != null && timetable.isEmpty) {
+    final bool isNetErr = (() {
+      try {
+        return studentService.isNetworkError;
+      } catch (_) {
+        return false;
+      }
+    })();
+
+    if ((isNetErr || anyError != null) &&
+        timetable.isEmpty) {
       return Scaffold(
-        backgroundColor: colors.background,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: colors.errorBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.cloud_off_rounded, size: 48, color: colors.error),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Timetable Unavailable',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  anyError,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: colors.textSecondary),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                PrimaryButton(
-                  text: 'Retry',
-                  icon: Icons.refresh_rounded,
-                  onPressed: () => studentService.fetchTimetable(),
-                ),
-              ],
-            ),
-          ),
+        backgroundColor:
+            colors.isDark ? const Color(0xFF191310) : const Color(0xFFFAF6ED),
+        body: ServerConnectionFailureView(
+          isFullScreen: false,
+          onRetry: () => studentService.fetchTimetable(),
         ),
       );
     }
@@ -459,8 +486,10 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: _viewMode == TimetableViewMode.weeklyGrid
-                        ? _buildWeeklyMatrixView(allItems, colors, hasSaturdayClasses, hasSundayClasses, palette)
-                        : _buildDayAgendaView(allItems, colors, hasSaturdayClasses, hasSundayClasses, palette),
+                        ? _buildWeeklyMatrixView(allItems, colors,
+                            hasSaturdayClasses, hasSundayClasses, palette)
+                        : _buildDayAgendaView(allItems, colors,
+                            hasSaturdayClasses, hasSundayClasses, palette),
                   ),
                 ),
               ],
@@ -476,13 +505,17 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
   // ─────────────────────────────────────────────────────────────────────────
   Widget _buildHeader(AppColors colors, StudentService studentService) {
     final summary = studentService.summary;
-    final className = summary?.className ?? 'II Year CSE Cyber Security · Class 1';
+    final className =
+        summary?.className ?? 'II Year CSE Cyber Security · Class 1';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
       decoration: BoxDecoration(
         color: colors.glassSurfaceStrong.withValues(alpha: 0.85),
-        border: Border(bottom: BorderSide(color: colors.glassBorder.withValues(alpha: 0.5))),
+        border: Border(
+            bottom:
+                BorderSide(color: colors.glassBorder.withValues(alpha: 0.5))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -516,15 +549,21 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
             ),
           ),
           IconButton(
-            tooltip: _viewMode == TimetableViewMode.dayAgenda ? 'Weekly Matrix View' : 'Day Agenda View',
+            tooltip: _viewMode == TimetableViewMode.dayAgenda
+                ? 'Weekly Matrix View'
+                : 'Day Agenda View',
             icon: Container(
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
-                color: colors.isDark ? colors.surfaceElevated : const Color(0xFFEBE7DF),
+                color: colors.isDark
+                    ? colors.surfaceElevated
+                    : const Color(0xFFEBE7DF),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                _viewMode == TimetableViewMode.dayAgenda ? Icons.grid_view_rounded : Icons.view_agenda_rounded,
+                _viewMode == TimetableViewMode.dayAgenda
+                    ? Icons.grid_view_rounded
+                    : Icons.view_agenda_rounded,
                 size: 20,
                 color: colors.textPrimary,
               ),
@@ -539,7 +578,6 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
       ),
     );
   }
-
 
   // ─────────────────────────────────────────────────────────────────────────
   // WEEKLY MATRIX VIEW (REBUILT TO EXACTLY MATCH REFERENCE IMAGE 1)
@@ -571,14 +609,16 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
-        final double totalMinNeeded = _kTimeColWidth + (matrixDays.length * _kMinDayColWidth) + 16.0;
+        final double totalMinNeeded =
+            _kTimeColWidth + (matrixDays.length * _kMinDayColWidth) + 16.0;
         final bool needsHorizontalScroll = totalMinNeeded > availableWidth;
 
         final double dayColWidth = needsHorizontalScroll
             ? _kMinDayColWidth
             : (availableWidth - _kTimeColWidth - 16.0) / matrixDays.length;
 
-        final double tableWidth = _kTimeColWidth + (matrixDays.length * dayColWidth);
+        final double tableWidth =
+            _kTimeColWidth + (matrixDays.length * dayColWidth);
 
         Widget matrixContent = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,7 +629,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
             const SizedBox(height: 10),
 
             // 2. Matrix Table Body (Time Column, 6 Day Columns with pastel cards, Break bars)
-            _buildMatrixBody(matrixDays, allItems, dayColWidth, totalHeight, colors),
+            _buildMatrixBody(
+                matrixDays, allItems, dayColWidth, totalHeight, colors),
           ],
         );
 
@@ -634,13 +675,16 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
             child: Center(
               child: isToday
                   ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: colors.isDark ? colors.accent : colors.primary,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.28),
+                            color:
+                                (colors.isDark ? colors.accent : colors.primary)
+                                    .withValues(alpha: 0.28),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -677,7 +721,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: colors.isDark ? Colors.white : const Color(0xFF1E2430),
+                            color: colors.isDark
+                                ? Colors.white
+                                : const Color(0xFF1E2430),
                           ),
                         ),
                         const SizedBox(height: 1),
@@ -686,7 +732,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: colors.isDark ? colors.textMuted : const Color(0xFF6B7280),
+                            color: colors.isDark
+                                ? colors.textMuted
+                                : const Color(0xFF6B7280),
                           ),
                         ),
                       ],
@@ -721,6 +769,13 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                   final slot = entry.value;
                   if (slot.isBreak) return const SizedBox.shrink();
                   final top = _getSlotTop(entry.key);
+                  final dynamicStart = allItems
+                      .where((it) =>
+                          it.periodNumber == slot.periodNumber &&
+                          (it.startTime ?? '').trim().isNotEmpty)
+                      .map((it) => it.startTime!.trim())
+                      .firstOrNull;
+                  final effectiveStart = dynamicStart ?? slot.startTime;
 
                   return Positioned(
                     top: top,
@@ -736,17 +791,21 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: colors.isDark ? colors.textPrimary : const Color(0xFF374151),
+                            color: colors.isDark
+                                ? colors.textPrimary
+                                : const Color(0xFF374151),
                             height: 1.1,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _formatStartTime(slot.startTime), // 08:45, 09:40, etc.
+                          _formatStartTime(effectiveStart),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w500,
-                            color: colors.isDark ? colors.textMuted : const Color(0xFF9CA3AF),
+                            color: colors.isDark
+                                ? colors.textMuted
+                                : const Color(0xFF9CA3AF),
                             height: 1.1,
                           ),
                         ),
@@ -786,7 +845,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         decoration: BoxDecoration(
-                          color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.05),
+                          color:
+                              (colors.isDark ? colors.accent : colors.primary)
+                                  .withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
@@ -806,7 +867,6 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
               ),
             );
           }),
-
         ],
       ),
     );
@@ -862,7 +922,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
               boxShadow: isLiveNow
                   ? [
                       BoxShadow(
-                        color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.25),
+                        color: (colors.isDark ? colors.accent : colors.primary)
+                            .withValues(alpha: 0.25),
                         blurRadius: 6,
                         spreadRadius: 1,
                         offset: const Offset(0, 2),
@@ -926,7 +987,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     if (name.toLowerCase().contains('data structures')) return 'DS';
     if (name.toLowerCase().contains('object oriented')) return 'OOPS';
     if (name.toLowerCase().contains('digital principles')) return 'DPCO';
-    if (name.toLowerCase().contains('fundamentals of data science')) return 'FDS';
+    if (name.toLowerCase().contains('fundamentals of data science'))
+      return 'FDS';
     if (name.toLowerCase().contains('indian knowledge')) return 'IKS';
     if (name.toLowerCase().contains('artificial intelligence')) return 'AI';
     if (name.toLowerCase().contains('computer networks')) return 'CN';
@@ -972,7 +1034,14 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     } else if (code.contains('JAVA') || code.contains('ACE')) {
       bg = const Color(0xFFE0F3EE); // Soft Mint Teal
       fg = const Color(0xFF136F52);
-    } else if (code.contains('LIB') || code.contains('IIC') || code.contains('TWM') || code.contains('DAH') || code.contains('DAA') || code.contains('AI') || code.contains('CN') || code.contains('DBMS')) {
+    } else if (code.contains('LIB') ||
+        code.contains('IIC') ||
+        code.contains('TWM') ||
+        code.contains('DAH') ||
+        code.contains('DAA') ||
+        code.contains('AI') ||
+        code.contains('CN') ||
+        code.contains('DBMS')) {
       bg = const Color(0xFFECEFF1); // Soft Slate Gray
       fg = const Color(0xFF455A64);
     } else {
@@ -1008,10 +1077,12 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
       if (p <= 4) return 2;
       return 3;
     }
+
     return blockOf(p1) == blockOf(p2);
   }
 
-  List<_MergedMatrixItem> _prepareMergedDayItems(List<TimetableItemModel> rawDayItems) {
+  List<_MergedMatrixItem> _prepareMergedDayItems(
+      List<TimetableItemModel> rawDayItems) {
     final items = List<TimetableItemModel>.from(rawDayItems)
       ..sort((a, b) => (a.periodNumber ?? 0).compareTo(b.periodNumber ?? 0));
 
@@ -1038,8 +1109,10 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
 
           final bool isConsecutive = nextPNum == pNum + span;
           final bool sameBlock = _arePeriodsInSameBlock(pNum, nextPNum);
-          final bool sameSubject = (nextItem.subjectCode ?? nextItem.subjectName ?? '').trim() == code ||
-              (isLab && _isItemLab(nextItem));
+          final bool sameSubject =
+              (nextItem.subjectCode ?? nextItem.subjectName ?? '').trim() ==
+                      code ||
+                  (isLab && _isItemLab(nextItem));
 
           if (isConsecutive && sameBlock && sameSubject && code.isNotEmpty) {
             span++;
@@ -1186,7 +1259,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     );
   }
 
-  Widget _buildLiveDayStatusBanner(List<TimetableItemModel> dayItems, AppColors colors) {
+  Widget _buildLiveDayStatusBanner(
+      List<TimetableItemModel> dayItems, AppColors colors) {
     final now = _now;
     final nowMin = now.hour * 60 + now.minute;
     final hasActive = dayItems.any((item) => _isItemActiveNow(item));
@@ -1199,10 +1273,12 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: (colors.isDark ? colors.accent : const Color(0xFF0B7A55)).withValues(alpha: 0.10),
+          color: (colors.isDark ? colors.accent : const Color(0xFF0B7A55))
+              .withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: (colors.isDark ? colors.accent : const Color(0xFF0B7A55)).withValues(alpha: 0.35),
+            color: (colors.isDark ? colors.accent : const Color(0xFF0B7A55))
+                .withValues(alpha: 0.35),
             width: 1,
           ),
         ),
@@ -1217,16 +1293,19 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              'LIVE CLASS IN SESSION',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: colors.isDark ? colors.accent : const Color(0xFF0B7A55),
-                letterSpacing: 0.4,
+            Expanded(
+              child: Text(
+                'LIVE CLASS IN SESSION',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: colors.isDark ? colors.accent : const Color(0xFF0B7A55),
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             Text(
               'Period ${activeItem.periodNumber ?? 1}',
               style: TextStyle(
@@ -1242,7 +1321,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
 
     if (firstStart != -1 && nowMin < firstStart) {
       final startStr = _formatStartTime(dayItems.first.startTime);
-      final firstSubject = dayItems.first.subjectName ?? dayItems.first.subjectCode ?? 'Period 1';
+      final firstSubject = dayItems.first.subjectName ??
+          dayItems.first.subjectCode ??
+          'Period 1';
       return _buildStatusChip(
         icon: Icons.schedule_rounded,
         title: "Today's classes start at $startStr",
@@ -1330,7 +1411,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     );
   }
 
-  Widget _buildWeekDayStrip(AppColors colors, bool hasSaturdayClasses, bool hasSundayClasses) {
+  Widget _buildWeekDayStrip(
+      AppColors colors, bool hasSaturdayClasses, bool hasSundayClasses) {
     // All 7 Days (Monday through Sunday)
     const int daysCount = 7;
     return Row(
@@ -1338,7 +1420,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
         final dayCode = _weekdays[offset];
         final label = _dayLabels[offset];
         final isSelected = dayCode.toUpperCase() == _selectedDay.toUpperCase();
-        final isToday = dayCode.toUpperCase() == _getCurrentWeekdayName().toUpperCase();
+        final isToday =
+            dayCode.toUpperCase() == _getCurrentWeekdayName().toUpperCase();
         final date = _getDateForWeekday(offset);
 
         return Expanded(
@@ -1352,14 +1435,20 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                 height: 64,
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (colors.isDark ? colors.surfaceElevated : colors.primary)
-                      : (colors.isDark ? const Color(0xFF1E222C) : const Color(0xFFEBE7DF)),
+                      ? (colors.isDark
+                          ? colors.surfaceElevated
+                          : colors.primary)
+                      : (colors.isDark
+                          ? const Color(0xFF1E222C)
+                          : const Color(0xFFEBE7DF)),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isSelected
                         ? (colors.isDark ? colors.borderStrong : colors.primary)
                         : (isToday
-                            ? (colors.isDark ? colors.accent : const Color(0xFFB87B4B))
+                            ? (colors.isDark
+                                ? colors.accent
+                                : const Color(0xFFB87B4B))
                             : Colors.transparent),
                     width: isSelected ? 1.4 : (isToday ? 1.3 : 1.0),
                   ),
@@ -1389,7 +1478,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                               fontWeight: FontWeight.w600,
                               color: isSelected
                                   ? Colors.white
-                                  : (colors.isDark ? colors.textSecondary : const Color(0xFF4A4E57)),
+                                  : (colors.isDark
+                                      ? colors.textSecondary
+                                      : const Color(0xFF4A4E57)),
                             ),
                           ),
                           if (isToday) ...[
@@ -1400,8 +1491,12 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: isSelected
-                                    ? (colors.isDark ? colors.accent : const Color(0xFF34D399))
-                                    : (colors.isDark ? colors.accent : const Color(0xFFB87B4B)),
+                                    ? (colors.isDark
+                                        ? colors.accent
+                                        : const Color(0xFF34D399))
+                                    : (colors.isDark
+                                        ? colors.accent
+                                        : const Color(0xFFB87B4B)),
                               ),
                             ),
                           ],
@@ -1418,7 +1513,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                           fontWeight: FontWeight.w800,
                           color: isSelected
                               ? Colors.white
-                              : (colors.isDark ? colors.textPrimary : const Color(0xFF1C1F26)),
+                              : (colors.isDark
+                                  ? colors.textPrimary
+                                  : const Color(0xFF1C1F26)),
                         ),
                       ),
                     ),
@@ -1485,15 +1582,17 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
   ) {
     final periodNum = item.periodNumber ?? 1;
     final endTimeStr = _formatEndTime(item.endTime);
-    final subjectTitle = (item.subjectName != null && item.subjectName!.trim().isNotEmpty)
-        ? item.subjectName!.trim()
-        : (item.subjectCode != null && item.subjectCode!.trim().isNotEmpty
-            ? item.subjectCode!.trim()
-            : 'Class Session');
+    final subjectTitle =
+        (item.subjectName != null && item.subjectName!.trim().isNotEmpty)
+            ? item.subjectName!.trim()
+            : (item.subjectCode != null && item.subjectCode!.trim().isNotEmpty
+                ? item.subjectCode!.trim()
+                : 'Class Session');
 
-    final facultyStr = (item.facultyName != null && item.facultyName!.trim().isNotEmpty)
-        ? item.facultyName!.trim()
-        : '';
+    final facultyStr =
+        (item.facultyName != null && item.facultyName!.trim().isNotEmpty)
+            ? item.facultyName!.trim()
+            : '';
     final hallStr = (item.roomNo != null && item.roomNo!.trim().isNotEmpty)
         ? item.roomNo!.trim()
         : '';
@@ -1513,7 +1612,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
     final endMin = _parseTimeToMinutes(item.endTime);
     final now = _now;
     final nowMin = now.hour * 60 + now.minute;
-    final remainingMins = (endMin != -1 && endMin > nowMin) ? (endMin - nowMin) : null;
+    final remainingMins =
+        (endMin != -1 && endMin > nowMin) ? (endMin - nowMin) : null;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1553,7 +1653,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
             runSpacing: 6,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                 decoration: BoxDecoration(
                   color: colors.isDark
                       ? colors.accent.withValues(alpha: 0.22)
@@ -1574,7 +1675,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                       height: 6.5,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: colors.isDark ? colors.accent : const Color(0xFF0B7A55),
+                        color: colors.isDark
+                            ? colors.accent
+                            : const Color(0xFF0B7A55),
                       ),
                     ),
                     const SizedBox(width: 5.5),
@@ -1583,7 +1686,9 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: colors.isDark ? colors.accent : const Color(0xFF2B1A13),
+                        color: colors.isDark
+                            ? colors.accent
+                            : const Color(0xFF2B1A13),
                         letterSpacing: 0.4,
                       ),
                     ),
@@ -1591,28 +1696,27 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                 ),
               ),
               if (endTimeStr.isNotEmpty)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'until $endTimeStr',
+                      'until ' + endTimeStr,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: colors.onHeroSecondary,
                       ),
                     ),
-                    if (remainingMins != null && remainingMins > 0) ...[
-                      const SizedBox(width: 4),
+                    if (remainingMins != null && remainingMins > 0)
                       Text(
-                        '(${remainingMins}m left)',
+                        '(' + remainingMins.toString() + 'm left)',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                           color: colors.onHeroSecondary.withValues(alpha: 0.75),
                         ),
                       ),
-                    ],
                   ],
                 ),
             ],
@@ -1684,6 +1788,32 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                   color: colors.onHeroSecondary,
                 ),
               ),
+              if (item.isSubstituted) ...[
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.swap_horiz_rounded, size: 12, color: Colors.amber),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          item.substitutionDate != null
+                              ? 'Substitute on ${item.substitutionDate} (Regular: ${item.originalFacultyName ?? "Scheduled"})'
+                              : 'Substitute Class (Regular: ${item.originalFacultyName ?? "Scheduled"})',
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.amber),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
 
@@ -1702,7 +1832,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
               widthFactor: progress.clamp(0.0, 1.0),
               child: Container(
                 decoration: BoxDecoration(
-                  color: colors.isDark ? colors.accent : const Color(0xFFE0A878),
+                  color:
+                      colors.isDark ? colors.accent : const Color(0xFFE0A878),
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -1773,7 +1904,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                           color: colors.textSecondary,
                         ),
                       ),
-                    if (item.subjectCode != null && item.subjectCode!.isNotEmpty)
+                    if (item.subjectCode != null &&
+                        item.subjectCode!.isNotEmpty)
                       Text(
                         'Code: ${item.subjectCode}',
                         style: TextStyle(
@@ -1792,6 +1924,32 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
                     ),
                   ],
                 ),
+                if (item.isSubstituted) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded, size: 12, color: Colors.amber),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            item.substitutionDate != null
+                                ? 'Substitute on ${item.substitutionDate} (Regular: ${item.originalFacultyName ?? "Scheduled"})'
+                                : 'Substitute Class (Regular: ${item.originalFacultyName ?? "Scheduled"})',
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.amber),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1800,7 +1958,8 @@ class _StudentTimetableScreenState extends State<StudentTimetableScreen> {
               padding: const EdgeInsets.only(left: 8),
               child: Icon(
                 Icons.check_rounded,
-                color: colors.isDark ? colors.textMuted : const Color(0xFF8E8E93),
+                color:
+                    colors.isDark ? colors.textMuted : const Color(0xFF8E8E93),
                 size: 20,
               ),
             ),

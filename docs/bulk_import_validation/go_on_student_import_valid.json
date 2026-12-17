@@ -1,0 +1,38 @@
+[
+  {
+    "roll_number": "721025149801",
+    "full_name": "Kavitha Raman",
+    "class_name": "II Year Food Technology - Class 1",
+    "email": "kavitha.r@foodtech.college.edu",
+    "department": "Food Technology",
+    "semester": "3",
+    "password": "StudentPass123!"
+  },
+  {
+    "roll_number": "721025149802",
+    "full_name": "Suresh Kumar",
+    "class_name": "II Year Food Technology - Class 1",
+    "email": "suresh.k@foodtech.college.edu",
+    "department": "Food Technology",
+    "semester": "3",
+    "password": "StudentPass123!"
+  },
+  {
+    "roll_number": "721025149803",
+    "full_name": "Meena Sundaram",
+    "class_name": "II Year Food Technology - Class 1",
+    "email": "meena.s@foodtech.college.edu",
+    "department": "Food Technology",
+    "semester": "3",
+    "password": "StudentPass123!"
+  },
+  {
+    "roll_number": "721025149804",
+    "full_name": "Dinesh Karthik",
+    "class_name": "II Year Food Technology - Class 1",
+    "email": "dinesh.k@foodtech.college.edu",
+    "department": "Food Technology",
+    "semester": "3",
+    "password": "StudentPass123!"
+  }
+]

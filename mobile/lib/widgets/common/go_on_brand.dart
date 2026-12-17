@@ -55,6 +55,7 @@ class GoOnLogoBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.colors.hero,
         borderRadius: BorderRadius.circular(size * 0.24),
+        border: Border.all(color: context.colors.borderStrong, width: 1.0),
       ),
       child: GoOnLogo(size: size * 0.76),
     );
@@ -152,7 +153,7 @@ class NexafoBranding extends StatelessWidget {
           Text(
             'from',
             style: TextStyle(
-              fontFamily: 'CaviarDreams',
+              
               fontSize: 12,
               fontWeight: FontWeight.w400,
               color: textColor.withValues(alpha: 0.85),
@@ -173,7 +174,7 @@ class NexafoBranding extends StatelessWidget {
               Text(
                 'NEXAFOTECH',
                 style: TextStyle(
-                  fontFamily: 'CaviarDreams',
+                  
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: textColor,

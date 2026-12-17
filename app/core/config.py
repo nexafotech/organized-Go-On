@@ -1,10 +1,16 @@
 import os
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from typing import List
 
 class Settings:
     PROJECT_NAME: str = "Go-On Attendance System"
-    VERSION: str = "2.0.0"
+    VERSION: str = "2.2.21"
     API_V1_STR: str = "/api/v1"
 
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development").lower()
@@ -13,32 +19,53 @@ class Settings:
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days session
 
-    # CORS Allowed Origins and Regex Patterns
-    CORS_ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-        "http://localhost",
-        "http://127.0.0.1",
-    ]
-    CORS_ORIGIN_REGEX: str = r"^https?:\/\/(localhost|127\.0\.0\.1|([a-zA-Z0-9-]+\.)*trycloudflare\.com)(:\d+)?$"
+    # CORS Allowed Origins and Regex Patterns (separated by environment)
+    CORS_ALLOWED_ORIGINS: List[str] = (
+        [
+            "https://go-on.nexafotech.com",
+            "http://go-on.nexafotech.com",
+        ]
+        if ENVIRONMENT in ("production", "prod")
+        else [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "http://localhost",
+            "http://127.0.0.1",
+            "https://go-on.nexafotech.com",
+            "http://go-on.nexafotech.com",
+        ]
+    )
+    CORS_ORIGIN_REGEX: str = (
+        r"^https:\/\/([a-zA-Z0-9-]+\.)*(catalystserverless\.in|catalystappsail\.in|catalystserverless\.com|catalystappsail\.com|nexafotech\.com)(:\d+)?$"
+        if ENVIRONMENT in ("production", "prod")
+        else (
+            r"^https?:\/\/(localhost|127\.0\.0\.1|"
+            r"([a-zA-Z0-9-]+\.)*(catalystserverless\.in|catalystappsail\.in|catalystserverless\.com|catalystappsail\.com|nexafotech\.com))"
+            r"(:\d+)?$"
+        )
+    )
 
     def validate_production_configuration(self):
-        """Disallows starting in production mode with known public development secret."""
+        """Halts startup if ENVIRONMENT is production while still using the default dev SECRET_KEY."""
         if self.ENVIRONMENT in ("production", "prod") and self.SECRET_KEY == self._DEFAULT_DEV_SECRET:
             raise RuntimeError(
-                "FATAL CONFIGURATION ERROR: The default development SECRET_KEY cannot be used when "
-                "ENVIRONMENT is set to 'production'. Please set a cryptographically random SECRET_KEY environment variable."
+                "FATAL CONFIGURATION ERROR: Default development SECRET_KEY is disallowed in production. "
+                "Configure a strong SECRET_KEY environment variable."
             )
 
     # Database
-    _DEFAULT_SQLITE: str = (
-        "sqlite:////tmp/attendance_system.db"
-        if (os.environ.get("X_ZOHO_CATALYST_LISTEN_PORT") or (os.name != "nt" and not os.access(".", os.W_OK)))
-        else "sqlite:///./attendance_system.db"
-    )
-    DATABASE_URL: str = os.getenv("DATABASE_URL", _DEFAULT_SQLITE)
+    @staticmethod
+    def _resolve_default_db_url() -> str:
+        if os.getenv("DATABASE_URL"):
+            return os.getenv("DATABASE_URL")
+        # In Zoho Catalyst AppSail (or Linux container filesystem)
+        if os.environ.get("X_ZOHO_CATALYST_LISTEN_PORT") or (os.name != "nt"):
+            return "sqlite:////tmp/attendance_system.db"
+        return "sqlite:///./attendance_system.db"
+
+    DATABASE_URL: str = os.getenv("DATABASE_URL", _resolve_default_db_url())
 
     # System Capacity Limits (5,000 students, 250 faculty)
     MAX_STUDENTS: int = int(os.getenv("MAX_STUDENTS", "5000"))
@@ -46,7 +73,7 @@ class Settings:
 
     # Cookie Configuration
     COOKIE_NAME: str = "attendance_session"
-    COOKIE_SECURE: bool = False  # Set to True in production HTTPS
+    COOKIE_SECURE: bool = (os.getenv("ENVIRONMENT", "development").lower() in ("production", "prod")) or (os.getenv("COOKIE_SECURE", "false").lower() in ("true", "1"))
     COOKIE_HTTPONLY: bool = True
     COOKIE_SAMESITE: str = "lax"
 

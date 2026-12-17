@@ -60,17 +60,24 @@ void main() {
 
     test('formatFacultyName handles missing assignments safely', () {
       expect(TimetableSessionPopUp.formatFacultyName('Santhiya'), 'Santhiya');
-      expect(TimetableSessionPopUp.formatFacultyName(' Dr. Ramesh '), 'Dr. Ramesh');
-      expect(TimetableSessionPopUp.formatFacultyName(null), 'Faculty not assigned');
-      expect(TimetableSessionPopUp.formatFacultyName(''), 'Faculty not assigned');
-      expect(TimetableSessionPopUp.formatFacultyName('   '), 'Faculty not assigned');
-      expect(TimetableSessionPopUp.formatFacultyName('null'), 'Faculty not assigned');
-      expect(TimetableSessionPopUp.formatFacultyName('NULL'), 'Faculty not assigned');
+      expect(TimetableSessionPopUp.formatFacultyName(' Dr. Ramesh '),
+          'Dr. Ramesh');
+      expect(TimetableSessionPopUp.formatFacultyName(null),
+          'Faculty not assigned');
+      expect(
+          TimetableSessionPopUp.formatFacultyName(''), 'Faculty not assigned');
+      expect(TimetableSessionPopUp.formatFacultyName('   '),
+          'Faculty not assigned');
+      expect(TimetableSessionPopUp.formatFacultyName('null'),
+          'Faculty not assigned');
+      expect(TimetableSessionPopUp.formatFacultyName('NULL'),
+          'Faculty not assigned');
     });
   });
 
   group('TimetableSessionPopUp - UI & Exclusions Verification', () {
-    testWidgets('Pop-up displays ONLY faculty details and period timing', (tester) async {
+    testWidgets('Pop-up displays ONLY faculty details and period timing',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -102,7 +109,8 @@ void main() {
       expect(find.text('TIME'), findsOneWidget);
       expect(find.text('09:10 AM – 10:00 AM'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
-      expect(find.byKey(const Key('timetable_popup_close_icon')), findsOneWidget);
+      expect(
+          find.byKey(const Key('timetable_popup_close_icon')), findsOneWidget);
 
       // 2. MUST BE REMOVED: Subject name, Subject code, Venue, Period Type, Attendance Report button
       expect(find.text('Foundations of Data Science'), findsNothing);
@@ -124,7 +132,9 @@ void main() {
       expect(find.text('Santhiya'), findsNothing);
     });
 
-    testWidgets('Pop-up displays fallback text when faculty and time are missing', (tester) async {
+    testWidgets(
+        'Pop-up displays fallback text when faculty and time are missing',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
@@ -159,7 +169,9 @@ void main() {
       expect(find.text('Faculty not assigned'), findsNothing);
     });
 
-    testWidgets('Pop-up works seamlessly from TimetableItemModel and FacultyScheduleItem', (tester) async {
+    testWidgets(
+        'Pop-up works seamlessly from TimetableItemModel and FacultyScheduleItem',
+        (tester) async {
       final studentItem = TimetableItemModel(
         dayOfWeek: 'MONDAY',
         periodNumber: 1,
@@ -194,11 +206,14 @@ void main() {
               builder: (ctx) => Column(
                 children: [
                   ElevatedButton(
-                    onPressed: () => TimetableSessionPopUp.showFromItem(ctx, studentItem),
+                    onPressed: () =>
+                        TimetableSessionPopUp.showFromItem(ctx, studentItem),
                     child: const Text('Student Item'),
                   ),
                   ElevatedButton(
-                    onPressed: () => TimetableSessionPopUp.showFromFacultySchedule(ctx, facultyItem),
+                    onPressed: () =>
+                        TimetableSessionPopUp.showFromFacultySchedule(
+                            ctx, facultyItem),
                     child: const Text('Faculty Item'),
                   ),
                 ],
@@ -229,7 +244,8 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('WeeklyMatrixTimetableView taps trigger simplified pop-up', (tester) async {
+    testWidgets('WeeklyMatrixTimetableView taps trigger simplified pop-up',
+        (tester) async {
       final items = [
         TimetableItemModel(
           dayOfWeek: 'MONDAY',

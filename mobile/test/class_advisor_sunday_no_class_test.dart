@@ -7,8 +7,10 @@ import 'package:attendance_marker_mobile/models/faculty_attendance_model.dart';
 import 'package:attendance_marker_mobile/services/faculty_service.dart';
 
 class MockFacultyServiceForSunday extends FacultyService {
-  final Future<ClassAdvisorAvailablePeriodsResponse> Function()? onFetchAvailable;
-  final Future<ClassAdvisorPeriodsForDateResponse> Function(String date)? onFetchPast;
+  final Future<ClassAdvisorAvailablePeriodsResponse> Function()?
+      onFetchAvailable;
+  final Future<ClassAdvisorPeriodsForDateResponse> Function(String date)?
+      onFetchPast;
 
   MockFacultyServiceForSunday({
     this.onFetchAvailable,
@@ -16,7 +18,8 @@ class MockFacultyServiceForSunday extends FacultyService {
   });
 
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     if (onFetchAvailable != null) {
       return onFetchAvailable!();
     }
@@ -24,7 +27,8 @@ class MockFacultyServiceForSunday extends FacultyService {
   }
 
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     if (onFetchPast != null) {
       return onFetchPast!(date);
     }
@@ -89,12 +93,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Class Adviser Sunday & No-Class Display Tests', () {
-    testWidgets('1. Today is Sunday and no periods scheduled: displays "No Classes Today"',
+    testWidgets(
+        '1. Today is Sunday and no periods scheduled: displays "No Classes Today"',
         (WidgetTester tester) async {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-18',
           todayDay: 'Sunday',
           yesterdayDate: '2026-10-17',
@@ -112,23 +118,32 @@ void main() {
 
       // Verifies centered Sunday message
       expect(find.text('No Classes Today'), findsOneWidget);
-      expect(find.text('There are no scheduled classes on Sunday. Enjoy your day off!'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled classes on Sunday. Enjoy your day off!'),
+          findsOneWidget);
 
       // Verifies unwanted sections are hidden
       expect(find.text('MORNING SESSION (P1 – P4)'), findsNothing);
       expect(find.text('AFTERNOON SESSION (P5 – P7)'), findsNothing);
-      expect(find.text('No morning timetable periods scheduled.'), findsNothing);
-      expect(find.text('No afternoon timetable periods scheduled.'), findsNothing);
-      expect(find.text('Authoritative College Day Ends at 4:10 PM'), findsNothing);
-      expect(find.text('View Daily Half-Day Summary for this date'), findsNothing);
+      expect(
+          find.text('No morning timetable periods scheduled.'), findsNothing);
+      expect(
+          find.text('No afternoon timetable periods scheduled.'), findsNothing);
+      expect(
+          find.text('Authoritative College Day Ends at 4:10 PM'), findsNothing);
+      expect(
+          find.text('View Daily Half-Day Summary for this date'), findsNothing);
     });
 
-    testWidgets('2. Yesterday was Sunday and no periods scheduled: displays "No Classes Yesterday" (Reference Bug)',
+    testWidgets(
+        '2. Yesterday was Sunday and no periods scheduled: displays "No Classes Yesterday" (Reference Bug)',
         (WidgetTester tester) async {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-19',
           todayDay: 'Monday',
           yesterdayDate: '2026-10-18',
@@ -151,18 +166,26 @@ void main() {
 
       // Verifies centered message for Yesterday
       expect(find.text('No Classes Yesterday'), findsOneWidget);
-      expect(find.text('There are no scheduled classes on Sunday. Enjoy your day off!'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled classes on Sunday. Enjoy your day off!'),
+          findsOneWidget);
 
       // Verifies confusing sections from the user screenshot are completely hidden
       expect(find.text('MORNING SESSION (P1 – P4)'), findsNothing);
       expect(find.text('AFTERNOON SESSION (P5 – P7)'), findsNothing);
-      expect(find.text('No morning timetable periods scheduled.'), findsNothing);
-      expect(find.text('No afternoon timetable periods scheduled.'), findsNothing);
-      expect(find.text('Authoritative College Day Ends at 4:10 PM'), findsNothing);
-      expect(find.text('View Daily Half-Day Summary for this date'), findsNothing);
+      expect(
+          find.text('No morning timetable periods scheduled.'), findsNothing);
+      expect(
+          find.text('No afternoon timetable periods scheduled.'), findsNothing);
+      expect(
+          find.text('Authoritative College Day Ends at 4:10 PM'), findsNothing);
+      expect(
+          find.text('View Daily Half-Day Summary for this date'), findsNothing);
     });
 
-    testWidgets('3. Past Dates tab with previous Sunday selected: displays "No Classes on Sunday"',
+    testWidgets(
+        '3. Past Dates tab with previous Sunday selected: displays "No Classes on Sunday"',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -174,7 +197,8 @@ void main() {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-20',
           todayDay: 'Tuesday',
           yesterdayDate: '2026-10-19',
@@ -186,7 +210,8 @@ void main() {
         ),
         onFetchPast: (date) async => ClassAdvisorPeriodsForDateResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           date: date,
           dayOfWeek: 'Sunday',
           isToday: false,
@@ -206,13 +231,18 @@ void main() {
 
       // Verifies centered message for Previous Sunday
       expect(find.text('No Classes on Sunday'), findsOneWidget);
-      expect(find.text('There are no scheduled classes on Sunday. Enjoy your day off!'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled classes on Sunday. Enjoy your day off!'),
+          findsOneWidget);
 
       // Verifies summary button is hidden when no attendance records
-      expect(find.text('View Daily Half-Day Summary for this date'), findsNothing);
+      expect(
+          find.text('View Daily Half-Day Summary for this date'), findsNothing);
     });
 
-    testWidgets('4. Weekday with scheduled periods displays periods and session headers normally',
+    testWidgets(
+        '4. Weekday with scheduled periods displays periods and session headers normally',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -224,7 +254,8 @@ void main() {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-19',
           todayDay: 'Monday',
           yesterdayDate: '2026-10-18',
@@ -245,16 +276,20 @@ void main() {
       expect(find.text('AFTERNOON SESSION (P5 – P7)'), findsOneWidget);
       expect(find.textContaining('Cyber Forensics'), findsOneWidget);
       expect(find.textContaining('Cloud Computing'), findsOneWidget);
-      expect(find.text('Authoritative College Day Ends at 4:10 PM'), findsOneWidget);
-      expect(find.text('View Daily Half-Day Summary for this date'), findsOneWidget);
+      expect(find.text('Authoritative College Day Ends at 4:10 PM'),
+          findsOneWidget);
+      expect(find.text('View Daily Attendance Summary for this date'),
+          findsOneWidget);
     });
 
-    testWidgets('5. Weekday without scheduled periods displays "No classes scheduled for this date"',
+    testWidgets(
+        '5. Weekday without scheduled periods displays "No classes scheduled for this date"',
         (WidgetTester tester) async {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-21',
           todayDay: 'Wednesday',
           yesterdayDate: '2026-10-20',
@@ -271,23 +306,29 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('No classes scheduled for this date'), findsOneWidget);
-      expect(find.text('There are no scheduled teaching periods for Wednesday (2026-10-21).'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled teaching periods for Wednesday (2026-10-21).'),
+          findsOneWidget);
       expect(find.text('MORNING SESSION (P1 – P4)'), findsNothing);
       expect(find.text('AFTERNOON SESSION (P5 – P7)'), findsNothing);
     });
 
-    testWidgets('6. Sunday with explicitly configured classes displays periods and attendance actions normally',
+    testWidgets(
+        '6. Sunday with explicitly configured classes displays periods and attendance actions normally',
         (WidgetTester tester) async {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-18',
           todayDay: 'Sunday',
           yesterdayDate: '2026-10-17',
           yesterdayDay: 'Saturday',
           currentTime: '10:00',
-          todayPeriods: _samplePeriods('2026-10-18', 'Sunday'), // Scheduled classes on Sunday
+          todayPeriods: _samplePeriods(
+              '2026-10-18', 'Sunday'), // Scheduled classes on Sunday
           yesterdayPeriods: _samplePeriods('2026-10-17', 'Saturday'),
           lunchBreak: LunchBreakInfo(),
         ),
@@ -305,7 +346,8 @@ void main() {
       expect(find.text('No Classes Today'), findsNothing);
     });
 
-    testWidgets('7. Timetable / API loading failure displays error state, not holiday',
+    testWidgets(
+        '7. Timetable / API loading failure displays error state, not holiday',
         (WidgetTester tester) async {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async {
@@ -327,7 +369,8 @@ void main() {
       final mockService = MockFacultyServiceForSunday(
         onFetchAvailable: () async => ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: true,
-          advisedClass: AdvisedClassInfo(id: 1, name: 'II Year CSE Cyber Security - Class 1'),
+          advisedClass: AdvisedClassInfo(
+              id: 1, name: 'II Year CSE Cyber Security - Class 1'),
           todayDate: '2026-10-18',
           todayDay: 'Sunday',
           yesterdayDate: '2026-10-17',
@@ -339,12 +382,16 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(createTestApp(mockService, theme: AppTheme.darkTheme));
+      await tester
+          .pumpWidget(createTestApp(mockService, theme: AppTheme.darkTheme));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('No Classes Today'), findsOneWidget);
-      expect(find.text('There are no scheduled classes on Sunday. Enjoy your day off!'), findsOneWidget);
+      expect(
+          find.text(
+              'There are no scheduled classes on Sunday. Enjoy your day off!'),
+          findsOneWidget);
     });
   });
 }

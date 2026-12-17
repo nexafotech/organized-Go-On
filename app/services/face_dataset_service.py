@@ -174,11 +174,31 @@ def resolve_photo_path(stored_path: str, roll_number: Optional[str] = None) -> O
         rel_sub = clean_p
 
     abs_path = os.path.normpath(os.path.join(root_dir, rel_sub))
-    if not abs_path.startswith(root_dir):
-        return None
-
-    if os.path.exists(abs_path) and os.path.isfile(abs_path):
+    if abs_path.startswith(root_dir) and os.path.isfile(abs_path):
         return abs_path
+
+    # Check candidate under student roll directory if roll_number provided
+    if roll_number:
+        clean_roll = sanitize_roll_number(roll_number)
+        # 1. Direct filename inside student directory
+        candidate = os.path.normpath(os.path.join(root_dir, clean_roll, os.path.basename(clean_p)))
+        if candidate.startswith(root_dir) and os.path.isfile(candidate):
+            return candidate
+
+        # 2. Check memory capture step filename
+        if clean_p.startswith("memory:capture_"):
+            step_name = clean_p[len("memory:capture_"):].strip()
+            for ext in ALLOWED_EXTENSIONS:
+                cand = os.path.normpath(os.path.join(root_dir, clean_roll, f"capture_{step_name}{ext}"))
+                if cand.startswith(root_dir) and os.path.isfile(cand):
+                    return cand
+
+    # Direct absolute path check (if absolute and inside root_dir)
+    if os.path.isabs(stored_path):
+        norm_abs = os.path.normpath(stored_path)
+        if norm_abs.startswith(root_dir) and os.path.isfile(norm_abs):
+            return norm_abs
+
     return None
 
 

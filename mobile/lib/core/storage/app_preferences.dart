@@ -4,9 +4,11 @@ import '../../models/user_model.dart';
 
 class AppPreferencesService {
   static const String _keySelectedRoleTab = 'pref_selected_role_tab';
-  static const String _keyCustomBackendUrl = 'pref_custom_backend_url';
+  static const String _keyLegacyCustomBackendUrl = 'pref_custom_backend_url';
   static const String _keyThemeMode = 'pref_theme_mode';
   static const String _keyCachedUser = 'pref_cached_user';
+  static const String _keyBackupToken = 'pref_backup_auth_token';
+  static const String _keyKeepMeSignedIn = 'pref_keep_me_signed_in';
 
   Future<void> saveThemeMode(String mode) async {
     final prefs = await SharedPreferences.getInstance();
@@ -45,14 +47,14 @@ class AppPreferencesService {
     return prefs.getString(_keySelectedRoleTab);
   }
 
-  Future<void> saveCustomBackendUrl(String url) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomBackendUrl, url);
-  }
-
-  Future<String?> getCustomBackendUrl() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyCustomBackendUrl);
+  /// Removes any legacy runtime backend override saved by pre-production builds.
+  Future<void> purgeLegacyBackendOverrides() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.containsKey(_keyLegacyCustomBackendUrl)) {
+        await prefs.remove(_keyLegacyCustomBackendUrl);
+      }
+    } catch (_) {}
   }
 
   Future<void> saveCachedUser(UserModel user) async {
@@ -78,5 +80,100 @@ class AppPreferencesService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keyCachedUser);
     } catch (_) {}
+  }
+
+  Future<void> saveBackupToken(String token) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyBackupToken, token);
+    } catch (_) {}
+  }
+
+  Future<String?> getBackupToken({bool forceReload = false}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (forceReload) {
+        await prefs.reload();
+      }
+      final token = prefs.getString(_keyBackupToken);
+      if (token == null || token.isEmpty) return null;
+      return token;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearBackupToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyBackupToken);
+    } catch (_) {}
+  }
+
+  Future<void> saveKeepMeSignedIn(bool keep) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyKeepMeSignedIn, keep);
+    } catch (_) {}
+  }
+
+  Future<bool> getKeepMeSignedIn() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_keyKeepMeSignedIn) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static const String _keyLastInstalledVersionCode = 'goon_last_installed_version_code';
+  static const String _keyWebPushPromptDismissed = 'pref_web_push_prompt_dismissed';
+
+  Future<void> setWebPushPromptDismissed(bool dismissed) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyWebPushPromptDismissed, dismissed);
+    } catch (_) {}
+  }
+
+  Future<bool> isWebPushPromptDismissed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_keyWebPushPromptDismissed) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> saveNotificationCategoryPref(String category, bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('pref_notif_cat_$category', enabled);
+    } catch (_) {}
+  }
+
+  Future<bool> getNotificationCategoryPref(String category, {bool defaultValue = true}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool('pref_notif_cat_$category') ?? defaultValue;
+    } catch (_) {
+      return defaultValue;
+    }
+  }
+
+  Future<void> saveLastInstalledVersionCode(int code) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_keyLastInstalledVersionCode, code);
+    } catch (_) {}
+  }
+
+  Future<int?> getLastInstalledVersionCode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(_keyLastInstalledVersionCode);
+    } catch (_) {
+      return null;
+    }
   }
 }

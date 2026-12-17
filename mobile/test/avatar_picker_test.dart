@@ -21,35 +21,51 @@ void main() {
       }
     });
 
-    test('Category breakdowns match specification: 8 masculine, 8 feminine, 6 neutral', () {
-      final masculine = AvatarItemModel.catalog.where((a) => a.category == 'masculine').toList();
-      final feminine = AvatarItemModel.catalog.where((a) => a.category == 'feminine').toList();
-      final neutral = AvatarItemModel.catalog.where((a) => a.isNeutral).toList();
+    test(
+        'Category breakdowns match specification: 8 masculine, 8 feminine, 6 neutral',
+        () {
+      final masculine = AvatarItemModel.catalog
+          .where((a) => a.category == 'masculine')
+          .toList();
+      final feminine = AvatarItemModel.catalog
+          .where((a) => a.category == 'feminine')
+          .toList();
+      final neutral =
+          AvatarItemModel.catalog.where((a) => a.isNeutral).toList();
 
       expect(masculine.length, equals(8));
       expect(feminine.length, equals(8));
       expect(neutral.length, equals(6));
     });
 
-    test('Deterministic avatar assignment is stable across identical seeds', () {
-      final res1 = AvatarItemModel.resolveAsset(null, fallbackSeed: 'CS2021001');
-      final res2 = AvatarItemModel.resolveAsset(null, fallbackSeed: 'CS2021001');
+    test('Deterministic avatar assignment is stable across identical seeds',
+        () {
+      final res1 =
+          AvatarItemModel.resolveAsset(null, fallbackSeed: 'CS2021001');
+      final res2 =
+          AvatarItemModel.resolveAsset(null, fallbackSeed: 'CS2021001');
       expect(res1, equals(res2));
 
-      final resFaculty1 = AvatarItemModel.resolveAsset('', fallbackSeed: 'FACULTY_JOHN');
-      final resFaculty2 = AvatarItemModel.resolveAsset('', fallbackSeed: 'FACULTY_JOHN');
+      final resFaculty1 =
+          AvatarItemModel.resolveAsset('', fallbackSeed: 'FACULTY_JOHN');
+      final resFaculty2 =
+          AvatarItemModel.resolveAsset('', fallbackSeed: 'FACULTY_JOHN');
       expect(resFaculty1, equals(resFaculty2));
     });
 
     test('Explicit valid avatarId overrides seed fallback', () {
-      final res = AvatarItemModel.resolveAsset('avatar_f3', fallbackSeed: 'CS2021001');
+      final res =
+          AvatarItemModel.resolveAsset('avatar_f3', fallbackSeed: 'CS2021001');
       expect(res, equals('assets/avatars/avatar_f3.png'));
     });
 
-    test('Invalid avatarId safely falls back to deterministic seed assignment', () {
+    test('Invalid avatarId safely falls back to deterministic seed assignment',
+        () {
       final fallbackSeed = 'CS2021099';
-      final resInvalid = AvatarItemModel.resolveAsset('non_existent_avatar', fallbackSeed: fallbackSeed);
-      final resFallback = AvatarItemModel.resolveAsset(null, fallbackSeed: fallbackSeed);
+      final resInvalid = AvatarItemModel.resolveAsset('non_existent_avatar',
+          fallbackSeed: fallbackSeed);
+      final resFallback =
+          AvatarItemModel.resolveAsset(null, fallbackSeed: fallbackSeed);
       expect(resInvalid, equals(resFallback));
       expect(resInvalid.startsWith('assets/avatars/'), isTrue);
     });
@@ -65,7 +81,8 @@ void main() {
       );
     }
 
-    testWidgets('UserAvatarWidget renders with avatarId', (WidgetTester tester) async {
+    testWidgets('UserAvatarWidget renders with avatarId',
+        (WidgetTester tester) async {
       await tester.pumpWidget(buildHarness(
         const UserAvatarWidget(
           avatarId: 'avatar_m1',
@@ -78,7 +95,9 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     });
 
-    testWidgets('UserAvatarWidget displays edit badge when showEditBadge is true', (WidgetTester tester) async {
+    testWidgets(
+        'UserAvatarWidget displays edit badge when showEditBadge is true',
+        (WidgetTester tester) async {
       bool editTapped = false;
       await tester.pumpWidget(buildHarness(
         UserAvatarWidget(
@@ -98,7 +117,9 @@ void main() {
       expect(editTapped, isTrue);
     });
 
-    testWidgets('AvatarPickerSheet renders tabs, previews, and responds to save', (WidgetTester tester) async {
+    testWidgets(
+        'AvatarPickerSheet renders tabs, previews, and responds to save',
+        (WidgetTester tester) async {
       String? savedAvatarId;
 
       await tester.pumpWidget(buildHarness(

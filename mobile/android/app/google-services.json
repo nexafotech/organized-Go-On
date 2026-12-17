@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "981245781203",
+    "project_number": "319757090232",
     "project_id": "go-on-f0b90",
     "storage_bucket": "go-on-f0b90.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:981245781203:android:6f8b9123c4d5e67890abce",
+        "mobilesdk_app_id": "1:319757090232:android:60a194016124a80b7c234d",
         "android_client_info": {
           "package_name": "com.aifaceattendance.mobile_app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDevSimulatedKeyForGoOnAttendanceFCM"
+          "current_key": "AIzaSyCP01NH6cxM7J4oEs4ElmLBFmbb6mg3U1k"
         }
       ],
       "services": {

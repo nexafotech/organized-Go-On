@@ -107,7 +107,7 @@ jobs:
 
           mkdir -p ../dist_output
           IPA_PATH=$(find build/ios/ipa -name "*.ipa" | head -n 1)
-          cp "$IPA_PATH" ../dist_output/go-on-v2.2.2.ipa
+          cp "$IPA_PATH" ../dist_output/go-on-v2.2.3.ipa
           cp "$IPA_PATH" ../dist_output/go-on-latest.ipa
 
           echo "Verifying Signed IPA..."
@@ -135,8 +135,8 @@ jobs:
 
           mkdir -p ../dist_output
           echo "Creating IPA archive preserving symlinks..."
-          zip -qry ../dist_output/go-on-v2.2.2.ipa Payload
-          cp ../dist_output/go-on-v2.2.2.ipa ../dist_output/go-on-latest.ipa
+          zip -qry ../dist_output/go-on-v2.2.3.ipa Payload
+          cp ../dist_output/go-on-v2.2.3.ipa ../dist_output/go-on-latest.ipa
           rm -rf Payload
           echo "Packaging complete!"
 
@@ -190,7 +190,7 @@ jobs:
             
             ### Included Files
             - `go-on-latest.ipa` — Clean packaged iOS release IPA ready for Sideloadly / Apple ID personal signing
-            - `go-on-v2.2.2.ipa` — Versioned iOS release IPA archive
+            - `go-on-v2.2.3.ipa` — Versioned iOS release IPA archive
             - `SHA256SUMS.txt` — SHA-256 cryptographic checksums for authenticity verification
             
             ### Target Compatibility
@@ -210,7 +210,7 @@ jobs:
                - If on iOS 16+, go to **Settings** -> **Privacy & Security** -> **Developer Mode** and turn it **ON** (restart required).
           files: |
             dist_output/go-on-latest.ipa
-            dist_output/go-on-v2.2.2.ipa
+            dist_output/go-on-v2.2.3.ipa
             dist_output/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

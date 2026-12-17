@@ -23,11 +23,19 @@ class AttendanceSummaryCard extends StatelessWidget {
   final bool showStatusBadge;
 
   int get displayPresent {
-    if (purePresent != null) return purePresent!;
+    int p = purePresent ?? present;
     if (present + absent == total && od > 0) {
-      return (present - od).clamp(0, total);
+      p = present - od;
     }
-    return present;
+    if (total > 0) {
+      p = p.clamp(0, total);
+    }
+    return p;
+  }
+
+  int get effectiveAttended {
+    final att = displayPresent + od;
+    return total > 0 ? att.clamp(0, total) : att;
   }
 
   const AttendanceSummaryCard({
@@ -56,16 +64,22 @@ class AttendanceSummaryCard extends StatelessWidget {
     final st = status.toUpperCase();
     if (st == 'CRITICAL' || st == 'ABSENT') {
       return colors.absent;
-    } else if (st == 'WARNING' || st.contains('PARTIAL') || st.contains('HALF')) {
+    } else if (st == 'WARNING' ||
+        st.contains('PARTIAL') ||
+        st.contains('HALF')) {
       return colors.warning;
-    } else if (st == 'OK' || st == 'PRESENT' || st.contains('FULL') || st == 'OD') {
+    } else if (st == 'OK' ||
+        st == 'PRESENT' ||
+        st.contains('FULL') ||
+        st == 'OD') {
       return colors.present;
     } else {
       return colors.textMuted;
     }
   }
 
-  Widget _buildStatBox(String label, String value, Color color, AppColors colors) {
+  Widget _buildStatBox(
+      String label, String value, Color color, AppColors colors) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
@@ -171,7 +185,8 @@ class AttendanceSummaryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      subtitle ?? 'Min Requirement: ${minimumRequired.toStringAsFixed(0)}%',
+                      subtitle ??
+                          'Min Requirement: ${minimumRequired.toStringAsFixed(0)}%',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
@@ -185,9 +200,12 @@ class AttendanceSummaryCard extends StatelessWidget {
               ),
               if (trailingHeader != null)
                 trailingHeader!
-              else if (showStatusBadge && !(status.toUpperCase() == 'OK' && title.toUpperCase().contains('OVERALL')))
+              else if (showStatusBadge &&
+                  !(status.toUpperCase() == 'OK' &&
+                      title.toUpperCase().contains('OVERALL')))
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.08),
                     borderRadius: AppRadius.pillBorder,
@@ -202,7 +220,8 @@ class AttendanceSummaryCard extends StatelessWidget {
                       Icon(
                         isSafe
                             ? Icons.check_circle_rounded
-                            : (status.toUpperCase() == 'WARNING' || status.toUpperCase().contains('PARTIAL')
+                            : (status.toUpperCase() == 'WARNING' ||
+                                    status.toUpperCase().contains('PARTIAL')
                                 ? Icons.warning_amber_rounded
                                 : (status.toUpperCase() == 'NO_DATA'
                                     ? Icons.info_outline_rounded
@@ -259,7 +278,8 @@ class AttendanceSummaryCard extends StatelessWidget {
                       ),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final fillFraction = (percentage / 100.0).clamp(0.0, 1.0);
+                          final fillFraction =
+                              (percentage / 100.0).clamp(0.0, 1.0);
                           final fillWidth = constraints.maxWidth * fillFraction;
                           return Align(
                             alignment: Alignment.centerLeft,
@@ -310,7 +330,7 @@ class AttendanceSummaryCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '${displayPresent + od} / $total attended',
+                            '${effectiveAttended} / $total attended',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -341,25 +361,14 @@ class AttendanceSummaryCard extends StatelessWidget {
             children: [
               _buildStatBox('Total', '$total', colors.textPrimary, colors),
               const SizedBox(width: 8),
-              _buildStatBox('Present', '$displayPresent', colors.present, colors),
+              _buildStatBox(
+                  'Present', '$displayPresent', colors.present, colors),
               const SizedBox(width: 8),
               _buildStatBox('Absent', '$absent', colors.absent, colors),
               const SizedBox(width: 8),
-              _buildStatBox('OD', '$od', colors.od, colors),
+              _buildStatBox('On-Duty', '$od', colors.od, colors),
             ],
           ),
-
-          // Stat boxes row 2: Half-Day Present, Half-Day Absent (if any exist)
-          if (halfDayPresent > 0 || halfDayAbsent > 0) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _buildStatBox('Half-Day Present', '$halfDayPresent', colors.accentStrong, colors),
-                const SizedBox(width: 8),
-                _buildStatBox('Half-Day Absent', '$halfDayAbsent', colors.absent, colors),
-              ],
-            ),
-          ],
 
           // Alert Message Banner
           if (alertMessage != null && alertMessage!.isNotEmpty) ...[
@@ -377,7 +386,9 @@ class AttendanceSummaryCard extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    isSafe ? Icons.verified_rounded : Icons.info_outline_rounded,
+                    isSafe
+                        ? Icons.verified_rounded
+                        : Icons.info_outline_rounded,
                     size: 16,
                     color: isSafe ? colors.accentStrong : colors.absent,
                   ),

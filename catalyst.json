@@ -4,7 +4,14 @@
       "name": "go-on-backend",
       "source": ".",
       "build_path": ".",
-      "stack": "python_3_11"
+      "stack": "python_3_11",
+      "command": "python3 main.py",
+      "port": {
+        "http": 9000
+      }
     }
-  ]
+  ],
+  "client": {
+    "source": "client"
+  }
 }

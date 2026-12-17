@@ -4,7 +4,7 @@ from app.main import app
 from app.core.database import SessionLocal
 from app.models.user import User, Faculty, UserRole
 from app.core.security import create_access_token
-from app.core.avatars import VALID_AVATAR_IDS
+from app.core.avatars import VALID_FACULTY_AVATAR_IDS
 
 client = TestClient(app)
 
@@ -24,7 +24,11 @@ def test_faculty_profile_endpoints_auth(db_session):
     assert res.status_code == 401
 
     # 2. Student token should be rejected with 403
-    student_user = db_session.query(User).filter(User.role == UserRole.STUDENT).first()
+    student_user = (
+        db_session.query(User)
+        .filter(User.role == UserRole.STUDENT, User.is_active == True, User.is_deleted == False)
+        .first()
+    )
     if student_user:
         student_token = create_access_token(subject=student_user.id, role="student")
         res_student = client.get("/api/v1/faculty/profile", headers={"Authorization": f"Bearer {student_token}"})
@@ -32,8 +36,12 @@ def test_faculty_profile_endpoints_auth(db_session):
 
 
 def test_faculty_profile_get_and_update(db_session):
-    # Find or use test faculty user
-    fac_user = db_session.query(User).filter(User.role == UserRole.FACULTY).first()
+    # Find or use active test faculty user
+    fac_user = (
+        db_session.query(User)
+        .filter(User.role == UserRole.FACULTY, User.is_active == True, User.is_deleted == False)
+        .first()
+    )
     if not fac_user:
         pytest.skip("No faculty user in test database")
 
@@ -92,7 +100,7 @@ def test_faculty_profile_get_and_update(db_session):
     assert "Invalid avatar ID" in bad_av_res.json()["detail"]
 
     # 6. Valid Update
-    target_avatar = list(VALID_AVATAR_IDS)[0]
+    target_avatar = list(VALID_FACULTY_AVATAR_IDS)[0]
     valid_patch = {
         "full_name": "Prof. Tested Faculty",
         "phone": "+91 98765 43210",
@@ -110,7 +118,7 @@ def test_faculty_profile_get_and_update(db_session):
     assert updated_data["avatar_id"] == target_avatar
 
     # 7. Quick Avatar Update endpoint
-    second_avatar = list(VALID_AVATAR_IDS)[1]
+    second_avatar = list(VALID_FACULTY_AVATAR_IDS)[1]
     avatar_res = client.patch(
         "/api/v1/faculty/avatar",
         json={"avatar_id": second_avatar},

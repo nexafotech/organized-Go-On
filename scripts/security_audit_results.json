@@ -1,0 +1,232 @@
+{
+  "timestamp": "2026-11-08T04:22:19.213496+00:00",
+  "total": 32,
+  "passed": 32,
+  "failed": 0,
+  "results": [
+    {
+      "id": "T01",
+      "category": "Authentication",
+      "name": "Valid Super Admin Login",
+      "status": "PASS",
+      "details": "HTTP 200, valid JWT returned"
+    },
+    {
+      "id": "T02",
+      "category": "Authentication",
+      "name": "Invalid Password Rejection",
+      "status": "PASS",
+      "details": "HTTP 401 with generic message"
+    },
+    {
+      "id": "T03",
+      "category": "Authentication",
+      "name": "Non-Existent Account Generic Rejection",
+      "status": "PASS",
+      "details": "HTTP 401, no user enumeration leak"
+    },
+    {
+      "id": "T04",
+      "category": "Authentication",
+      "name": "Hardcoded Backdoor Removal Verification",
+      "status": "PASS",
+      "details": "HTTP 401: admin@123 correctly rejected via pure bcrypt"
+    },
+    {
+      "id": "T05",
+      "category": "Authentication",
+      "name": "Account Lockout Pre-Validation Order",
+      "status": "PASS",
+      "details": "HTTP 403, lockout validated BEFORE password, not cleared"
+    },
+    {
+      "id": "T06",
+      "category": "Authentication",
+      "name": "Lockout Timestamp Leakage Sanitization",
+      "status": "PASS",
+      "details": "Clean generic message without microsecond ISO timestamps"
+    },
+    {
+      "id": "T07",
+      "category": "Authentication",
+      "name": "Session Revocation on Logout",
+      "status": "PASS",
+      "details": "HTTP 401 on post-logout request; session revoked in DB"
+    },
+    {
+      "id": "T08",
+      "category": "Authentication",
+      "name": "Concurrent Session Revocation on Password Change",
+      "status": "PASS",
+      "details": "HTTP 401: Old tokens revoked immediately upon password change"
+    },
+    {
+      "id": "T09",
+      "category": "Authentication",
+      "name": "Brute-Force Rate Limiting Throttling",
+      "status": "PASS",
+      "details": "HTTP 429 Too Many Requests triggered with Retry-After header"
+    },
+    {
+      "id": "T10",
+      "category": "Authentication",
+      "name": "MFA / TOTP Full Lifecycle",
+      "status": "PASS",
+      "details": "Setup -> Enable -> Challenge -> 2FA Verification -> Disable verified"
+    },
+    {
+      "id": "T11",
+      "category": "RBAC",
+      "name": "Student Role Isolation from Admin APIs",
+      "status": "PASS",
+      "details": "All 7 admin endpoints returned HTTP 403 Forbidden"
+    },
+    {
+      "id": "T12",
+      "category": "RBAC",
+      "name": "Faculty Role Isolation from Admin APIs",
+      "status": "PASS",
+      "details": "All 7 admin endpoints returned HTTP 403 Forbidden"
+    },
+    {
+      "id": "T13",
+      "category": "RBAC",
+      "name": "HOD Role Isolation from Admin APIs",
+      "status": "PASS",
+      "details": "All 7 admin endpoints returned HTTP 403 Forbidden"
+    },
+    {
+      "id": "T14",
+      "category": "RBAC",
+      "name": "Principal Role Isolation from Admin APIs",
+      "status": "PASS",
+      "details": "All 7 admin endpoints returned HTTP 403 Forbidden"
+    },
+    {
+      "id": "T15",
+      "category": "RBAC",
+      "name": "Privilege Escalation Prevention",
+      "status": "PASS",
+      "details": "HTTP 403 Forbidden on direct role modification attempt"
+    },
+    {
+      "id": "T16",
+      "category": "API Security",
+      "name": "Missing Authentication Token Rejection",
+      "status": "PASS",
+      "details": "HTTP 401 Unauthorized"
+    },
+    {
+      "id": "T17",
+      "category": "API Security",
+      "name": "Forged JWT Signature Rejection",
+      "status": "PASS",
+      "details": "HTTP 401: Invalid signature rejected"
+    },
+    {
+      "id": "T18",
+      "category": "API Security",
+      "name": "Expired Token Rejection",
+      "status": "PASS",
+      "details": "HTTP 401: Expired token rejected"
+    },
+    {
+      "id": "T19",
+      "category": "API Security",
+      "name": "Query Parameter Token Restriction on Data APIs",
+      "status": "PASS",
+      "details": "HTTP 401: Query param token rejected on sensitive endpoints"
+    },
+    {
+      "id": "T20",
+      "category": "API Security",
+      "name": "Query Parameter Token Allowed on Export Routes",
+      "status": "PASS",
+      "details": "HTTP 200 application/pdf generated successfully"
+    },
+    {
+      "id": "T21",
+      "category": "API Security",
+      "name": "SQL Injection Escaping & Defense",
+      "status": "PASS",
+      "details": "SQL injection payloads safely sanitized without DB errors"
+    },
+    {
+      "id": "T22",
+      "category": "API Security",
+      "name": "Horizontal Access Control (IDOR) Defense",
+      "status": "PASS",
+      "details": "Student profile derives strictly from session, tamper-proof"
+    },
+    {
+      "id": "T23",
+      "category": "Data Protection",
+      "name": "Password Hash Masking in /auth/me",
+      "status": "PASS",
+      "details": "No password hashes or salt in UserOut"
+    },
+    {
+      "id": "T24",
+      "category": "Data Protection",
+      "name": "Password Hash Masking in User Admin APIs",
+      "status": "PASS",
+      "details": "No password hashes in user admin lists"
+    },
+    {
+      "id": "T25",
+      "category": "Data Protection",
+      "name": "Student Profile Secret Masking",
+      "status": "PASS",
+      "details": "No secrets in student profile payload"
+    },
+    {
+      "id": "T26",
+      "category": "Data Protection",
+      "name": "Audit Log Credential Hygiene",
+      "status": "PASS",
+      "details": "Audit log records events without logging passwords or secrets"
+    },
+    {
+      "id": "T27",
+      "category": "Data Protection",
+      "name": "Internal Stack Trace & Database Path Masking",
+      "status": "PASS",
+      "details": "Clean error handling without leaking stack traces or internal DB paths"
+    },
+    {
+      "id": "T28",
+      "category": "Regression",
+      "name": "Super Admin Operations & Dashboard",
+      "status": "PASS",
+      "details": "Capacity stats, users list, and audit trail fully operational"
+    },
+    {
+      "id": "T29",
+      "category": "Regression",
+      "name": "Principal Portal & Dashboard APIs",
+      "status": "PASS",
+      "details": "Principal dashboard and departments operational"
+    },
+    {
+      "id": "T30",
+      "category": "Regression",
+      "name": "HOD Portal & Department APIs",
+      "status": "PASS",
+      "details": "HOD dashboard and faculty roster operational"
+    },
+    {
+      "id": "T31",
+      "category": "Regression",
+      "name": "Faculty Portal Operations",
+      "status": "PASS",
+      "details": "Faculty active-class and timetable operational"
+    },
+    {
+      "id": "T32",
+      "category": "Regression",
+      "name": "Student Portal & Attendance Report",
+      "status": "PASS",
+      "details": "Student profile and attendance report operational"
+    }
+  ]
+}

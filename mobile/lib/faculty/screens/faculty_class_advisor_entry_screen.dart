@@ -116,14 +116,37 @@ class _FacultyClassAdvisorEntryScreenState
         }
       });
 
+      final hasFailure = result.photosProcessed == 0 || result.photosFailed > 0;
+      String? firstError;
+      for (final s in result.photoSummaries) {
+        if (s.status == 'ERROR' && (s.errorDetail ?? '').isNotEmpty) {
+          firstError = s.errorDetail;
+          break;
+        }
+      }
+      final String bannerMessage;
+      final Color bannerColor;
+      if (result.photosProcessed == 0) {
+        bannerMessage = firstError != null
+            ? 'Face recognition failed ($firstError).'
+            : 'Face recognition could not process any uploaded photos.';
+        bannerColor = context.colors.error;
+      } else if (hasFailure) {
+        bannerMessage =
+            'Recognized ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'} (${result.photosFailed} failed${firstError != null ? ': $firstError' : ''}).';
+        bannerColor = context.colors.warning;
+      } else {
+        bannerMessage =
+            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.';
+        bannerColor = context.colors.present;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.',
-          ),
-          backgroundColor: context.colors.present,
+          content: Text(bannerMessage),
+          backgroundColor: bannerColor,
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 5),
         ),
       );
     }
@@ -200,7 +223,8 @@ class _FacultyClassAdvisorEntryScreenState
                   return ActionChip(
                     label: Text(p, style: const TextStyle(fontSize: 11)),
                     backgroundColor: colors.surfaceMuted,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
                     onPressed: () {
                       controller.text = p;
                     },
@@ -214,7 +238,8 @@ class _FacultyClassAdvisorEntryScreenState
                 decoration: InputDecoration(
                   labelText: 'Reason for On-Duty (OD)',
                   hintText: 'Enter reason or select preset',
-                  border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
+                  border:
+                      OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
                   filled: true,
                   fillColor: colors.surfaceMuted,
                 ),
@@ -242,7 +267,8 @@ class _FacultyClassAdvisorEntryScreenState
                     reason.isNotEmpty ? reason : 'Class Advisor OD Approved';
               });
             },
-            child: const Text('Confirm OD', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Confirm OD',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -296,9 +322,20 @@ class _FacultyClassAdvisorEntryScreenState
 
       if (!mounted) return;
 
-      // Show summary dialog
+      // Show summary dialog (with the just-saved period breakdown + daily summary)
+      final int periodPresent =
+          _students.where((s) => s.attendanceStatus == 'PRESENT').length;
+      final int periodAbsent =
+          _students.where((s) => s.attendanceStatus == 'ABSENT').length;
+      final int periodOd =
+          _students.where((s) => s.attendanceStatus == 'OD').length;
       if (response.dailySummary != null) {
-        await _showDailySummaryDialog(response.dailySummary!);
+        await _showDailySummaryDialog(
+          response.dailySummary!,
+          periodPresent: periodPresent,
+          periodAbsent: periodAbsent,
+          periodOd: periodOd,
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -376,7 +413,8 @@ class _FacultyClassAdvisorEntryScreenState
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Reload Latest Roster', style: TextStyle(fontWeight: FontWeight.bold)),
+            label: const Text('Reload Latest Roster',
+                style: TextStyle(fontWeight: FontWeight.bold)),
             onPressed: () {
               Navigator.pop(ctx);
               _loadRoster();
@@ -387,9 +425,15 @@ class _FacultyClassAdvisorEntryScreenState
     );
   }
 
-  Future<void> _showDailySummaryDialog(ClassDailySummaryResponse summary) async {
+  Future<void> _showDailySummaryDialog(
+      ClassDailySummaryResponse summary, {
+      int periodPresent = 0,
+      int periodAbsent = 0,
+      int periodOd = 0,
+  }) async {
     final colors = context.colors;
     final typography = context.typography;
+    final int periodTotal = periodPresent + periodAbsent + periodOd;
 
     return showDialog(
       context: context,
@@ -428,6 +472,25 @@ class _FacultyClassAdvisorEntryScreenState
                   'Class: ${summary.className} | Date: ${summary.date}',
                   style: typography.caption.copyWith(color: colors.textMuted),
                 ),
+                if (periodTotal > 0) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: colors.present.withValues(alpha: 0.1),
+                      borderRadius: AppRadius.mediumBorder,
+                      border: Border.all(color: colors.present.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      'P${widget.periodNumber} (${widget.subjectCode}): $periodPresent Present • $periodAbsent Absent • $periodOd OD',
+                      textAlign: TextAlign.center,
+                      style: typography.caption.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.sm),
@@ -438,6 +501,25 @@ class _FacultyClassAdvisorEntryScreenState
                   ),
                   child: DailyAttendanceSummaryMetrics(summary: summary),
                 ),
+                if (summary.halfDayPresentCount > 0) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.1),
+                      borderRadius: AppRadius.smallBorder,
+                      border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      'Half Day Present (Single Session): ${summary.halfDayPresentCount} student${summary.halfDayPresentCount == 1 ? '' : 's'}',
+                      textAlign: TextAlign.center,
+                      style: typography.caption.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -450,10 +532,12 @@ class _FacultyClassAdvisorEntryScreenState
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                shape:
+                    RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
               ),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text('OK',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -473,10 +557,13 @@ class _FacultyClassAdvisorEntryScreenState
           s.rollNumber.toLowerCase().contains(q);
     }).toList();
 
-    final presentCount = _students.where((s) => s.attendanceStatus == 'PRESENT').length;
-    final absentCount = _students.where((s) => s.attendanceStatus == 'ABSENT').length;
+    final presentCount =
+        _students.where((s) => s.attendanceStatus == 'PRESENT').length;
+    final absentCount =
+        _students.where((s) => s.attendanceStatus == 'ABSENT').length;
     final odCount = _students.where((s) => s.attendanceStatus == 'OD').length;
-    final unmarkedCount = _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
+    final unmarkedCount =
+        _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
 
     return Scaffold(
       appBar: AppBar(
@@ -501,12 +588,14 @@ class _FacultyClassAdvisorEntryScreenState
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.error_outline_rounded, size: 48, color: colors.error),
+                          Icon(Icons.error_outline_rounded,
+                              size: 48, color: colors.error),
                           const SizedBox(height: AppSpacing.md),
                           Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                            style: typography.bodyMedium
+                                .copyWith(color: colors.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           PrimaryButton(
@@ -524,15 +613,18 @@ class _FacultyClassAdvisorEntryScreenState
                     // Header Banner
                     GlassCard(
                       variant: GlassCardVariant.hero,
-                      margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                      margin: const EdgeInsets.fromLTRB(
+                          AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+                      padding:
+                          const EdgeInsets.all(AppSpacing.cardInnerPadding),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: colors.heroChip,
                                   borderRadius: AppRadius.smallBorder,
@@ -562,11 +654,13 @@ class _FacultyClassAdvisorEntryScreenState
                           const SizedBox(height: 4),
                           Text(
                             'Class: ${widget.className} | Teacher: ${widget.subjectFacultyName}',
-                            style: TextStyle(fontSize: 12, color: colors.onHeroSecondary),
+                            style: TextStyle(
+                                fontSize: 12, color: colors.onHeroSecondary),
                           ),
                           Text(
                             'Date: ${widget.date} (${widget.dayOfWeek}) | Time: ${widget.periodTime}',
-                            style: TextStyle(fontSize: 11, color: colors.onHeroSecondary),
+                            style: TextStyle(
+                                fontSize: 11, color: colors.onHeroSecondary),
                           ),
                         ],
                       ),
@@ -582,16 +676,22 @@ class _FacultyClassAdvisorEntryScreenState
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              _buildCounterChip('TOTAL', '${_students.length}', colors.textPrimary),
-                              _buildCounterChip('PRESENT', '$presentCount', colors.present),
-                              _buildCounterChip('ABSENT', '$absentCount', colors.error),
-                              _buildCounterChip('OD', '$odCount', colors.warning),
-                              _buildCounterChip('UNMARKED', '$unmarkedCount', colors.textMuted),
+                              _buildCounterChip('TOTAL', '${_students.length}',
+                                  colors.textPrimary),
+                              _buildCounterChip(
+                                  'PRESENT', '$presentCount', colors.present),
+                              _buildCounterChip(
+                                  'ABSENT', '$absentCount', colors.error),
+                              _buildCounterChip(
+                                  'OD', '$odCount', colors.warning),
+                              _buildCounterChip('UNMARKED', '$unmarkedCount',
+                                  colors.textMuted),
                             ],
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Divider(height: 1, color: colors.glassBorder),
+                            child:
+                                Divider(height: 1, color: colors.glassBorder),
                           ),
                           Row(
                             children: [
@@ -599,16 +699,28 @@ class _FacultyClassAdvisorEntryScreenState
                                 child: TextField(
                                   decoration: InputDecoration(
                                     hintText: 'Search roll no or name...',
-                                    prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
+                                    prefixIcon: Icon(Icons.search,
+                                        size: 18, color: colors.textMuted),
                                     isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                                    border: OutlineInputBorder(borderRadius: AppRadius.pillBorder, borderSide: BorderSide(color: colors.glassBorder)),
-                                    enabledBorder: OutlineInputBorder(borderRadius: AppRadius.pillBorder, borderSide: BorderSide(color: colors.glassBorder)),
-                                    focusedBorder: OutlineInputBorder(borderRadius: AppRadius.pillBorder, borderSide: BorderSide(color: colors.primary, width: 1.5)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 8, horizontal: 12),
+                                    border: OutlineInputBorder(
+                                        borderRadius: AppRadius.pillBorder,
+                                        borderSide: BorderSide(
+                                            color: colors.glassBorder)),
+                                    enabledBorder: OutlineInputBorder(
+                                        borderRadius: AppRadius.pillBorder,
+                                        borderSide: BorderSide(
+                                            color: colors.glassBorder)),
+                                    focusedBorder: OutlineInputBorder(
+                                        borderRadius: AppRadius.pillBorder,
+                                        borderSide: BorderSide(
+                                            color: colors.primary, width: 1.5)),
                                     filled: true,
                                     fillColor: colors.glassSurfaceStrong,
                                   ),
-                                  onChanged: (val) => setState(() => _searchQuery = val),
+                                  onChanged: (val) =>
+                                      setState(() => _searchQuery = val),
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),
@@ -616,34 +728,50 @@ class _FacultyClassAdvisorEntryScreenState
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colors.primary,
                                   side: BorderSide(color: colors.primary),
-                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.pillBorder),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                                 onPressed: _openBatchPhotoPicker,
-                                icon: const Icon(Icons.add_a_photo_outlined, size: 14),
-                                label: const Text('Batch Photos', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                icon: const Icon(Icons.add_a_photo_outlined,
+                                    size: 14),
+                                label: const Text('Batch Photos',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold)),
                               ),
                               const SizedBox(width: 4),
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colors.present,
                                   side: BorderSide(color: colors.present),
-                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.pillBorder),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                                 onPressed: () => _markAll('PRESENT'),
-                                child: const Text('All Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                child: const Text('All Present',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold)),
                               ),
                               const SizedBox(width: 4),
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colors.error,
                                   side: BorderSide(color: colors.error),
-                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.pillBorder),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                                 onPressed: () => _markAll('ABSENT'),
-                                child: const Text('All Absent', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                child: const Text('All Absent',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -654,11 +782,13 @@ class _FacultyClassAdvisorEntryScreenState
                     // Student Roster
                     Expanded(
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 90),
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md, 0, AppSpacing.md, 90),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
                           final student = filtered[index];
-                          final isPresent = student.attendanceStatus == 'PRESENT';
+                          final isPresent =
+                              student.attendanceStatus == 'PRESENT';
                           final isAbsent = student.attendanceStatus == 'ABSENT';
                           final isOd = student.attendanceStatus == 'OD';
 
@@ -674,14 +804,17 @@ class _FacultyClassAdvisorEntryScreenState
                           return GlassCard(
                             variant: GlassCardVariant.standard,
                             enableBlur: false, // Smooth scroll list rule
-                            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            margin:
+                                const EdgeInsets.only(bottom: AppSpacing.sm),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
                             borderColor: cardBorder,
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         student.fullName,
@@ -693,25 +826,33 @@ class _FacultyClassAdvisorEntryScreenState
                                       ),
                                       Text(
                                         student.rollNumber,
-                                        style: typography.caption.copyWith(color: colors.textMuted),
+                                        style: typography.caption
+                                            .copyWith(color: colors.textMuted),
                                       ),
-                                      if (student.recognizedInBatch && isPresent)
+                                      if (student.recognizedInBatch &&
+                                          isPresent)
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 2),
+                                          padding:
+                                              const EdgeInsets.only(top: 2),
                                           child: Row(
                                             children: [
-                                              Icon(Icons.face_retouching_natural, size: 12, color: colors.present),
+                                              Icon(
+                                                  Icons.face_retouching_natural,
+                                                  size: 12,
+                                                  color: colors.present),
                                               const SizedBox(width: 4),
                                               Flexible(
                                                 child: Text(
-                                                  student.recognitionEvidence ?? 'Recognized via Photo',
+                                                  student.recognitionEvidence ??
+                                                      'Recognized via Photo',
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     color: colors.present,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ],
@@ -720,7 +861,10 @@ class _FacultyClassAdvisorEntryScreenState
                                       if (isOd && student.odReason != null)
                                         Text(
                                           'OD: ${student.odReason}',
-                                          style: TextStyle(fontSize: 10, color: colors.warning, fontWeight: FontWeight.w600),
+                                          style: TextStyle(
+                                              fontSize: 10,
+                                              color: colors.warning,
+                                              fontWeight: FontWeight.w600),
                                         ),
                                     ],
                                   ),
@@ -729,11 +873,17 @@ class _FacultyClassAdvisorEntryScreenState
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    _buildSelectBtn('P', isPresent, colors.present, () => _setStatus(student, 'PRESENT')),
+                                    _buildSelectBtn(
+                                        'P',
+                                        isPresent,
+                                        colors.present,
+                                        () => _setStatus(student, 'PRESENT')),
                                     const SizedBox(width: 4),
-                                    _buildSelectBtn('A', isAbsent, colors.error, () => _setStatus(student, 'ABSENT')),
+                                    _buildSelectBtn('A', isAbsent, colors.error,
+                                        () => _setStatus(student, 'ABSENT')),
                                     const SizedBox(width: 4),
-                                    _buildSelectBtn('OD', isOd, colors.warning, () => _setStatus(student, 'OD')),
+                                    _buildSelectBtn('OD', isOd, colors.warning,
+                                        () => _setStatus(student, 'OD')),
                                   ],
                                 ),
                               ],
@@ -762,18 +912,25 @@ class _FacultyClassAdvisorEntryScreenState
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.pillBorder),
                     ),
                     icon: _isSubmitting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: colors.onPrimary),
                           )
                         : const Icon(Icons.save_rounded, size: 20),
                     label: Text(
-                      _isSubmitting ? 'SAVING...' : 'SAVE ATTENDANCE AS CLASS ADVISOR',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 0.5),
+                      _isSubmitting
+                          ? 'SAVING...'
+                          : 'SAVE ATTENDANCE AS CLASS ADVISOR',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          letterSpacing: 0.5),
                     ),
                     onPressed: _isSubmitting ? null : _submitAttendance,
                   ),
@@ -789,13 +946,18 @@ class _FacultyClassAdvisorEntryScreenState
 
     return Column(
       children: [
-        Text(count, style: typography.numericLarge.copyWith(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
-        Text(label, style: typography.caption.copyWith(fontSize: 10, color: colors.textMuted)),
+        Text(count,
+            style: typography.numericLarge.copyWith(
+                fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+        Text(label,
+            style: typography.caption
+                .copyWith(fontSize: 10, color: colors.textMuted)),
       ],
     );
   }
 
-  Widget _buildSelectBtn(String label, bool isSelected, Color activeColor, VoidCallback onTap) {
+  Widget _buildSelectBtn(
+      String label, bool isSelected, Color activeColor, VoidCallback onTap) {
     final colors = context.colors;
 
     return InkWell(
@@ -806,7 +968,8 @@ class _FacultyClassAdvisorEntryScreenState
         decoration: BoxDecoration(
           color: isSelected ? activeColor : colors.surfaceMuted,
           borderRadius: AppRadius.smallBorder,
-          border: Border.all(color: isSelected ? activeColor : colors.glassBorder),
+          border:
+              Border.all(color: isSelected ? activeColor : colors.glassBorder),
           boxShadow: isSelected
               ? [
                   BoxShadow(

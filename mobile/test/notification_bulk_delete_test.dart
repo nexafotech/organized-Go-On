@@ -9,7 +9,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Bulk Delete Unpinned Notifications - Unit & Service Tests', () {
-    test('deleteAllUnpinnedNotifications keeps only pinned notifications in memory', () async {
+    test(
+        'deleteAllUnpinnedNotifications keeps only pinned notifications in memory',
+        () async {
       final service = NotificationService();
       final now = DateTime.now();
 
@@ -58,11 +60,15 @@ void main() {
       expect(service.notifications.length, 3);
 
       // Verify unpinned count
-      final unpinned = service.notifications.where((n) => !n.isPinned && !n.isDeleted).toList();
+      final unpinned = service.notifications
+          .where((n) => !n.isPinned && !n.isDeleted)
+          .toList();
       expect(unpinned.length, 2);
 
       // Verify pinned count
-      final pinned = service.notifications.where((n) => n.isPinned && !n.isDeleted).toList();
+      final pinned = service.notifications
+          .where((n) => n.isPinned && !n.isDeleted)
+          .toList();
       expect(pinned.length, 1);
     });
 
@@ -101,7 +107,9 @@ void main() {
       service.notifications.clear();
       service.notifications.addAll([itemPinned1, itemPinned2]);
 
-      final unpinnedCount = service.notifications.where((n) => !n.isPinned && !n.isDeleted).length;
+      final unpinnedCount = service.notifications
+          .where((n) => !n.isPinned && !n.isDeleted)
+          .length;
       expect(unpinnedCount, 0);
     });
 
@@ -131,7 +139,8 @@ void main() {
   });
 
   group('Notifications Screen Bulk Delete & Pinned Indicator Widget Tests', () {
-    testWidgets('Renders dustbin icon in AppBar with correct tooltip and pin indicator on card',
+    testWidgets(
+        'Renders dustbin icon in AppBar with correct tooltip and pin indicator on card',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -195,7 +204,8 @@ void main() {
       expect(find.text('Regular Announcement'), findsOneWidget);
     });
 
-    testWidgets('Tapping dustbin opens confirmation dialog with unpinned and pinned count details',
+    testWidgets(
+        'Tapping dustbin opens confirmation dialog with unpinned and pinned count details',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -262,8 +272,14 @@ void main() {
 
       // Verify confirmation dialog is displayed
       expect(find.text('Delete Unpinned?'), findsOneWidget);
-      expect(find.textContaining('Are you sure you want to delete all 2 unpinned notifications?'), findsOneWidget);
-      expect(find.textContaining('1 pinned notification will be kept safe at the top.'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'Are you sure you want to delete all 2 unpinned notifications?'),
+          findsOneWidget);
+      expect(
+          find.textContaining(
+              '1 pinned notification will be kept safe at the top.'),
+          findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
       expect(find.text('Delete (2)'), findsOneWidget);
 
@@ -277,7 +293,8 @@ void main() {
       expect(find.text('Unpinned Notification 2'), findsOneWidget);
     });
 
-    testWidgets('Tapping dustbin when all notifications are pinned shows informative SnackBar',
+    testWidgets(
+        'Tapping dustbin when all notifications are pinned shows informative SnackBar',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -317,7 +334,10 @@ void main() {
 
       // Confirmation dialog should NOT be shown; SnackBar should be displayed
       expect(find.text('Delete Unpinned?'), findsNothing);
-      expect(find.text('All active notifications are pinned. Unpin notifications first to delete them.'), findsOneWidget);
+      expect(
+          find.text(
+              'All active notifications are pinned. Unpin notifications first to delete them.'),
+          findsOneWidget);
     });
   });
 }

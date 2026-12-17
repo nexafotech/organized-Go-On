@@ -20,6 +20,11 @@ class AvailablePeriodItem(BaseModel):
     can_mark: bool
     lock_reason: Optional[str] = None
     session_id: Optional[int] = None
+    is_substitute_duty: Optional[bool] = False
+    original_faculty_name: Optional[str] = None
+    substitute_faculty_name: Optional[str] = None
+    is_substituted_out: Optional[bool] = False
+    substitution_id: Optional[int] = None
 
 class AvailablePeriodsResponse(BaseModel):
     today_date: str
@@ -58,6 +63,10 @@ class FacultyAttendanceRosterResponse(BaseModel):
     session_id: Optional[int] = None
     already_marked: bool
     roster: List[StudentRosterItem]
+    is_substitute_duty: Optional[bool] = False
+    original_faculty_name: Optional[str] = None
+    substitute_faculty_name: Optional[str] = None
+    substitution_id: Optional[int] = None
 
 class AttendanceStudentSubmission(BaseModel):
     student_id: int

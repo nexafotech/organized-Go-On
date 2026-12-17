@@ -61,7 +61,9 @@ void main() {
   });
 
   group('1. Authoritative Theme State & Fresh Installation Default', () {
-    test('A fresh installation with no saved preference defaults to ThemeMode.light', () async {
+    test(
+        'A fresh installation with no saved preference defaults to ThemeMode.light',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = AppPreferencesService();
       final saved = await prefs.getThemeMode();
@@ -72,14 +74,16 @@ void main() {
       expect(themeService.isDarkMode, isFalse);
     });
 
-    test('getThemeModeWithDefault returns "light" when no preference exists', () async {
+    test('getThemeModeWithDefault returns "light" when no preference exists',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = AppPreferencesService();
       final mode = await prefs.getThemeModeWithDefault();
       expect(mode, equals('light'));
     });
 
-    test('ThemeService only allows ThemeMode.light or ThemeMode.dark', () async {
+    test('ThemeService only allows ThemeMode.light or ThemeMode.dark',
+        () async {
       final themeService = ThemeService(initialThemeMode: ThemeMode.system);
       // System mode is sanitized to light mode
       expect(themeService.themeMode, equals(ThemeMode.light));
@@ -87,10 +91,12 @@ void main() {
   });
 
   group('2. Theme Persistence Across Selection & Restarts', () {
-    test('Selecting dark theme updates ThemeService and persists "dark"', () async {
+    test('Selecting dark theme updates ThemeService and persists "dark"',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = AppPreferencesService();
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
 
       await themeService.setThemeMode(ThemeMode.dark);
       expect(themeService.themeMode, equals(ThemeMode.dark));
@@ -107,15 +113,18 @@ void main() {
       expect(saved, equals('dark'));
 
       final restoredMode = (saved == 'dark') ? ThemeMode.dark : ThemeMode.light;
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: restoredMode);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: restoredMode);
       expect(themeService.themeMode, equals(ThemeMode.dark));
       expect(themeService.isDarkMode, isTrue);
     });
 
-    test('Selecting light theme updates ThemeService and persists "light"', () async {
+    test('Selecting light theme updates ThemeService and persists "light"',
+        () async {
       SharedPreferences.setMockInitialValues({'pref_theme_mode': 'dark'});
       final prefs = AppPreferencesService();
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: ThemeMode.dark);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: ThemeMode.dark);
 
       await themeService.setThemeMode(ThemeMode.light);
       expect(themeService.themeMode, equals(ThemeMode.light));
@@ -132,15 +141,19 @@ void main() {
       expect(saved, equals('light'));
 
       final restoredMode = (saved == 'dark') ? ThemeMode.dark : ThemeMode.light;
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: restoredMode);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: restoredMode);
       expect(themeService.themeMode, equals(ThemeMode.light));
       expect(themeService.isDarkMode, isFalse);
     });
 
-    test('toggleTheme alternates between light and dark and persists each state', () async {
+    test(
+        'toggleTheme alternates between light and dark and persists each state',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = AppPreferencesService();
-      final themeService = ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
+      final themeService =
+          ThemeService(prefs: prefs, initialThemeMode: ThemeMode.light);
 
       await themeService.toggleTheme();
       expect(themeService.themeMode, equals(ThemeMode.dark));
@@ -153,7 +166,9 @@ void main() {
   });
 
   group('3. System Appearance Independence (Test D)', () {
-    testWidgets('System brightness changes do NOT override explicit light theme', (tester) async {
+    testWidgets(
+        'System brightness changes do NOT override explicit light theme',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'pref_theme_mode': 'light'});
       final themeService = ThemeService(initialThemeMode: ThemeMode.light);
 
@@ -192,7 +207,8 @@ void main() {
       tester.platformDispatcher.clearPlatformBrightnessTestValue();
     });
 
-    testWidgets('System brightness changes do NOT override explicit dark theme', (tester) async {
+    testWidgets('System brightness changes do NOT override explicit dark theme',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'pref_theme_mode': 'dark'});
       final themeService = ThemeService(initialThemeMode: ThemeMode.dark);
 
@@ -271,7 +287,9 @@ void main() {
       );
     }
 
-    testWidgets('Startup renders white background and light splash image on light startup', (tester) async {
+    testWidgets(
+        'Startup renders white background and light splash image on light startup',
+        (tester) async {
       await tester.pumpWidget(buildAppWithTheme(ThemeMode.light));
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
@@ -280,10 +298,13 @@ void main() {
       final imageFinder = find.byType(Image);
       expect(imageFinder, findsOneWidget);
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, 'assets/branding/go_on_splash.png');
+      expect((imageWidget.image as AssetImage).assetName,
+          'assets/branding/go_on_splash.png');
     });
 
-    testWidgets('Startup renders obsidian background and dark splash image on dark startup', (tester) async {
+    testWidgets(
+        'Startup renders obsidian background and dark splash image on dark startup',
+        (tester) async {
       await tester.pumpWidget(buildAppWithTheme(ThemeMode.dark));
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
@@ -292,12 +313,15 @@ void main() {
       final imageFinder = find.byType(Image);
       expect(imageFinder, findsOneWidget);
       final imageWidget = tester.widget<Image>(imageFinder);
-      expect((imageWidget.image as AssetImage).assetName, 'assets/branding/go_on_splash_dark.png');
+      expect((imageWidget.image as AssetImage).assetName,
+          'assets/branding/go_on_splash_dark.png');
     });
   });
 
   group('5. Defensive Fallback & Error Resilience', () {
-    test('Storage failure safely falls back to ThemeMode.light without throwing', () async {
+    test(
+        'Storage failure safely falls back to ThemeMode.light without throwing',
+        () async {
       final failingPrefs = MockFailingPreferencesService();
       final themeService = ThemeService(prefs: failingPrefs);
       // Wait for any async microtasks
@@ -307,7 +331,9 @@ void main() {
       expect(themeService.isDarkMode, isFalse);
     });
 
-    testWidgets('SafeThemeConsumer provides fallback ThemeService when not in Provider tree', (tester) async {
+    testWidgets(
+        'SafeThemeConsumer provides fallback ThemeService when not in Provider tree',
+        (tester) async {
       ThemeMode? resolvedMode;
 
       await tester.pumpWidget(

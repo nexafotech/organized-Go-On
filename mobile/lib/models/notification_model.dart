@@ -59,11 +59,17 @@ class NotificationItem {
       status: json['status'] as String? ?? 'SENT',
       errorMessage: json['error_message'] as String?,
       isRead: json['is_read'] as bool? ?? false,
-      readAt: json['read_at'] != null ? TimezoneUtils.parseUtc(json['read_at']) : null,
+      readAt: json['read_at'] != null
+          ? TimezoneUtils.parseUtc(json['read_at'])
+          : null,
       isPinned: json['is_pinned'] as bool? ?? false,
-      pinnedAt: json['pinned_at'] != null ? TimezoneUtils.parseUtc(json['pinned_at']) : null,
+      pinnedAt: json['pinned_at'] != null
+          ? TimezoneUtils.parseUtc(json['pinned_at'])
+          : null,
       isDeleted: json['is_deleted'] as bool? ?? false,
-      deletedAt: json['deleted_at'] != null ? TimezoneUtils.parseUtc(json['deleted_at']) : null,
+      deletedAt: json['deleted_at'] != null
+          ? TimezoneUtils.parseUtc(json['deleted_at'])
+          : null,
       createdAt: TimezoneUtils.parseUtc(json['created_at']),
     );
   }
@@ -77,10 +83,62 @@ class NotificationItem {
     return {};
   }
 
+  String? get facultyName {
+    final data = parsedData;
+    return (data['faculty_name'] as String?)?.trim();
+  }
+
+  String? get facultyEmployeeId {
+    final data = parsedData;
+    return (data['faculty_employee_id'] as String?)?.trim();
+  }
+
+  String? get subjectName {
+    final data = parsedData;
+    return (data['subject'] as String?) ?? (data['subject_name'] as String?);
+  }
+
+  String? get periodName {
+    final data = parsedData;
+    return (data['period'] as String?) ?? (data['period_name'] as String?);
+  }
+
+  String? get attendanceDate {
+    final data = parsedData;
+    return (data['formatted_date'] as String?) ?? (data['date'] as String?) ?? referenceDate;
+  }
+
+  String? get attendanceStatus {
+    final data = parsedData;
+    return (data['status'] as String?) ?? (data['attendance_status'] as String?);
+  }
+
   String? get targetRoute {
     final data = parsedData;
     return data['route'] as String?;
   }
+
+  bool get isForwarded => parsedData['is_forwarded'] == true;
+
+  String? get forwardedBy => parsedData['forwarded_by'] as String?;
+
+  String? get forwardingNote => parsedData['forwarding_note'] as String?;
+
+  String? get originalSender => parsedData['original_sender'] as String?;
+
+  String? get originalSenderRole => parsedData['original_sender_role'] as String?;
+
+  String? get originalTitle => parsedData['original_title'] as String?;
+
+  String? get originalContent => parsedData['original_content'] as String?;
+
+  String? get messageSenderName => parsedData['sender_name'] as String?;
+
+  String? get messageDepartment => parsedData['department'] as String?;
+
+  String? get messagePriority => parsedData['priority'] as String?;
+
+  String? get messageType => parsedData['type'] as String?;
 
   bool get isHighPriority {
     final data = parsedData;

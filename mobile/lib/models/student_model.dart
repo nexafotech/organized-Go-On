@@ -27,6 +27,9 @@ class StudentSummaryModel {
   final int? estimatedWorkingDays;
   final int? missableFutureClasses;
   final String? avatarId;
+  final bool isFaceEnrolled;
+  final int faceTemplatesCount;
+  final String biometricStatus;
 
   /// Returns mutually exclusive pure physical present count (excluding OD when OD is counted as present)
   int get purePresentCount {
@@ -66,6 +69,9 @@ class StudentSummaryModel {
     this.estimatedWorkingDays,
     this.missableFutureClasses,
     this.avatarId,
+    this.isFaceEnrolled = false,
+    this.faceTemplatesCount = 0,
+    this.biometricStatus = 'ENROLLMENT_INCOMPLETE',
   });
 
   StudentSummaryModel copyWith({
@@ -97,6 +103,9 @@ class StudentSummaryModel {
     int? estimatedWorkingDays,
     int? missableFutureClasses,
     String? avatarId,
+    bool? isFaceEnrolled,
+    int? faceTemplatesCount,
+    String? biometricStatus,
   }) {
     return StudentSummaryModel(
       studentId: studentId ?? this.studentId,
@@ -123,10 +132,15 @@ class StudentSummaryModel {
       minimumRequired: minimumRequired ?? this.minimumRequired,
       belowMinimum: belowMinimum ?? this.belowMinimum,
       alertMessage: alertMessage ?? this.alertMessage,
-      requiredFutureClasses: requiredFutureClasses ?? this.requiredFutureClasses,
+      requiredFutureClasses:
+          requiredFutureClasses ?? this.requiredFutureClasses,
       estimatedWorkingDays: estimatedWorkingDays ?? this.estimatedWorkingDays,
-      missableFutureClasses: missableFutureClasses ?? this.missableFutureClasses,
+      missableFutureClasses:
+          missableFutureClasses ?? this.missableFutureClasses,
       avatarId: avatarId ?? this.avatarId,
+      isFaceEnrolled: isFaceEnrolled ?? this.isFaceEnrolled,
+      faceTemplatesCount: faceTemplatesCount ?? this.faceTemplatesCount,
+      biometricStatus: biometricStatus ?? this.biometricStatus,
     );
   }
 
@@ -160,6 +174,9 @@ class StudentSummaryModel {
       estimatedWorkingDays: json['estimated_working_days'] as int?,
       missableFutureClasses: json['missable_future_classes'] as int?,
       avatarId: json['avatar_id'] as String?,
+      isFaceEnrolled: json['is_face_enrolled'] as bool? ?? ((json['face_templates_count'] as int? ?? 0) >= 3),
+      faceTemplatesCount: json['face_templates_count'] as int? ?? 0,
+      biometricStatus: json['biometric_status'] as String? ?? 'ENROLLMENT_INCOMPLETE',
     );
   }
 }
@@ -319,6 +336,9 @@ class AvatarItemModel {
 
   static String resolveAsset(String? id, {String fallbackSeed = ''}) {
     if (id != null && id.isNotEmpty) {
+      if (id.startsWith('faculty_')) {
+        return 'assets/avatars/faculty/$id.png';
+      }
       final match = catalog.where((a) => a.id == id);
       if (match.isNotEmpty) return match.first.assetPath;
     }
@@ -393,6 +413,10 @@ class TimetableItemModel {
   final int span;
   final String? type;
   final String? colorTag;
+  final bool isSubstituted;
+  final String? originalFacultyName;
+  final String? substituteFacultyName;
+  final String? substitutionDate;
 
   TimetableItemModel({
     required this.dayOfWeek,
@@ -407,6 +431,10 @@ class TimetableItemModel {
     this.span = 1,
     this.type,
     this.colorTag,
+    this.isSubstituted = false,
+    this.originalFacultyName,
+    this.substituteFacultyName,
+    this.substitutionDate,
   });
 
   factory TimetableItemModel.fromJson(Map<String, dynamic> json) {
@@ -423,6 +451,10 @@ class TimetableItemModel {
       span: json['span'] as int? ?? 1,
       type: json['type'] as String?,
       colorTag: json['color_tag'] as String?,
+      isSubstituted: json['is_substituted'] as bool? ?? false,
+      originalFacultyName: json['original_faculty_name'] as String?,
+      substituteFacultyName: json['substitute_faculty_name'] as String?,
+      substitutionDate: json['substitution_date'] as String?,
     );
   }
 }
@@ -485,12 +517,12 @@ class DateWiseEntryModel {
       afternoonStatus: json['afternoon_status'] as String?,
       afternoonSummary: json['afternoon_summary'] as String?,
       dailyResult: json['daily_result'] as String?,
-      lunchInterval: json['lunch_interval'] as String? ?? '12:50 PM - 01:40 PM (Not Counted)',
+      lunchInterval: json['lunch_interval'] as String? ??
+          '12:50 PM - 01:40 PM (Not Counted)',
       periods: (json['periods'] as List? ?? [])
-          .map((p) => PeriodEntryModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) =>
+              PeriodEntryModel.fromJson(Map<String, dynamic>.from(p as Map)))
           .toList(),
     );
   }
 }
-
-

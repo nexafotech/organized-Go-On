@@ -49,7 +49,7 @@ from app.models.academic import (
     Subject,
     TimetableEntry,
 )
-from app.models.attendance import AttendanceRecord, AttendanceStatus, ClassSession
+from app.models.attendance import AttendanceRecord, AttendanceStatus, ClassSession, SessionStatus
 from app.models.student import Student
 from app.models.user import User, UserRole
 
@@ -249,21 +249,26 @@ def resolve_report_scope(
 # ─────────────────────────────────────────────────────────────
 
 def calculate_policy_percentage(present: int, absent: int, od: int, policy) -> Optional[float]:
-    """Calculate percentage strictly according to active policy's OD mode and marked records."""
-    mode = getattr(policy, "od_calculation_mode", "COUNT_AS_PRESENT")
+    """Calculate percentage strictly according to active policy (Standard Ratio vs Gain/Loss)."""
     total_marked = present + absent + od
+    if total_marked == 0:
+        return None
+
+    calc_mode = getattr(policy, "calculation_mode", "RECORD_BASED")
+    if calc_mode == "IMPACT_BASED":
+        p_loss = getattr(policy, "period_absent_loss", 1.43) or 1.43
+        pct = 100.0 - (absent * p_loss)
+        return round(min(100.0, max(0.0, pct)), 2)
+
+    mode = getattr(policy, "od_calculation_mode", "COUNT_AS_PRESENT")
     if mode == "EXCLUDE_FROM_DENOMINATOR":
         denom = present + absent
         if denom == 0:
             return None
         return round((present / denom) * 100.0, 2)
     elif mode == "COUNT_AS_PRESENT":
-        if total_marked == 0:
-            return None
         return round(((present + od) / total_marked) * 100.0, 2)
     else:  # COUNT_SEPARATELY
-        if total_marked == 0:
-            return None
         return round((present / total_marked) * 100.0, 2)
 
 
@@ -290,7 +295,7 @@ def build_attendance_range_report(
     # Query 1: active students of the class
     students = (
         db.query(Student.id, Student.roll_number, Student.full_name)
-        .filter(Student.class_id == cs.id, Student.is_active == True)  # noqa: E712
+        .filter(Student.class_id == cs.id, Student.is_active == True, Student.is_deleted == False)  # noqa: E712
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -317,6 +322,8 @@ def build_attendance_range_report(
             FacultyAssignment.class_id == cs.id,
             Student.class_id == cs.id,
             Student.is_active == True,  # noqa: E712
+            Student.is_deleted == False,  # noqa: E712
+            ClassSession.status != SessionStatus.CANCELLED,
             ClassSession.date >= from_dt.isoformat(),
             ClassSession.date <= to_dt.isoformat(),
         )

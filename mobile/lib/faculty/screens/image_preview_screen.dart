@@ -124,13 +124,14 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                     ),
             ),
           ),
-
           if (_errorMessage != null)
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
                 color: colors.errorBg,
-                border: Border(top: BorderSide(color: colors.error.withValues(alpha: 0.3))),
+                border: Border(
+                    top:
+                        BorderSide(color: colors.error.withValues(alpha: 0.3))),
               ),
               child: Row(
                 children: [
@@ -145,7 +146,6 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                 ],
               ),
             ),
-
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
@@ -164,14 +164,23 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colors.textPrimary,
                             side: BorderSide(color: colors.glassBorder),
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: AppRadius.pillBorder),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
-                          icon: Icon(Icons.refresh_rounded, color: colors.primary),
-                          label: Text(widget.isFromCamera ? 'Retake Photo' : 'Choose Other', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          icon: Icon(Icons.refresh_rounded,
+                              color: colors.primary),
+                          label: Text(
+                              widget.isFromCamera
+                                  ? 'Retake Photo'
+                                  : 'Choose Other',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           onPressed: _isUploading
                               ? null
-                              : () => _pickNewImage(widget.isFromCamera ? ImageSource.camera : ImageSource.gallery),
+                              : () => _pickNewImage(widget.isFromCamera
+                                  ? ImageSource.camera
+                                  : ImageSource.gallery),
                         ),
                       ),
                     ],
@@ -185,18 +194,25 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                         backgroundColor: colors.primary,
                         foregroundColor: colors.onPrimary,
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
                       ),
                       icon: _isUploading
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
                             )
                           : const Icon(Icons.face_retouching_natural_rounded),
                       label: Text(
-                        _isUploading ? 'Recognizing Faces...' : 'Recognize Faces',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 0.5),
+                        _isUploading
+                            ? 'Recognizing Faces...'
+                            : 'Recognize Faces',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            letterSpacing: 0.5),
                       ),
                       onPressed: _isUploading ? null : _submitPhoto,
                     ),

@@ -1,0 +1,173 @@
+{
+  "total_students": 118,
+  "total_faculty": 8,
+  "total_classes": 2,
+  "total_subjects": 47,
+  "total_timetable_entries": 85,
+  "active_sessions": 49,
+  "today_sessions": 0,
+  "today_attendance": 0,
+  "biometric_enrolled": 34,
+  "total_users": 137,
+  "active_users": 137,
+  "attendance_stats": {
+    "total_records": 3402,
+    "present_count": 2746,
+    "absent_count": 654,
+    "od_count": 2,
+    "overall_percentage": 80.78,
+    "minimum_required_percentage": 75.0
+  },
+  "recent_audit": [
+    {
+      "id": 5891,
+      "timestamp": "2026-10-26T14:50:11.564710+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "721025149002",
+      "details": "Password reset for student ABISHEK A (ID 2, Roll 721025149002)"
+    },
+    {
+      "id": 5890,
+      "timestamp": "2026-10-26T14:50:06.342365+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "721025149002",
+      "details": "Password reset for student ABISHEK A (ID 2, Roll 721025149002)"
+    },
+    {
+      "id": 5889,
+      "timestamp": "2026-10-26T14:49:34.456636+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "721025149002",
+      "details": "Password reset for student ABISHEK A (ID 2, Roll 721025149002)"
+    },
+    {
+      "id": 5888,
+      "timestamp": "2026-10-26T14:49:28.131275+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "721025149002",
+      "details": "Password reset for student ABISHEK A (ID 2, Roll 721025149002)"
+    },
+    {
+      "id": 5887,
+      "timestamp": "2026-10-26T14:36:50.711529+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "",
+      "details": "Password reset for student ABISHEK A (ID 2)"
+    },
+    {
+      "id": 5886,
+      "timestamp": "2026-10-26T14:25:49.670570+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "PUBLISH_APP_RELEASE",
+      "target": "",
+      "details": "Re-activated existing Android APK v2.2.3 (versionCode: 23, mandatory: True, SHA256: 9ea4ead9c808...)"
+    },
+    {
+      "id": 5885,
+      "timestamp": "2026-10-26T14:25:37.198090+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "PUBLISH_APP_RELEASE",
+      "target": "",
+      "details": "Re-activated existing Android APK v2.2.3 (versionCode: 23, mandatory: False, SHA256: 9ea4ead9c808...)"
+    },
+    {
+      "id": 5884,
+      "timestamp": "2026-10-26T14:17:17.420445+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "",
+      "details": "Password reset for student ABISHEK A (ID 2)"
+    },
+    {
+      "id": 5883,
+      "timestamp": "2026-10-26T14:16:38.382675+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "RESET_STUDENT_PASSWORD",
+      "target": "",
+      "details": "Password reset for student ABISHEK A (ID 2)"
+    },
+    {
+      "id": 5882,
+      "timestamp": "2026-10-26T11:46:31.988275+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "APP-UPDATES",
+      "details": "Format: PDF, Filters: {'limit': 10000}"
+    },
+    {
+      "id": 5881,
+      "timestamp": "2026-10-26T11:46:31.931466+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "ATTENDANCE",
+      "details": "Format: EXCEL, Filters: {'limit': 10000}"
+    },
+    {
+      "id": 5880,
+      "timestamp": "2026-10-26T11:46:29.192251+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "FACULTY",
+      "details": "Format: PDF, Filters: {'limit': 10000}"
+    },
+    {
+      "id": 5879,
+      "timestamp": "2026-10-26T11:46:29.153554+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "STUDENTS",
+      "details": "Format: EXCEL, Filters: {'limit': 10000}"
+    },
+    {
+      "id": 5878,
+      "timestamp": "2026-10-26T11:46:29.045529+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "ADVISORS",
+      "details": "Format: PDF, Filters: {'limit': 10000}"
+    },
+    {
+      "id": 5877,
+      "timestamp": "2026-10-26T11:46:29.005013+00:00",
+      "user_id": 1,
+      "actor": "Administrator",
+      "actor_username": "admin",
+      "action": "SUPER_ADMIN_EXPORT",
+      "target": "ASSIGNMENTS",
+      "details": "Format: EXCEL, Filters: {'limit': 10000}"
+    }
+  ]
+}

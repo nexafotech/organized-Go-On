@@ -1,5 +1,5 @@
 {
   "stack": "python_3_11",
-  "command": "python scripts/run_catalyst.py",
+  "command": "sh -c 'python3 main.py || python main.py'",
   "build_path": "."
 }

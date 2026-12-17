@@ -136,7 +136,8 @@ class MatrixRowContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final rowBg = isEven ? colors.surface : colors.surfaceMuted.withValues(alpha: 0.35);
+    final rowBg =
+        isEven ? colors.surface : colors.surfaceMuted.withValues(alpha: 0.35);
 
     return Container(
       height: height,

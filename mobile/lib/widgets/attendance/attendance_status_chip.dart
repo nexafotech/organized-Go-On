@@ -103,7 +103,9 @@ class AttendanceStatusChip extends StatelessWidget {
         break;
       case AttendanceChipSize.normal:
         height = AppSize.chip; // 32
-        width = (showLabel || (showIcon && size != AttendanceChipSize.compact)) ? null : 36.0;
+        width = (showLabel || (showIcon && size != AttendanceChipSize.compact))
+            ? null
+            : 36.0;
         fontSize = 12.0;
         radius = AppRadius.small;
         iconSize = AppIconSize.statusChip;
@@ -112,7 +114,9 @@ class AttendanceStatusChip extends StatelessWidget {
 
     String labelText;
     if (showLabel || size == AttendanceChipSize.expanded) {
-      if (status.trim().toUpperCase() == 'OD' && odReason != null && odReason!.isNotEmpty) {
+      if (status.trim().toUpperCase() == 'OD' &&
+          odReason != null &&
+          odReason!.isNotEmpty) {
         labelText = 'OD ($odReason)';
       } else {
         labelText = style.label;
@@ -140,7 +144,8 @@ class AttendanceStatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (showIcon && (size != AttendanceChipSize.compact || showLabel)) ...[
+          if (showIcon &&
+              (size != AttendanceChipSize.compact || showLabel)) ...[
             Icon(style.icon, size: iconSize, color: style.fg),
             const SizedBox(width: 4),
           ],

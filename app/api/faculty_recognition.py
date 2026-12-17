@@ -1,13 +1,19 @@
 import time
 import json
 import logging
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
+import io
+from PIL import Image, ImageOps
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.database import get_db
 from app.models.user import User, UserRole, Faculty
@@ -18,7 +24,13 @@ from app.models.audit import AuditLog
 from app.api.deps import require_faculty
 from app.engines.recognition.factory import RecognitionEngineFactory
 from app.services.recognition_index import recognition_index
-from app.engines.attendance_engine import record_manual_attendance, get_ist_now
+from app.engines.attendance_engine import (
+    record_manual_attendance,
+    get_ist_now,
+    is_faculty_authorized_for_session,
+)
+from app.services.notification_service import NotificationService
+from app.services.sync_bus import sync_bus
 from app.schemas.faculty_attendance import (
     BatchRecognitionResponse,
     BatchRecognizedStudent,
@@ -42,6 +54,57 @@ class ConfirmedCandidateItem(BaseModel):
 class ConfirmRecognitionRequest(BaseModel):
     confirmed_candidates: List[ConfirmedCandidateItem]
 
+def _decode_uploaded_bgr(image_bytes: bytes) -> Optional[np.ndarray]:
+    """Decode uploaded image bytes into a BGR ndarray with EXIF orientation normalization (works with or without cv2)."""
+    if not image_bytes:
+        return None
+    try:
+        pil_img = Image.open(io.BytesIO(image_bytes))
+        pil_img = ImageOps.exif_transpose(pil_img)
+        if pil_img.mode != "RGB":
+            pil_img = pil_img.convert("RGB")
+        return np.array(pil_img)[:, :, ::-1].copy()
+    except Exception:
+        if cv2 is not None:
+            try:
+                nparr = np.frombuffer(image_bytes, np.uint8)
+                if nparr.size > 0:
+                    return cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            except Exception:
+                return None
+        return None
+
+
+def _authorize_recognition_session(
+    db: Session,
+    session: ClassSession,
+    current_user: User,
+) -> int:
+    """Resolve faculty_id and verify owner, co-faculty, confirmed substitute, Class Advisor, or Admin access."""
+    faculty_id = _resolve_faculty_id(current_user, db)
+    if current_user.role == UserRole.ADMIN:
+        return faculty_id
+
+    is_auth, reject_reason = is_faculty_authorized_for_session(db, session, faculty_id)
+    if is_auth:
+        return faculty_id
+
+    tt_entry = session.timetable_entry
+    assignment = tt_entry.assignment if tt_entry else None
+    is_class_advisor = (
+        assignment is not None
+        and assignment.class_section is not None
+        and assignment.class_section.class_advisor_id == faculty_id
+    )
+    if is_class_advisor:
+        return faculty_id
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=reject_reason or "You are not authorized to access face recognition for this class session",
+    )
+
+
 @router.post("/{session_id}/recognize-image")
 async def faculty_recognize_image(
     session_id: int,
@@ -53,24 +116,19 @@ async def faculty_recognize_image(
     Processes single/multi-face group photograph for an active class session.
     Matches faces independently against enrolled student embeddings for the class section.
     """
-    if not current_user.faculty_profile:
-        raise HTTPException(status_code=400, detail="Faculty profile not linked")
-
-    faculty_id = current_user.faculty_profile.id
-
-    # 1. Verify session exists and is owned by faculty
+    # 1. Verify session exists and is authorized for current faculty/advisor/substitute
     session = db.query(ClassSession).filter(ClassSession.id == session_id).first()
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if session.faculty_id != faculty_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this class session")
+    _authorize_recognition_session(db, session, current_user)
 
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot process recognition: Session is not ACTIVE")
 
-    # 2. Validate image upload
-    if file.content_type not in ["image/jpeg", "image/png", "image/webp", "image/jpg"]:
+    # 2. Validate image upload (accept image/* and generic browser octet-stream blobs validated by image decoder)
+    ctype = (file.content_type or "").lower().split(";")[0].strip()
+    if ctype and ctype not in ("image/jpeg", "image/png", "image/webp", "image/jpg", "application/octet-stream"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported file format. Upload JPEG or PNG.")
 
     image_bytes = await file.read()
@@ -96,16 +154,23 @@ async def faculty_recognize_image(
     enrolled_students = class_idx.enrolled_students_list
     t_idx1 = time.perf_counter()
 
-    # Decode image once
+    # Decode image and run Multi-Face Recognition Engine off the asyncio event loop
     t_dec0 = time.perf_counter()
-    nparr = np.frombuffer(image_bytes, np.uint8)
-    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    img = await run_in_threadpool(_decode_uploaded_bgr, image_bytes)
     t_dec1 = time.perf_counter()
+
+    if img is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or unreadable image file format.")
 
     # 4. Run Multi-Face Recognition Engine
     t_rec0 = time.perf_counter()
-    recognition_output = engine.recognize_image(img, enrolled_students=enrolled_students)
+    recognition_output = await run_in_threadpool(engine.recognize_image, img, enrolled_students=enrolled_students)
     t_rec1 = time.perf_counter()
+    if recognition_output.get("success") is False:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=recognition_output.get("error") or "Face recognition engine is unavailable on this server.",
+        )
     recognition_output["session_id"] = session_id
 
     total_latency_ms = (time.perf_counter() - t_start) * 1000
@@ -182,17 +247,11 @@ def faculty_confirm_recognition(
     Submits faculty-confirmed recognition candidates to the Attendance Engine.
     Only confirmed items are recorded as AttendanceRecords in the session.
     """
-    if not current_user.faculty_profile:
-        raise HTTPException(status_code=400, detail="Faculty profile not linked")
-
-    faculty_id = current_user.faculty_profile.id
-
     session = db.query(ClassSession).filter(ClassSession.id == session_id).first()
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if session.faculty_id != faculty_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this class session")
+    faculty_id = _authorize_recognition_session(db, session, current_user)
 
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot confirm attendance: Session is not ACTIVE")
@@ -224,6 +283,22 @@ def faculty_confirm_recognition(
     )
     db.add(audit)
     db.commit()
+    sync_bus.publish(entity="attendance", action="RECOGNITION_CONFIRM", entity_id=session_id)
+
+    try:
+        NotificationService.send_attendance_marking_notifications(
+            db=db,
+            session_id=session_id,
+            records_data=[{
+                "student_id": r["student_id"],
+                "status": r["status"],
+                "od_reason": None,
+            } for r in marked_records],
+            faculty_id=faculty_id,
+            acting_user_id=current_user.id,
+        )
+    except Exception as exc:
+        logger.error(f"Failed to dispatch facial recognition attendance notifications for session {session_id}: {exc}", exc_info=True)
 
     return {
         "message": f"Successfully recorded attendance for {len(marked_records)} confirmed students",
@@ -234,7 +309,7 @@ def faculty_confirm_recognition(
 
 def _resolve_faculty_id(current_user: User, db: Session) -> int:
     if current_user.role == UserRole.ADMIN and not current_user.faculty_profile:
-        faculties = db.query(Faculty).all()
+        faculties = db.query(Faculty).filter(Faculty.is_deleted == False).order_by(Faculty.id.asc()).all()
         if not faculties:
             raise HTTPException(status_code=400, detail="No faculty profiles exist")
         return faculties[0].id
@@ -372,8 +447,7 @@ async def batch_recognize_attendance_photos(
                 continue
 
             t_dec0 = time.perf_counter()
-            nparr = np.frombuffer(image_bytes, np.uint8)
-            img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            img = await run_in_threadpool(_decode_uploaded_bgr, image_bytes)
             t_dec1 = time.perf_counter()
 
             if img is None:
@@ -388,8 +462,19 @@ async def batch_recognize_attendance_photos(
                 continue
 
             t_rec0 = time.perf_counter()
-            recognition_output = engine.recognize_image(img, enrolled_students=enrolled_students)
+            recognition_output = await run_in_threadpool(engine.recognize_image, img, enrolled_students=enrolled_students)
             t_rec1 = time.perf_counter()
+
+            if recognition_output.get("success") is False:
+                photo_summaries.append(BatchPhotoSummary(
+                    filename=fname,
+                    faces_detected=0,
+                    recognized_count=0,
+                    status="ERROR",
+                    error_detail=recognition_output.get("error") or "Face recognition engine is unavailable."
+                ))
+                photos_failed += 1
+                continue
 
             logger.info(
                 f"[PERF_TIMING] Batch item #{idx} ({fname}): "

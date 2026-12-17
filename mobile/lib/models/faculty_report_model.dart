@@ -48,7 +48,8 @@ class AuthorizedClassOptionModel {
       academicYear: json['academic_year'] as String?,
       isAdvisorForClass: json['is_advisor_for_class'] as bool? ?? false,
       subjects: (json['subjects'] as List? ?? [])
-          .map((s) => AuthorizedSubjectOptionModel.fromJson(Map<String, dynamic>.from(s as Map)))
+          .map((s) => AuthorizedSubjectOptionModel.fromJson(
+              Map<String, dynamic>.from(s as Map)))
           .toList(),
     );
   }
@@ -73,16 +74,20 @@ class FacultyAuthorizedReportOptionsModel {
     this.attendanceStartDate,
   });
 
-  factory FacultyAuthorizedReportOptionsModel.fromJson(Map<String, dynamic> json) {
+  factory FacultyAuthorizedReportOptionsModel.fromJson(
+      Map<String, dynamic> json) {
     return FacultyAuthorizedReportOptionsModel(
       facultyId: json['faculty_id'] as int? ?? 0,
       facultyName: json['faculty_name'] as String? ?? '',
       isClassAdvisor: json['is_class_advisor'] as bool? ?? false,
-      advisedClass: json['advised_class'] != null && json['advised_class'] is Map
-          ? AdvisedClassInfo.fromJson(Map<String, dynamic>.from(json['advised_class'] as Map))
-          : null,
+      advisedClass:
+          json['advised_class'] != null && json['advised_class'] is Map
+              ? AdvisedClassInfo.fromJson(
+                  Map<String, dynamic>.from(json['advised_class'] as Map))
+              : null,
       classes: (json['classes'] as List? ?? [])
-          .map((c) => AuthorizedClassOptionModel.fromJson(Map<String, dynamic>.from(c as Map)))
+          .map((c) => AuthorizedClassOptionModel.fromJson(
+              Map<String, dynamic>.from(c as Map)))
           .toList(),
       currentDate: json['current_date'] as String?,
       attendanceStartDate: json['attendance_start_date'] as String?,
@@ -122,7 +127,8 @@ class FacultyStudentAttendanceRowModel {
       fullName: json['full_name'] as String? ?? '',
       total: json['total'] as int? ?? 0,
       present: pres,
-      purePresent: json['pure_present'] as int? ?? (pres >= odVal ? pres - odVal : pres),
+      purePresent:
+          json['pure_present'] as int? ?? (pres >= odVal ? pres - odVal : pres),
       absent: json['absent'] as int? ?? 0,
       od: odVal,
       percentage: (json['percentage'] as num?)?.toDouble() ?? 0.0,
@@ -177,15 +183,19 @@ class FacultyClassSummaryModel {
     required this.students,
   });
 
-  int get effectiveTotalStudents => totalStudents > 0 ? totalStudents : students.length;
-  int get effectiveTotalMarks => totalMarks > 0 ? totalMarks : (effectiveTotalStudents * totalPeriods);
+  int get effectiveTotalStudents =>
+      totalStudents > 0 ? totalStudents : students.length;
+  int get effectiveTotalMarks =>
+      totalMarks > 0 ? totalMarks : (effectiveTotalStudents * totalPeriods);
 
   bool get hasAttendanceRecords =>
-      totalPeriods > 0 && (present > 0 || absent > 0 || od > 0 || students.any((s) => s.total > 0));
+      totalPeriods > 0 &&
+      (present > 0 || absent > 0 || od > 0 || students.any((s) => s.total > 0));
 
   factory FacultyClassSummaryModel.fromJson(Map<String, dynamic> json) {
     final stList = (json['students'] as List? ?? [])
-        .map((s) => FacultyStudentAttendanceRowModel.fromJson(Map<String, dynamic>.from(s as Map)))
+        .map((s) => FacultyStudentAttendanceRowModel.fromJson(
+            Map<String, dynamic>.from(s as Map)))
         .toList();
     final pVal = json['present'] as int? ?? 0;
     final odVal = json['od'] as int? ?? 0;
@@ -199,10 +209,12 @@ class FacultyClassSummaryModel {
       totalPeriods: json['total_periods'] as int? ?? 0,
       totalStudents: json['total_students'] as int? ?? stList.length,
       present: pVal,
-      purePresent: json['pure_present'] as int? ?? (pVal >= odVal ? pVal - odVal : pVal),
+      purePresent:
+          json['pure_present'] as int? ?? (pVal >= odVal ? pVal - odVal : pVal),
       absent: json['absent'] as int? ?? 0,
       od: odVal,
-      totalMarks: json['total_marks'] as int? ?? (stList.length * (json['total_periods'] as int? ?? 0)),
+      totalMarks: json['total_marks'] as int? ??
+          (stList.length * (json['total_periods'] as int? ?? 0)),
       percentage: (json['percentage'] as num?)?.toDouble() ?? 0.0,
       startDate: json['start_date'] as String?,
       endDate: json['end_date'] as String?,
@@ -234,7 +246,8 @@ class FacultyStudentReportPeriodItemModel {
     this.odReason,
   });
 
-  factory FacultyStudentReportPeriodItemModel.fromJson(Map<String, dynamic> json) {
+  factory FacultyStudentReportPeriodItemModel.fromJson(
+      Map<String, dynamic> json) {
     return FacultyStudentReportPeriodItemModel(
       periodNumber: json['period_number'] as int? ?? 0,
       periodName: json['period_name'] as String? ?? '',
@@ -268,7 +281,8 @@ class FacultyStudentReportDateEntryModel {
     required this.periods,
   });
 
-  factory FacultyStudentReportDateEntryModel.fromJson(Map<String, dynamic> json) {
+  factory FacultyStudentReportDateEntryModel.fromJson(
+      Map<String, dynamic> json) {
     return FacultyStudentReportDateEntryModel(
       date: json['date'] as String? ?? '',
       morningStatus: json['morning_status'] as String?,
@@ -276,9 +290,11 @@ class FacultyStudentReportDateEntryModel {
       afternoonStatus: json['afternoon_status'] as String?,
       afternoonSummary: json['afternoon_summary'] as String?,
       dailyResult: json['daily_result'] as String?,
-      lunchInterval: json['lunch_interval'] as String? ?? '12:50 PM - 01:40 PM (Not Counted)',
+      lunchInterval: json['lunch_interval'] as String? ??
+          '12:50 PM - 01:40 PM (Not Counted)',
       periods: (json['periods'] as List? ?? [])
-          .map((p) => FacultyStudentReportPeriodItemModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => FacultyStudentReportPeriodItemModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
     );
   }
@@ -333,7 +349,8 @@ class FacultyStudentDetailModel {
       od: json['od'] as int? ?? 0,
       percentage: (json['percentage'] as num?)?.toDouble() ?? 0.0,
       dateWise: (json['date_wise'] as List? ?? [])
-          .map((d) => FacultyStudentReportDateEntryModel.fromJson(Map<String, dynamic>.from(d as Map)))
+          .map((d) => FacultyStudentReportDateEntryModel.fromJson(
+              Map<String, dynamic>.from(d as Map)))
           .toList(),
     );
   }
@@ -456,16 +473,15 @@ class FacultyDateMatrixModel {
     if (periods.isEmpty || students.isEmpty) return false;
     final hasMarkedPeriods = periods.any((p) => p.totalMarked > 0);
     if (hasMarkedPeriods) return true;
-    final hasMarkedStudents = students.any((s) => s.periodStatuses.values.any((status) {
-      final norm = status.toUpperCase().trim();
-      return norm == 'PRESENT' ||
-          norm == 'ABSENT' ||
-          norm == 'OD' ||
-          norm == 'HALF_DAY_PRESENT' ||
-          norm == 'HALF_DAY_ABSENT' ||
-          norm == 'FULL_DAY_PRESENT' ||
-          norm == 'FULL_DAY_ABSENT';
-    }));
+    final hasMarkedStudents =
+        students.any((s) => s.periodStatuses.values.any((status) {
+              final norm = status.toUpperCase().trim();
+              return norm == 'PRESENT' ||
+                  norm == 'ABSENT' ||
+                  norm == 'OD' ||
+                  norm == 'FULL_DAY_PRESENT' ||
+                  norm == 'FULL_DAY_ABSENT';
+            }));
     return hasMarkedStudents;
   }
 
@@ -473,7 +489,8 @@ class FacultyDateMatrixModel {
     String lunchStr = '12:50 PM - 01:40 PM (Not Counted)';
     if (json['lunch_break'] != null && json['lunch_break'] is Map) {
       final lb = json['lunch_break'];
-      lunchStr = '${lb['start_time']} - ${lb['end_time']} (${lb['display_text'] ?? "Not Counted"})';
+      lunchStr =
+          '${lb['start_time']} - ${lb['end_time']} (${lb['display_text'] ?? "Not Counted"})';
     }
     return FacultyDateMatrixModel(
       classId: json['class_id'] as int? ?? 0,
@@ -485,11 +502,13 @@ class FacultyDateMatrixModel {
       date: json['date'] as String? ?? '',
       dayOfWeek: json['day_of_week'] as String? ?? '',
       periods: (json['periods'] as List? ?? [])
-          .map((p) => DateMatrixPeriodHeaderModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => DateMatrixPeriodHeaderModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
       lunchInterval: lunchStr,
       students: (json['students'] as List? ?? [])
-          .map((s) => DateMatrixStudentRowModel.fromJson(Map<String, dynamic>.from(s as Map)))
+          .map((s) => DateMatrixStudentRowModel.fromJson(
+              Map<String, dynamic>.from(s as Map)))
           .toList(),
     );
   }
@@ -516,16 +535,15 @@ class HistoricalMatrixDateEntryModel {
     if (periods.isEmpty || students.isEmpty) return false;
     final hasMarkedPeriods = periods.any((p) => p.totalMarked > 0);
     if (hasMarkedPeriods) return true;
-    final hasMarkedStudents = students.any((s) => s.periodStatuses.values.any((status) {
-      final norm = status.toUpperCase().trim();
-      return norm == 'PRESENT' ||
-          norm == 'ABSENT' ||
-          norm == 'OD' ||
-          norm == 'HALF_DAY_PRESENT' ||
-          norm == 'HALF_DAY_ABSENT' ||
-          norm == 'FULL_DAY_PRESENT' ||
-          norm == 'FULL_DAY_ABSENT';
-    }));
+    final hasMarkedStudents =
+        students.any((s) => s.periodStatuses.values.any((status) {
+              final norm = status.toUpperCase().trim();
+              return norm == 'PRESENT' ||
+                  norm == 'ABSENT' ||
+                  norm == 'OD' ||
+                  norm == 'FULL_DAY_PRESENT' ||
+                  norm == 'FULL_DAY_ABSENT';
+            }));
     return hasMarkedStudents;
   }
 
@@ -533,17 +551,20 @@ class HistoricalMatrixDateEntryModel {
     String lunchStr = '12:50 PM - 01:40 PM (Not Counted)';
     if (json['lunch_break'] != null && json['lunch_break'] is Map) {
       final lb = json['lunch_break'];
-      lunchStr = '${lb['start_time']} - ${lb['end_time']} (${lb['display_text'] ?? "Not Counted"})';
+      lunchStr =
+          '${lb['start_time']} - ${lb['end_time']} (${lb['display_text'] ?? "Not Counted"})';
     }
     return HistoricalMatrixDateEntryModel(
       date: json['date'] as String? ?? '',
       dayOfWeek: json['day_of_week'] as String? ?? '',
       periods: (json['periods'] as List? ?? [])
-          .map((p) => DateMatrixPeriodHeaderModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => DateMatrixPeriodHeaderModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
       lunchInterval: lunchStr,
       students: (json['students'] as List? ?? [])
-          .map((s) => DateMatrixStudentRowModel.fromJson(Map<String, dynamic>.from(s as Map)))
+          .map((s) => DateMatrixStudentRowModel.fromJson(
+              Map<String, dynamic>.from(s as Map)))
           .toList(),
       hasScheduledClasses: json['has_scheduled_classes'] as bool? ?? true,
     );
@@ -584,7 +605,8 @@ class FacultyHistoricalMatrixModel {
   bool get hasAttendanceRecords {
     if (dates.isEmpty || students.isEmpty) return false;
     return dates.any((d) => d.hasAttendanceRecords) ||
-        students.any((s) => s.total > 0 && (s.present > 0 || s.absent > 0 || s.od > 0));
+        students.any(
+            (s) => s.total > 0 && (s.present > 0 || s.absent > 0 || s.od > 0));
   }
 
   factory FacultyHistoricalMatrixModel.fromJson(Map<String, dynamic> json) {
@@ -601,10 +623,12 @@ class FacultyHistoricalMatrixModel {
       endDate: json['end_date'] as String? ?? '',
       totalDates: json['total_dates'] as int? ?? 0,
       dates: (json['dates'] as List? ?? [])
-          .map((d) => HistoricalMatrixDateEntryModel.fromJson(Map<String, dynamic>.from(d as Map)))
+          .map((d) => HistoricalMatrixDateEntryModel.fromJson(
+              Map<String, dynamic>.from(d as Map)))
           .toList(),
       students: (json['students'] as List? ?? [])
-          .map((s) => FacultyStudentAttendanceRowModel.fromJson(Map<String, dynamic>.from(s as Map)))
+          .map((s) => FacultyStudentAttendanceRowModel.fromJson(
+              Map<String, dynamic>.from(s as Map)))
           .toList(),
     );
   }
@@ -756,12 +780,13 @@ class AttendanceRangeReportModel {
       percentageBasis: json['percentage_basis'] as String? ?? '',
       generatedAt: json['generated_at'] as String? ?? '',
       summary: (json['summary'] as List? ?? [])
-          .map((s) => RangeStudentSummaryModel.fromJson(Map<String, dynamic>.from(s as Map)))
+          .map((s) => RangeStudentSummaryModel.fromJson(
+              Map<String, dynamic>.from(s as Map)))
           .toList(),
       periodSummary: (json['period_summary'] as List? ?? [])
-          .map((p) => RangePeriodSummaryModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => RangePeriodSummaryModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
     );
   }
 }
-

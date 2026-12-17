@@ -6,7 +6,8 @@ import 'package:attendance_marker_mobile/models/student_model.dart';
 import 'package:attendance_marker_mobile/services/student_service.dart';
 import 'package:attendance_marker_mobile/student/screens/student_timetable_screen.dart';
 
-class MockStudentServiceForSevenDayTimetable extends ChangeNotifier implements StudentService {
+class MockStudentServiceForSevenDayTimetable extends ChangeNotifier
+    implements StudentService {
   final List<TimetableItemModel> _timetable;
 
   MockStudentServiceForSevenDayTimetable(this._timetable);
@@ -43,6 +44,8 @@ class MockStudentServiceForSevenDayTimetable extends ChangeNotifier implements S
 
   @override
   String? get errorMessage => null;
+  @override
+  bool get isNetworkError => false;
 
   @override
   Future<void> fetchStudentSummary() async {}
@@ -53,7 +56,8 @@ class MockStudentServiceForSevenDayTimetable extends ChangeNotifier implements S
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {}
   @override
@@ -102,8 +106,11 @@ void main() {
   ];
 
   group('go-On 7-Day Student Timetable & Sunday Support Tests', () {
-    testWidgets('Renders all 7 days (Mon through Sun) simultaneously in weekday strip', (WidgetTester tester) async {
-      final service = MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
+    testWidgets(
+        'Renders all 7 days (Mon through Sun) simultaneously in weekday strip',
+        (WidgetTester tester) async {
+      final service =
+          MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentService>.value(
@@ -128,10 +135,13 @@ void main() {
       expect(find.text('Sun'), findsOneWidget);
     });
 
-    testWidgets('Tapping Sunday displays truthful "No classes scheduled for Sunday" message when empty', (WidgetTester tester) async {
+    testWidgets(
+        'Tapping Sunday displays truthful "No classes scheduled for Sunday" message when empty',
+        (WidgetTester tester) async {
       // Wednesday Oct 14, 2026
       final simulatedDate = DateTime(2026, 10, 14, 10, 0);
-      final service = MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
+      final service =
+          MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentService>.value(
@@ -152,14 +162,20 @@ void main() {
 
       // Check empty state
       expect(find.text('No classes scheduled for Sunday'), findsOneWidget);
-      expect(find.text('Weekend break · No academic periods configured for Sunday.'), findsOneWidget);
+      expect(
+          find.text(
+              'Weekend break · No academic periods configured for Sunday.'),
+          findsOneWidget);
       expect(find.byIcon(Icons.weekend_rounded), findsOneWidget);
     });
 
-    testWidgets('Sunday displays scheduled class periods when Sunday classes exist in timetable', (WidgetTester tester) async {
+    testWidgets(
+        'Sunday displays scheduled class periods when Sunday classes exist in timetable',
+        (WidgetTester tester) async {
       // Sunday Oct 18, 2026
       final sunday = DateTime(2026, 10, 18, 9, 0);
-      final service = MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
+      final service =
+          MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentService>.value(
@@ -180,10 +196,13 @@ void main() {
       expect(find.text('NOW · PERIOD 1'), findsOneWidget);
     });
 
-    testWidgets('When today is Sunday, Sunday is initial selected day with today dot highlight', (WidgetTester tester) async {
+    testWidgets(
+        'When today is Sunday, Sunday is initial selected day with today dot highlight',
+        (WidgetTester tester) async {
       // Sunday Oct 18, 2026
       final sunday = DateTime(2026, 10, 18, 11, 0);
-      final service = MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
+      final service =
+          MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentService>.value(
@@ -200,11 +219,17 @@ void main() {
 
       // Sunday empty state rendered by default since today is Sunday
       expect(find.text('No classes scheduled for Sunday'), findsOneWidget);
-      expect(find.text('Weekend break · No academic periods configured for Sunday.'), findsOneWidget);
+      expect(
+          find.text(
+              'Weekend break · No academic periods configured for Sunday.'),
+          findsOneWidget);
     });
 
-    testWidgets('Responsive Layout on Samsung Galaxy S24 (393x851) with 0 RenderFlex overflow', (WidgetTester tester) async {
-      final service = MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
+    testWidgets(
+        'Responsive Layout on Samsung Galaxy S24 (393x851) with 0 RenderFlex overflow',
+        (WidgetTester tester) async {
+      final service =
+          MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
 
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.75; // S24 density -> ~393 x 851 dp
@@ -217,7 +242,8 @@ void main() {
           child: MaterialApp(
             theme: AppTheme.lightTheme,
             home: Scaffold(
-              body: StudentTimetableScreen(simulatedTime: DateTime(2026, 10, 14, 10, 0)),
+              body: StudentTimetableScreen(
+                  simulatedTime: DateTime(2026, 10, 14, 10, 0)),
             ),
           ),
         ),
@@ -230,8 +256,11 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Responsive Layout on compact 360dp width in Obsidian Dark Theme with 0 overflow', (WidgetTester tester) async {
-      final service = MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
+    testWidgets(
+        'Responsive Layout on compact 360dp width in Obsidian Dark Theme with 0 overflow',
+        (WidgetTester tester) async {
+      final service =
+          MockStudentServiceForSevenDayTimetable(scheduleWithSundayClasses);
 
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3.0; // 360 x 800 dp
@@ -244,7 +273,8 @@ void main() {
           child: MaterialApp(
             theme: AppTheme.darkTheme,
             home: Scaffold(
-              body: StudentTimetableScreen(simulatedTime: DateTime(2026, 10, 18, 10, 0)),
+              body: StudentTimetableScreen(
+                  simulatedTime: DateTime(2026, 10, 18, 10, 0)),
             ),
           ),
         ),
@@ -256,8 +286,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Weekly Matrix View includes all 7 days including Sunday', (WidgetTester tester) async {
-      final service = MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
+    testWidgets('Weekly Matrix View includes all 7 days including Sunday',
+        (WidgetTester tester) async {
+      final service =
+          MockStudentServiceForSevenDayTimetable(standardMonToSatSchedule);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<StudentService>.value(
@@ -265,7 +297,8 @@ void main() {
           child: MaterialApp(
             theme: AppTheme.lightTheme,
             home: Scaffold(
-              body: StudentTimetableScreen(simulatedTime: DateTime(2026, 10, 14, 10, 0)),
+              body: StudentTimetableScreen(
+                  simulatedTime: DateTime(2026, 10, 14, 10, 0)),
             ),
           ),
         ),

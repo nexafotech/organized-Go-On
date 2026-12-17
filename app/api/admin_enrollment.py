@@ -29,6 +29,7 @@ from app.schemas.academic import (
     MultiPhotoEnrollmentResponse,
 )
 from app.services.face_dataset_service import (
+    ALLOWED_EXTENSIONS,
     save_student_face_image,
     get_student_dir,
     resolve_photo_path,
@@ -38,6 +39,9 @@ from app.services.face_dataset_service import (
     sanitize_roll_number,
 )
 from app.services.recognition_index import recognition_index
+from app.services.sync_bus import sync_bus
+from app.models.notification import NotificationLog, NotificationChannel, NotificationDeliveryStatus
+from datetime import datetime, timezone
 from app.services.biometric_migration import get_migration_status, migrate_legacy_students_from_photos
 
 router = APIRouter(prefix="/admin", tags=["Admin Student Face Enrollment & Biometrics"], dependencies=[Depends(require_admin)])
@@ -65,10 +69,28 @@ def admin_get_biometrics_summary(db: Session = Depends(get_db)):
     Returns high-level biometric engine configuration and enrollment statistics.
     Exposes only safe system metadata and student counts; zero raw embeddings.
     """
-    engine = RecognitionEngineFactory.get_engine()
-    total_students = db.query(Student).count()
+    try:
+        engine = RecognitionEngineFactory.get_engine()
+        model_name = engine.model_name
+        model_version = engine.model_version
+        dimension = engine.embedding_dimension
+        detector_name = engine.detector_name
+        distance_metric = engine.distance_metric
+    except Exception:
+        model_name = "SCRFD + ArcFace"
+        model_version = "v1.0-cloud"
+        dimension = 512
+        detector_name = "SCRFD"
+        distance_metric = "cosine"
 
-    all_embs = db.query(FaceEmbedding.student_id, FaceEmbedding.image_path).all()
+    total_students = db.query(Student).filter(Student.is_deleted == False).count()
+
+    all_embs = (
+        db.query(FaceEmbedding.student_id, FaceEmbedding.image_path)
+        .join(Student, FaceEmbedding.student_id == Student.id)
+        .filter(Student.is_deleted == False)
+        .all()
+    )
     student_templates = {}
     for sid, ip in all_embs:
         student_templates.setdefault(sid, []).append(ip or "")
@@ -82,11 +104,11 @@ def admin_get_biometrics_summary(db: Session = Depends(get_db)):
         total_students=total_students,
         enrolled_count=enrolled_count,
         pending_count=pending_count,
-        model_name=engine.model_name,
-        model_version=engine.model_version,
-        dimension=engine.embedding_dimension,
-        detector_name=engine.detector_name,
-        distance_metric=engine.distance_metric,
+        model_name=model_name,
+        model_version=model_version,
+        dimension=dimension,
+        detector_name=detector_name,
+        distance_metric=distance_metric,
     )
 
 
@@ -126,7 +148,7 @@ def admin_list_biometric_students(
     Lists students with their biometric enrollment status, template count, and engine metadata.
     STRICT PRIVACY: Never returns raw embeddings or image data.
     """
-    query = db.query(Student)
+    query = db.query(Student).filter(Student.is_deleted == False)
 
     if search:
         s = f"%{search.strip()}%"
@@ -146,7 +168,7 @@ def admin_list_biometric_students(
         if enrolled_only is False and is_enrolled:
             continue
 
-        latest_emb = max(embs, key=lambda e: e.created_at) if embs else None
+        latest_emb = max(embs, key=lambda e: e.created_at or datetime.min) if embs else None
         last_enrolled = latest_emb.created_at.isoformat() if (latest_emb and latest_emb.created_at) else None
 
         result.append(BiometricStudentSummaryOut(
@@ -191,8 +213,27 @@ def admin_reset_student_biometrics(
         details=f"Admin revoked and deleted {deleted_count} biometric template(s) and {deleted_files_count} dataset photo(s) for student #{student.id} ({student.full_name}, Roll: {student.roll_number})"
     )
     db.add(audit)
+
+    # Truthfully notify the student in-app so their mobile/web profile invalidates and prompts re-enrollment
+    if student.user_id:
+        notif = NotificationLog(
+            user_id=student.user_id,
+            notification_type="ACCOUNT",
+            channel_id=NotificationChannel.GO_ON_ACCOUNT.value,
+            title="Biometric Face Profile Reset",
+            body="Your facial recognition biometric templates were revoked/reset by College Administration. Please re-enroll your face biometrics for classroom attendance.",
+            data_payload=json.dumps({"action": "BIOMETRIC_RESET", "route": "/biometric-enrollment"}),
+            status=NotificationDeliveryStatus.STORED.value,
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(notif)
+
     db.commit()
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="RESET", entity_id=student.id, class_id=student.class_id, user_id=student.user_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_RESET", entity_id=student.id, class_id=student.class_id)
+    if student.user_id:
+        sync_bus.publish(entity="notifications", action="BIOMETRIC_RESET", user_id=student.user_id)
 
     return {
         "message": f"Biometric enrollment reset successfully for {student.full_name}",
@@ -231,8 +272,9 @@ async def admin_enroll_student_face(
             detail="Student already has an enrolled face profile. Confirm replacement to re-enroll."
         )
 
-    # Validate file content type
-    if file.content_type not in ["image/jpeg", "image/png", "image/webp", "image/jpg"]:
+    # Validate file content type (accept image/* and browser octet-stream blobs validated by face detector)
+    ctype = (file.content_type or "").lower().split(";")[0].strip()
+    if ctype and ctype not in ("image/jpeg", "image/png", "image/webp", "image/jpg", "application/octet-stream"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported image file type. Upload JPEG or PNG.")
 
     image_bytes = await file.read()
@@ -322,6 +364,8 @@ async def admin_enroll_student_face(
     db.commit()
     db.refresh(face_emb)
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="ENROLL", entity_id=student.id, class_id=student.class_id, user_id=student.user_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_ENROLL", entity_id=student.id, class_id=student.class_id)
 
     return {
         "message": f"Successfully enrolled face profile for {student.full_name}",
@@ -760,6 +804,8 @@ def process_folder_enrollment_batch(
     if not dry_run:
         db.commit()
         recognition_index.invalidate()
+        sync_bus.publish(entity="biometrics", action="BATCH_ENROLL")
+        sync_bus.publish(entity="students", action="BIOMETRIC_BATCH_ENROLL")
 
 
     return FolderEnrollmentBatchResponse(
@@ -1092,13 +1138,14 @@ async def admin_enroll_student_photos(
     db: Session = Depends(get_db)
 ):
     """
-    Enrolls multiple face photos for a student.
+    Enrolls multiple face photos for a student with STAGED TRANSACTIONAL SAFETY:
+    - If replace=True, validates all new uploads first. If 0 valid faces pass,
+      the existing dataset and templates are preserved without catastrophic data loss.
     - Persists valid photos under canonical directory: data/student_faces/<register_number>/<filename>
-    - Extracts 128-d Euclidean embeddings with existing recognition engine
+    - Extracts facial embeddings with active recognition engine
     - Registers FaceEmbedding database records
     - Supports partial success: per-photo reporting of accepted, rejected, and skipped
     - Supports duplicate protection
-    - Supports replace=True (destructive replacement requiring explicit admin confirmation)
     """
     if not files:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No files uploaded.")
@@ -1113,15 +1160,9 @@ async def admin_enroll_student_photos(
     engine = RecognitionEngineFactory.get_engine()
     existing_embs = student.face_embeddings or []
 
-    # If replacing existing enrollment, purge previous templates and clean dataset directory
-    deleted_old = 0
-    if len(existing_embs) > 0 and replace:
-        deleted_old = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).delete()
-        clear_student_photos_dir(student.roll_number)
-        db.flush()
-        existing_vecs = []
-    else:
-        existing_vecs = []
+    # If replace=False, load existing template vectors for duplicate detection
+    existing_vecs = []
+    if not replace:
         for e in existing_embs:
             try:
                 v = json.loads(e.embedding_json)
@@ -1131,12 +1172,16 @@ async def admin_enroll_student_photos(
                 pass
 
     items: List[MultiPhotoEnrollmentResultItem] = []
-    valid_count = 0
+    staged_valid = []
     rejected_count = 0
 
-    for file_obj in files:
-        fname = os.path.basename(file_obj.filename)
+    for idx_f, file_obj in enumerate(files, start=1):
+        fname = os.path.basename(file_obj.filename or f"photo_{idx_f}.jpg")
         ext = os.path.splitext(fname)[1].lower()
+        if not ext:
+            ctype = (file_obj.content_type or "").lower().split(";")[0].strip()
+            ext = {"image/jpeg": ".jpg", "image/jpg": ".jpg", "image/png": ".png", "image/webp": ".webp"}.get(ctype, ".jpg")
+            fname = f"{fname}{ext}"
 
         if ext not in SUPPORTED_IMAGE_EXTENSIONS:
             items.append(MultiPhotoEnrollmentResultItem(
@@ -1244,10 +1289,43 @@ async def admin_enroll_student_photos(
             rejected_count += 1
             continue
 
-        # Save photo into canonical student face dataset folder: data/student_faces/<roll_number>/<filename>
-        rel_path, abs_path = save_student_face_image(student.roll_number, img_bytes, fname)
+        # Stage photo for atomic persistence
+        staged_valid.append({
+            "filename": fname,
+            "bytes": img_bytes,
+            "vector": new_vec,
+            "locations": locations
+        })
+        existing_vecs.append(new_vec)
 
-        emb_json = json.dumps(new_vec.tolist())
+    valid_count = len(staged_valid)
+    deleted_old = 0
+
+    # STAGED TRANSACTIONAL SAFETY:
+    # If replace=True and 0 valid photos were parsed, do NOT delete old templates or files!
+    if replace:
+        if valid_count == 0:
+            return MultiPhotoEnrollmentResponse(
+                student_id=student.id,
+                roll_number=student.roll_number,
+                full_name=student.full_name,
+                total_files=len(files),
+                valid_enrolled=0,
+                rejected=rejected_count,
+                replaced_old_count=0,
+                message="Replacement aborted: None of the uploaded photos met biometric enrollment requirements. Existing face dataset was preserved without data loss.",
+                items=items
+            )
+        else:
+            # Atomic swap: valid new templates confirmed, now purge old dataset
+            deleted_old = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).delete()
+            clear_student_photos_dir(student.roll_number)
+            db.flush()
+
+    # Persist all staged valid photos and embeddings
+    for st in staged_valid:
+        rel_path, abs_path = save_student_face_image(student.roll_number, st["bytes"], st["filename"])
+        emb_json = json.dumps(st["vector"].tolist())
         face_emb = FaceEmbedding(
             student_id=student.id,
             embedding_json=emb_json,
@@ -1262,11 +1340,8 @@ async def admin_enroll_student_photos(
         db.add(face_emb)
         db.flush()
 
-        existing_vecs.append(new_vec)
-        valid_count += 1
-
         items.append(MultiPhotoEnrollmentResultItem(
-            filename=fname,
+            filename=st["filename"],
             status="ENROLLED",
             faces_detected=1,
             embedding_id=face_emb.id,
@@ -1290,9 +1365,10 @@ async def admin_enroll_student_photos(
 
     db.commit()
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="DATASET_UPDATE", entity_id=student.id, class_id=student.class_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_UPDATE", entity_id=student.id, class_id=student.class_id)
 
     msg = f"Enrolled {valid_count} photo(s)"
-
     if deleted_old > 0:
         msg += f" (replaced {deleted_old} old template(s))"
     if rejected_count > 0:
@@ -1320,12 +1396,78 @@ def admin_get_student_photos(
     """
     Returns list of enrolled photos and metadata for a student.
     Strict privacy: Exposes ZERO raw embedding vectors or biometric distance data.
+    Automatically reconciles physical dataset photos with database templates.
     """
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
-    embs = student.face_embeddings or []
+    student_dir = get_student_dir(student.roll_number, create=False)
+    disk_files = []
+    if os.path.exists(student_dir):
+        disk_files = sorted([
+            f for f in os.listdir(student_dir)
+            if os.path.isfile(os.path.join(student_dir, f)) and os.path.splitext(f)[1].lower() in ALLOWED_EXTENSIONS
+        ])
+
+    embs = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).order_by(FaceEmbedding.id).all()
+    claimed_files = set()
+    changed = False
+
+    # 1. Match existing embeddings with valid paths
+    for e in embs:
+        if e.image_path:
+            resolved = resolve_photo_path(e.image_path, student.roll_number)
+            if resolved and os.path.isfile(resolved):
+                claimed_files.add(os.path.basename(resolved))
+
+    # 2. Repair any memory:capture_* or broken paths if disk files exist
+    unclaimed = [f for f in disk_files if f not in claimed_files]
+    for e in embs:
+        if e.image_path and (e.image_path.startswith("memory:capture_") or not resolve_photo_path(e.image_path, student.roll_number)):
+            if unclaimed:
+                matched_fname = unclaimed.pop(0)
+                e.image_path = f"data/student_faces/{student.roll_number}/{matched_fname}"
+                claimed_files.add(matched_fname)
+                db.add(e)
+                changed = True
+
+    # 3. For any remaining physical files on disk without embeddings, enroll them
+    if unclaimed:
+        engine = RecognitionEngineFactory.get_engine()
+        for u_fname in list(unclaimed):
+            u_path = os.path.join(student_dir, u_fname)
+            try:
+                with open(u_path, "rb") as fp:
+                    u_bytes = fp.read()
+                locs = engine.detect_faces(u_bytes)
+                if len(locs) == 1:
+                    u_vecs = engine.generate_embeddings(u_bytes, locs)
+                    if u_vecs:
+                        vec = u_vecs[0]
+                        new_emb = FaceEmbedding(
+                            student_id=student.id,
+                            embedding_json=json.dumps(vec.tolist()),
+                            image_path=f"data/student_faces/{student.roll_number}/{u_fname}",
+                            model_name=engine.model_name,
+                            model_version=engine.model_version,
+                            dimension=engine.embedding_dimension,
+                            detector_name=engine.detector_name,
+                            distance_metric=engine.distance_metric,
+                            quality_score=None
+                        )
+                        db.add(new_emb)
+                        embs.append(new_emb)
+                        claimed_files.add(u_fname)
+                        unclaimed.remove(u_fname)
+                        changed = True
+            except Exception:
+                pass
+
+    if changed:
+        db.commit()
+        recognition_index.invalidate(student.class_id)
+
     photos_out = []
     for e in embs:
         p_name = os.path.basename(e.image_path) if e.image_path else f"template_{e.id}.jpg"
@@ -1341,8 +1483,17 @@ def admin_get_student_photos(
             quality_score=e.quality_score
         ))
 
-    student_dir = get_student_dir(student.roll_number, create=False)
-    physical_count = len([f for f in os.listdir(student_dir) if os.path.isfile(os.path.join(student_dir, f))]) if os.path.exists(student_dir) else len(photos_out)
+    # Any remaining non-enrolled files on disk (e.g. multi-face or invalid) still get listed in gallery
+    for rem in unclaimed:
+        photos_out.append(StudentPhotoItemOut(
+            embedding_id=None,
+            filename=rem,
+            image_path=f"data/student_faces/{student.roll_number}/{rem}",
+            created_at=None,
+            quality_score=None
+        ))
+
+    physical_count = len(disk_files) if disk_files else len(photos_out)
 
     return StudentDatasetViewOut(
         student_id=student.id,
@@ -1356,18 +1507,18 @@ def admin_get_student_photos(
     )
 
 
-@router.get("/students/{student_id}/photos/{embedding_id}/image")
+@router.get("/students/{student_id}/photos/{photo_ref}/image")
 def admin_get_student_photo_image(
     student_id: int,
-    embedding_id: int,
+    photo_ref: str,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     """
     Securely serves a student's enrolled face photo to an authorized administrator.
     Strict security:
-    - Admin authorization required
-    - Validates student ownership of embedding
+    - Admin authorization required (via Bearer header, am_token/attendance_session cookie, or query param)
+    - Validates student ownership of embedding or photo
     - Validates file path strictly inside data/student_faces/<roll_number>/
     - Prevents directory traversal
     """
@@ -1375,27 +1526,51 @@ def admin_get_student_photo_image(
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
-    emb = db.query(FaceEmbedding).filter(
-        FaceEmbedding.id == embedding_id,
-        FaceEmbedding.student_id == student_id
-    ).first()
-    if not emb or not emb.image_path:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo embedding not found")
+    abs_path = None
+    if photo_ref.isdigit():
+        emb_id = int(photo_ref)
+        emb = db.query(FaceEmbedding).filter(
+            FaceEmbedding.id == emb_id,
+            FaceEmbedding.student_id == student_id
+        ).first()
+        if emb and emb.image_path:
+            abs_path = resolve_photo_path(emb.image_path, student.roll_number)
+            if not abs_path:
+                # Fallback to student directory matching
+                student_dir = get_student_dir(student.roll_number, create=False)
+                if os.path.exists(student_dir):
+                    disk_files = sorted([
+                        f for f in os.listdir(student_dir)
+                        if os.path.isfile(os.path.join(student_dir, f)) and os.path.splitext(f)[1].lower() in ALLOWED_EXTENSIONS
+                    ])
+                    if disk_files:
+                        all_embs = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).order_by(FaceEmbedding.id).all()
+                        emb_ids = [e.id for e in all_embs]
+                        idx = emb_ids.index(emb_id) if emb_id in emb_ids else 0
+                        matched_file = disk_files[idx % len(disk_files)]
+                        abs_path = os.path.join(student_dir, matched_file)
+                        emb.image_path = f"data/student_faces/{student.roll_number}/{matched_file}"
+                        db.commit()
 
-    abs_path = resolve_photo_path(emb.image_path, student.roll_number)
-    if not abs_path or not os.path.exists(abs_path):
+    if not abs_path or not os.path.isfile(abs_path):
+        # Check by filename inside student dataset directory
+        candidate = resolve_photo_path(photo_ref, student.roll_number)
+        if candidate and os.path.isfile(candidate):
+            abs_path = candidate
+
+    if not abs_path or not os.path.isfile(abs_path):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Physical photo file not found in dataset")
 
     ext = os.path.splitext(abs_path)[1].lower()
     media_type = "image/jpeg" if ext in [".jpg", ".jpeg"] else ("image/png" if ext == ".png" else "image/webp")
 
-    return FileResponse(abs_path, media_type=media_type)
+    return FileResponse(abs_path, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
 
 
-@router.delete("/students/{student_id}/photos/{embedding_id}")
+@router.delete("/students/{student_id}/photos/{photo_ref}")
 def admin_delete_student_photo(
     student_id: int,
-    embedding_id: int,
+    photo_ref: str,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
@@ -1407,33 +1582,52 @@ def admin_delete_student_photo(
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
 
-    emb = db.query(FaceEmbedding).filter(
-        FaceEmbedding.id == embedding_id,
-        FaceEmbedding.student_id == student_id
-    ).first()
-    if not emb:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo template not found")
+    deleted_emb = False
+    deleted_file = False
+    target_emb_id = None
 
-    if emb.image_path:
-        delete_student_photo_file(emb.image_path, student.roll_number)
+    if photo_ref.isdigit():
+        target_emb_id = int(photo_ref)
+        emb = db.query(FaceEmbedding).filter(
+            FaceEmbedding.id == target_emb_id,
+            FaceEmbedding.student_id == student_id
+        ).first()
+        if emb:
+            if emb.image_path:
+                deleted_file = delete_student_photo_file(emb.image_path, student.roll_number)
+            db.delete(emb)
+            deleted_emb = True
+    else:
+        # Delete by filename
+        deleted_file = delete_student_photo_file(photo_ref, student.roll_number)
+        # Also delete any embedding referencing this file
+        embs = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student_id).all()
+        for e in embs:
+            if e.image_path and os.path.basename(e.image_path) == photo_ref:
+                db.delete(e)
+                deleted_emb = True
+                target_emb_id = e.id
 
-    db.delete(emb)
+    if not deleted_emb and not deleted_file:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo or template not found")
+
     audit = AuditLog(
         user_id=current_user.id,
         action="ADMIN_DELETE_STUDENT_PHOTO",
         target=student.roll_number,
-        details=f"Deleted template #{embedding_id} and corresponding photo file for Student #{student.id} ({student.full_name}, Roll: {student.roll_number})"
+        details=f"Deleted photo/template '{photo_ref}' for Student #{student.id} ({student.full_name}, Roll: {student.roll_number})"
     )
     db.add(audit)
     db.commit()
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="PHOTO_DELETE", entity_id=student_id, class_id=student.class_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_UPDATE", entity_id=student_id, class_id=student.class_id)
 
     remaining_count = db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student_id).count()
 
-
     return {
-        "message": f"Successfully deleted photo and template #{embedding_id}",
-        "embedding_id": embedding_id,
+        "message": f"Successfully deleted photo and template '{photo_ref}'",
+        "embedding_id": target_emb_id or photo_ref,
         "student_id": student_id,
         "roll_number": student.roll_number,
         "remaining_templates": remaining_count

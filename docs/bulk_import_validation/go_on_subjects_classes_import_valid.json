@@ -1,0 +1,67 @@
+{
+  "fixture_type": "go-on-subjects-classes-import",
+  "description": "Validated Classes and Subjects for Food Technology II Year",
+  "classes": [
+    {
+      "name": "II Year Food Technology - Class 1",
+      "grade_level": "II Year",
+      "academic_year": "2026-2027"
+    }
+  ],
+  "subjects": [
+    {
+      "code": "CFE",
+      "subject_code": "U23MA102",
+      "name": "Calculus for Engineers",
+      "department": "Food Technology"
+    },
+    {
+      "code": "FTPO",
+      "subject_code": "U23FT201",
+      "name": "Food Process Operations",
+      "department": "Food Technology"
+    },
+    {
+      "code": "FBC",
+      "subject_code": "U23FT202",
+      "name": "Food Biochemistry & Nutrition",
+      "department": "Food Technology"
+    },
+    {
+      "code": "FMI",
+      "subject_code": "U23FT203",
+      "name": "Food Microbiology",
+      "department": "Food Technology"
+    },
+    {
+      "code": "PP",
+      "subject_code": "U23CS205",
+      "name": "Python Programming",
+      "department": "Food Technology"
+    },
+    {
+      "code": "PP LAB",
+      "subject_code": "U23CS206",
+      "name": "Python Programming Lab",
+      "department": "Food Technology"
+    },
+    {
+      "code": "FBC LAB",
+      "subject_code": "U23FT204",
+      "name": "Food Biochemistry Lab",
+      "department": "Food Technology"
+    },
+    {
+      "code": "LIB",
+      "subject_code": "LIB001",
+      "name": "Library / Seminar",
+      "department": "Food Technology"
+    },
+    {
+      "code": "MENTOR",
+      "subject_code": "MEN001",
+      "name": "Mentoring & Counseling",
+      "department": "Food Technology"
+    }
+  ]
+}

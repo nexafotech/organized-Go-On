@@ -1,7 +1,7 @@
 name: attendance_marker_mobile
 description: "Go-On mobile application for Students and Faculty"
 publish_to: "none"
-version: 2.1.0+10
+version: 2.2.21+41
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -15,9 +15,12 @@ dependencies:
   shared_preferences: ^2.2.2
   provider: ^6.1.1
   image_picker: ^1.0.7
+  camera: ^0.12.1
   flutter_local_notifications: ^22.3.1
   firebase_core: ^4.15.0
   firebase_messaging: ^16.7.0
+  crypto: ^3.0.3
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
@@ -30,6 +33,7 @@ flutter:
     - assets/branding/
     - assets/fonts/
     - assets/avatars/
+    - assets/avatars/faculty/
     - assets/animations/
   fonts:
     - family: BrockScript
@@ -44,5 +48,14 @@ flutter:
           style: italic
         - asset: assets/fonts/CaviarDreams_BoldItalic.ttf
           weight: 700
+          style: italic
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto-regular.ttf
+        - asset: assets/fonts/roboto-medium.ttf
+          weight: 500
+        - asset: assets/fonts/roboto-bold.ttf
+          weight: 700
+        - asset: assets/fonts/roboto-italic.ttf
           style: italic
 

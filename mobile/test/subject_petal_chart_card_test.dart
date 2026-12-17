@@ -93,14 +93,28 @@ void main() {
   ];
 
   group('SubjectPetalChartCard Text Visibility & Contrast Tests', () {
-    testWidgets('Renders petal chart with recorded attendance (Present, Absent, OD, Pending)', (tester) async {
+    testWidgets(
+        'Renders petal chart with recorded attendance (Present, Absent, OD, Pending)',
+        (tester) async {
       final List<DateWiseEntryModel> dateWiseEntries = [
         DateWiseEntryModel(
           date: '2026-10-19',
           periods: [
-            PeriodEntryModel(periodNumber: 1, status: 'PRESENT', subjectCode: 'DS301', subjectName: 'Foundations of Data Science'),
-            PeriodEntryModel(periodNumber: 2, status: 'ABSENT', subjectCode: 'MA302', subjectName: 'Discrete Mathematics'),
-            PeriodEntryModel(periodNumber: 3, status: 'OD', subjectCode: 'CS303', subjectName: 'Object Oriented Programming'),
+            PeriodEntryModel(
+                periodNumber: 1,
+                status: 'PRESENT',
+                subjectCode: 'DS301',
+                subjectName: 'Foundations of Data Science'),
+            PeriodEntryModel(
+                periodNumber: 2,
+                status: 'ABSENT',
+                subjectCode: 'MA302',
+                subjectName: 'Discrete Mathematics'),
+            PeriodEntryModel(
+                periodNumber: 3,
+                status: 'OD',
+                subjectCode: 'CS303',
+                subjectName: 'Object Oriented Programming'),
             // Period 4 is unrecorded / Pending
           ],
         ),
@@ -134,18 +148,24 @@ void main() {
       expect(find.text('On-Duty'), findsWidgets);
       expect(find.text('Pending'), findsWidgets);
 
-      // Verify short names are rendered cleanly
-      expect(find.text('Foundations'), findsWidgets);
-      expect(find.text('Discrete Mathematics'), findsWidgets);
-      expect(find.text('Object Oriented'), findsWidgets);
+      // Verify subject short forms / abbreviations are rendered cleanly
+      expect(find.text('FDS'), findsWidgets);
+      expect(find.text('DMC'), findsWidgets);
+      expect(find.text('OOPS'), findsWidgets);
     });
 
-    testWidgets('Tapping on a petal updates the selected subject card with proper contrast', (tester) async {
+    testWidgets(
+        'Tapping on a petal updates the selected subject card with proper contrast',
+        (tester) async {
       final List<DateWiseEntryModel> dateWiseEntries = [
         DateWiseEntryModel(
           date: '2026-10-19',
           periods: [
-            PeriodEntryModel(periodNumber: 1, status: 'PRESENT', subjectCode: 'DS301', subjectName: 'Foundations of Data Science'),
+            PeriodEntryModel(
+                periodNumber: 1,
+                status: 'PRESENT',
+                subjectCode: 'DS301',
+                subjectName: 'Foundations of Data Science'),
           ],
         ),
       ];
@@ -178,15 +198,33 @@ void main() {
       expect(find.text('Foundations of Data Science'), findsWidgets);
     });
 
-    testWidgets('Renders properly in Dark Theme without text clipping or contrast failures', (tester) async {
+    testWidgets(
+        'Renders properly in Dark Theme without text clipping or contrast failures',
+        (tester) async {
       final List<DateWiseEntryModel> dateWiseEntries = [
         DateWiseEntryModel(
           date: '2026-10-19',
           periods: [
-            PeriodEntryModel(periodNumber: 1, status: 'PRESENT', subjectCode: 'DS301', subjectName: 'Foundations of Data Science'),
-            PeriodEntryModel(periodNumber: 2, status: 'PRESENT', subjectCode: 'MA302', subjectName: 'Discrete Mathematics'),
-            PeriodEntryModel(periodNumber: 3, status: 'PRESENT', subjectCode: 'CS303', subjectName: 'Object Oriented Programming'),
-            PeriodEntryModel(periodNumber: 4, status: 'PRESENT', subjectCode: 'CS304', subjectName: 'Data Structures and Algorithms'),
+            PeriodEntryModel(
+                periodNumber: 1,
+                status: 'PRESENT',
+                subjectCode: 'DS301',
+                subjectName: 'Foundations of Data Science'),
+            PeriodEntryModel(
+                periodNumber: 2,
+                status: 'PRESENT',
+                subjectCode: 'MA302',
+                subjectName: 'Discrete Mathematics'),
+            PeriodEntryModel(
+                periodNumber: 3,
+                status: 'PRESENT',
+                subjectCode: 'CS303',
+                subjectName: 'Object Oriented Programming'),
+            PeriodEntryModel(
+                periodNumber: 4,
+                status: 'PRESENT',
+                subjectCode: 'CS304',
+                subjectName: 'Data Structures and Algorithms'),
           ],
         ),
       ];
@@ -214,13 +252,23 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
     });
 
-    testWidgets('ListView toggle displays high contrast status-aware circular badges', (tester) async {
+    testWidgets(
+        'ListView toggle displays high contrast status-aware circular badges',
+        (tester) async {
       final List<DateWiseEntryModel> dateWiseEntries = [
         DateWiseEntryModel(
           date: '2026-10-19',
           periods: [
-            PeriodEntryModel(periodNumber: 1, status: 'PRESENT', subjectCode: 'DS301', subjectName: 'Foundations of Data Science'),
-            PeriodEntryModel(periodNumber: 2, status: 'ABSENT', subjectCode: 'MA302', subjectName: 'Discrete Mathematics'),
+            PeriodEntryModel(
+                periodNumber: 1,
+                status: 'PRESENT',
+                subjectCode: 'DS301',
+                subjectName: 'Foundations of Data Science'),
+            PeriodEntryModel(
+                periodNumber: 2,
+                status: 'ABSENT',
+                subjectCode: 'MA302',
+                subjectName: 'Discrete Mathematics'),
           ],
         ),
       ];
@@ -253,6 +301,130 @@ void main() {
       expect(find.byType(ListTile), findsNWidgets(4));
       expect(find.text('Foundations of Data Science'), findsWidgets);
       expect(find.text('Discrete Mathematics'), findsWidgets);
+    });
+  });
+
+  group('SubjectAbbreviationHelper Unit & Regression Tests', () {
+    test('Resolves exact subjects specified in user requirements', () {
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Foundations of Data Science'),
+          'FDS');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Digital Principles of Computer Organization'),
+          'DPCO');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Digital Principles & Computer Organization'),
+          'DPCO');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Object Oriented Programming'),
+          'OOPS');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Object Oriented'),
+          'OOPS');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Object Oriented Programming Systems'),
+          'OOPS');
+      expect(SubjectAbbreviationHelper.resolve(name: 'Discrete Mathematics'),
+          'DMC');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Discrete Mathematics for Computing'),
+          'DMC');
+      expect(SubjectAbbreviationHelper.resolve(name: 'Data Structures'), 'DS');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Aptitude & Communication Enhancement I'),
+          'ACE-I');
+    });
+
+    test('Re-uses existing subject codes from database or timetable', () {
+      expect(SubjectAbbreviationHelper.resolve(code: 'FDS'), 'FDS');
+      expect(SubjectAbbreviationHelper.resolve(code: 'DPCO'), 'DPCO');
+      expect(SubjectAbbreviationHelper.resolve(code: 'OOPS'), 'OOPS');
+      expect(SubjectAbbreviationHelper.resolve(code: 'DMC'), 'DMC');
+      expect(SubjectAbbreviationHelper.resolve(code: 'DS'), 'DS');
+      expect(SubjectAbbreviationHelper.resolve(code: 'ACE-I'), 'ACE-I');
+      expect(SubjectAbbreviationHelper.resolve(code: 'AIML'), 'AIML');
+      expect(SubjectAbbreviationHelper.resolve(code: 'SDBMS'), 'SDBMS');
+      expect(SubjectAbbreviationHelper.resolve(code: 'CC'), 'CC');
+      expect(SubjectAbbreviationHelper.resolve(code: 'CF'), 'CF');
+      expect(SubjectAbbreviationHelper.resolve(code: 'LP'), 'LP');
+      expect(SubjectAbbreviationHelper.resolve(code: 'JAVA LAB'), 'JAVA LAB');
+      expect(SubjectAbbreviationHelper.resolve(code: 'FDS LAB'), 'FDS LAB');
+    });
+
+    test('Maps course catalog numbers to canonical subject abbreviations', () {
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT501', name: 'Design and Analysis of Algorithms'),
+          'DAA');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT502', name: 'Computer Networks'),
+          'CN');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT503', name: 'Database Management Systems'),
+          'DBMS');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT504', name: 'Full Stack Web Development'),
+          'FSWD');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT505',
+              name: 'Artificial Intelligence & Machine Learning'),
+          'AIML');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT506', name: 'Cloud Computing & DevOps'),
+          'CC');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: '19IT507', name: 'Mobile Application Development'),
+          'MAD');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              code: 'CS-101', name: 'Data Structures'),
+          'DS');
+      expect(
+          SubjectAbbreviationHelper.resolve(code: 'CS-102', name: 'Algorithms'),
+          'DAA');
+    });
+
+    test(
+        'Gracefully generates consistent dynamic abbreviations for newly added subjects',
+        () {
+      expect(
+          SubjectAbbreviationHelper.resolve(name: 'High Performance Computing'),
+          'HPC');
+      expect(
+          SubjectAbbreviationHelper.resolve(name: 'Software Quality Assurance'),
+          'SQA');
+      expect(
+          SubjectAbbreviationHelper.resolve(name: 'Internet of Things'), 'IOT');
+      expect(
+          SubjectAbbreviationHelper.resolve(
+              name: 'Network Security Laboratory'),
+          'NS LAB');
+      expect(SubjectAbbreviationHelper.resolve(name: 'Robotics'), 'ROBO');
+      expect(SubjectAbbreviationHelper.resolve(name: 'Physics'), 'PHYS');
+    });
+
+    test('Handles edge cases, empty inputs and placeholders without crashing',
+        () {
+      expect(SubjectAbbreviationHelper.resolve(code: 'P1', name: 'Period 1'),
+          isNotEmpty);
+      expect(SubjectAbbreviationHelper.resolve(code: '', name: ''), 'SUB');
+      expect(SubjectAbbreviationHelper.resolve(code: null, name: null), 'SUB');
+      expect(
+          SubjectAbbreviationHelper.resolve(code: 'UNKNOWN', name: ''), 'SUB');
     });
   });
 }

@@ -19,6 +19,8 @@ class Student(Base):
     # M4: Auth linkage — nullable so existing students without accounts still work
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
     avatar_id = Column(String(50), nullable=True)
+    is_deleted = Column(Boolean, default=False, nullable=False, index=True)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     class_section = relationship("ClassSection", back_populates="students")

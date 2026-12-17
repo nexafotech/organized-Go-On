@@ -22,7 +22,8 @@ class AttendanceGauge extends StatefulWidget {
   State<AttendanceGauge> createState() => _AttendanceGaugeState();
 }
 
-class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProviderStateMixin {
+class _AttendanceGaugeState extends State<AttendanceGauge>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -33,7 +34,9 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
       vsync: this,
       duration: AppMotion.slow,
     );
-    _animation = Tween<double>(begin: 0.0, end: widget.percentage.clamp(0.0, 100.0)).animate(
+    _animation =
+        Tween<double>(begin: 0.0, end: widget.percentage.clamp(0.0, 100.0))
+            .animate(
       CurvedAnimation(parent: _controller, curve: AppMotion.emphasizedDecel),
     );
 
@@ -51,7 +54,8 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
       _animation = Tween<double>(
         begin: _animation.value,
         end: widget.percentage.clamp(0.0, 100.0),
-      ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.emphasizedDecel));
+      ).animate(CurvedAnimation(
+          parent: _controller, curve: AppMotion.emphasizedDecel));
       _controller.forward(from: 0.0);
     }
   }
@@ -66,7 +70,8 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
   Widget build(BuildContext context) {
     final colors = context.colors;
     final typography = context.typography;
-    final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     if (disableAnimations && _controller.value < 1.0) {
       _controller.value = 1.0;
@@ -77,7 +82,8 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
     return AnimatedBuilder(
       animation: _animation,
       builder: (context, child) {
-        final currentVal = disableAnimations ? widget.percentage : _animation.value;
+        final currentVal =
+            disableAnimations ? widget.percentage : _animation.value;
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -102,7 +108,10 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
                     children: [
                       Text(
                         '${currentVal.toStringAsFixed(1)}%',
-                        style: (widget.size >= 120.0 ? typography.numeric : typography.titleMedium).copyWith(
+                        style: (widget.size >= 120.0
+                                ? typography.numeric
+                                : typography.titleMedium)
+                            .copyWith(
                           color: colors.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
@@ -110,7 +119,7 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
                       Text(
                         'ATTENDANCE',
                         style: typography.caption.copyWith(
-                          fontSize: 9.0,
+                          fontSize: 10.5,
                           color: colors.textMuted,
                           letterSpacing: 0.5,
                           fontWeight: FontWeight.w700,
@@ -124,7 +133,8 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
             if (widget.showStatusText) ...[
               const SizedBox(height: AppSpacing.sm),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: statusStyle.bg,
                   borderRadius: AppRadius.pillBorder,
@@ -132,7 +142,8 @@ class _AttendanceGaugeState extends State<AttendanceGauge> with SingleTickerProv
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(statusStyle.icon, size: AppIconSize.statusChip, color: statusStyle.fg),
+                    Icon(statusStyle.icon,
+                        size: AppIconSize.statusChip, color: statusStyle.fg),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       statusStyle.label,

@@ -96,7 +96,9 @@ Widget createAdvisorScreen(FacultyService service) {
 
 void main() {
   group('Class Advisor Unmarked Attendance Entry Tests', () {
-    testWidgets('Advisor screen starts with all students UNMARKED and counter bar shows UNMARKED=2, P=0, A=0, OD=0', (tester) async {
+    testWidgets(
+        'Advisor screen starts with all students UNMARKED and counter bar shows UNMARKED=2, P=0, A=0, OD=0',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -108,14 +110,16 @@ void main() {
       expect(find.text('TOTAL'), findsOneWidget);
       expect(find.text('PRESENT'), findsOneWidget);
       expect(find.text('ABSENT'), findsOneWidget);
-      expect(find.text('OD'), findsNWidgets(3)); // 1 counter chip + 2 row buttons
+      expect(
+          find.text('OD'), findsNWidgets(3)); // 1 counter chip + 2 row buttons
       expect(find.text('UNMARKED'), findsOneWidget);
 
       expect(find.text('2'), findsNWidgets(2)); // TOTAL=2, UNMARKED=2
       expect(find.text('0'), findsNWidgets(3)); // PRESENT=0, ABSENT=0, OD=0
     });
 
-    testWidgets('Advisor screen blocks submission when students are UNMARKED', (tester) async {
+    testWidgets('Advisor screen blocks submission when students are UNMARKED',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -129,12 +133,14 @@ void main() {
 
       expect(service.submitCalled, isFalse);
       expect(
-        find.text('Cannot submit: 2 students remain unmarked. Please mark all students before saving.'),
+        find.text(
+            'Cannot submit: 2 students remain unmarked. Please mark all students before saving.'),
         findsOneWidget,
       );
     });
 
-    testWidgets('Advisor screen marks All Present and submits successfully', (tester) async {
+    testWidgets('Advisor screen marks All Present and submits successfully',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());

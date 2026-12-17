@@ -10,7 +10,8 @@ import 'package:attendance_marker_mobile/utils/timezone_utils.dart';
 String formatDate(DateTime dt) =>
     '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
 
-class MockFacultyServiceForReports extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForReports extends ChangeNotifier
+    implements FacultyService {
   int fetchRangeCallCount = 0;
   String? lastFromDate;
   String? lastToDate;
@@ -20,7 +21,8 @@ class MockFacultyServiceForReports extends ChangeNotifier implements FacultyServ
   int pdfDownloadCallCount = 0;
   int excelDownloadCallCount = 0;
 
-  FacultyAuthorizedReportOptionsModel mockOptions = FacultyAuthorizedReportOptionsModel(
+  FacultyAuthorizedReportOptionsModel mockOptions =
+      FacultyAuthorizedReportOptionsModel(
     facultyId: 1,
     facultyName: 'Dr. Advisor',
     isClassAdvisor: true,
@@ -94,7 +96,8 @@ class MockFacultyServiceForReports extends ChangeNotifier implements FacultyServ
   );
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     return mockOptions;
   }
 
@@ -156,7 +159,8 @@ void main() {
   }
 
   group('Faculty Attendance Report Date Range & Export Tests', () {
-    testWidgets('Renders Date Range tab and initial date preset correctly', (tester) async {
+    testWidgets('Renders Date Range tab and initial date preset correctly',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -190,7 +194,9 @@ void main() {
       expect(service.lastToDate, expectedTo);
     });
 
-    testWidgets('Quick range buttons calculate exact intervals (Past 14, Past 30, This Month)', (tester) async {
+    testWidgets(
+        'Quick range buttons calculate exact intervals (Past 14, Past 30, This Month)',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -208,21 +214,24 @@ void main() {
       // Tap Past 14 Days
       await tester.tap(find.text('Past 14 Days'));
       await tester.pumpAndSettle();
-      final expectedFrom14 = formatDate(today.subtract(const Duration(days: 13)));
+      final expectedFrom14 =
+          formatDate(today.subtract(const Duration(days: 13)));
       expect(service.lastFromDate, expectedFrom14);
       expect(service.lastToDate, expectedTo);
 
       // Tap Past 30 Days
       await tester.tap(find.text('Past 30 Days'));
       await tester.pumpAndSettle();
-      final expectedFrom30 = formatDate(today.subtract(const Duration(days: 29)));
+      final expectedFrom30 =
+          formatDate(today.subtract(const Duration(days: 29)));
       expect(service.lastFromDate, expectedFrom30);
       expect(service.lastToDate, expectedTo);
 
       // Tap This Month
       await tester.tap(find.text('This Month'));
       await tester.pumpAndSettle();
-      final expectedThisMonth = formatDate(DateTime(today.year, today.month, 1));
+      final expectedThisMonth =
+          formatDate(DateTime(today.year, today.month, 1));
       expect(service.lastFromDate, expectedThisMonth);
       expect(service.lastToDate, expectedTo);
 
@@ -234,7 +243,9 @@ void main() {
       expect(service.lastToDate, expectedTo);
     });
 
-    testWidgets('Generate PDF and Export Excel buttons trigger download service and handle state', (tester) async {
+    testWidgets(
+        'Generate PDF and Export Excel buttons trigger download service and handle state',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -277,7 +288,9 @@ void main() {
       expect(find.textContaining('Excel generated'), findsOneWidget);
     });
 
-    testWidgets('Date picker validation rejects From Date > To Date and handles single-day range', (tester) async {
+    testWidgets(
+        'Date picker validation rejects From Date > To Date and handles single-day range',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -333,13 +346,15 @@ void main() {
       expect(service.mockRangeReport.totalDays, 1);
     });
 
-    testWidgets('Renders cleanly in Dark Mode without clipping or errors', (tester) async {
+    testWidgets('Renders cleanly in Dark Mode without clipping or errors',
+        (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
       final service = MockFacultyServiceForReports();
-      await tester.pumpWidget(createTestWidget(facultyService: service, themeMode: ThemeMode.dark));
+      await tester.pumpWidget(
+          createTestWidget(facultyService: service, themeMode: ThemeMode.dark));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Date Range'));

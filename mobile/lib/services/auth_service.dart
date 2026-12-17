@@ -7,6 +7,9 @@ import '../models/user_model.dart';
 import 'notification_service.dart';
 
 class AuthService extends ChangeNotifier {
+  static void Function()? onSessionExpiredNavigate;
+  static bool _isHandlingUnauthorized = false;
+
   final ApiClient _apiClient;
   final SecureStorageService _secureStorage;
 
@@ -14,6 +17,8 @@ class AuthService extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   bool _sessionExpired = false;
+  bool _isNetworkError = false;
+  int? _lastStatusCode;
 
   AuthService({
     ApiClient? apiClient,
@@ -21,6 +26,7 @@ class AuthService extends ChangeNotifier {
   })  : _secureStorage = secureStorage ?? SecureStorageService(),
         _apiClient = apiClient ?? ApiClient() {
     _apiClient.onUnauthorized = _handleUnauthorized;
+    ApiClient.globalOnUnauthorized = _handleUnauthorized;
   }
 
   UserModel? get currentUser => _currentUser;
@@ -29,7 +35,8 @@ class AuthService extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get sessionExpired => _sessionExpired;
 
-  bool get isNetworkError => _errorMessage != null && !_sessionExpired && _currentUser == null;
+  bool get isNetworkError => _isNetworkError;
+  int? get lastStatusCode => _lastStatusCode;
 
   Future<bool> hasStoredToken() async {
     final token = await _secureStorage.getAccessToken();
@@ -51,8 +58,10 @@ class AuthService extends ChangeNotifier {
   }
 
   void clearErrorMessage() {
-    if (_errorMessage != null) {
+    if (_errorMessage != null || _isNetworkError) {
       _errorMessage = null;
+      _isNetworkError = false;
+      _lastStatusCode = null;
       notifyListeners();
     }
   }
@@ -65,15 +74,30 @@ class AuthService extends ChangeNotifier {
   }
 
   void _handleUnauthorized() {
-    _currentUser = null;
-    _secureStorage.clearSession();
-    AppPreferencesService().clearCachedUser();
-    _sessionExpired = true;
-    _errorMessage = 'Your session has expired. Please sign in again.';
-    notifyListeners();
+    if (_isHandlingUnauthorized) return;
+    _isHandlingUnauthorized = true;
+    try {
+      final hadActiveUser = _currentUser != null;
+      _currentUser = null;
+      _secureStorage.clearSession();
+      AppPreferencesService().clearCachedUser();
+      _sessionExpired = true;
+      _errorMessage = 'Your session has expired. Please sign in again.';
+      notifyListeners();
+      if (hadActiveUser && onSessionExpiredNavigate != null) {
+        Future.microtask(() {
+          onSessionExpiredNavigate?.call();
+        });
+      }
+    } finally {
+      Future.delayed(const Duration(seconds: 2), () {
+        _isHandlingUnauthorized = false;
+      });
+    }
   }
 
-  String _formatErrorMessage(dynamic error, {String defaultMessage = 'Request failed'}) {
+  String _formatErrorMessage(dynamic error,
+      {String defaultMessage = 'Request failed'}) {
     if (error is ApiException) {
       if (error.statusCode == 401) {
         return 'Incorrect login ID or password.';
@@ -83,12 +107,21 @@ class AuthService extends ChangeNotifier {
         }
         return 'Your account is disabled. Please contact Admin.';
       } else if (error.statusCode == 0) {
-        return 'Unable to reach the server. Check your connection or server address.';
+        return kTemporarilyUnavailableMessage;
       } else if (error.message.isNotEmpty) {
         return error.message;
       }
     }
     return defaultMessage;
+  }
+
+  void _activateNotificationsForUser({bool clearPrevious = true}) {
+    if (clearPrevious) {
+      NotificationService().clearUserData();
+    }
+    NotificationService()
+        .registerTokenWithBackend(_apiClient, user: _currentUser);
+    NotificationService().startInAppPolling(_apiClient);
   }
 
   /// App Launch Session Restoration
@@ -112,8 +145,11 @@ class AuthService extends ChangeNotifier {
         return null;
       }
 
-      // Verify token authoritatively with backend
-      final response = await _apiClient.get(ApiConfig.authMe);
+      // Verify token authoritatively with backend with bounded responsive timeout
+      final response = await _apiClient.get(
+        ApiConfig.authMe,
+        timeout: const Duration(seconds: 8),
+      );
       _currentUser = UserModel.fromJson(response);
       _sessionExpired = false;
       _isLoading = false;
@@ -122,15 +158,14 @@ class AuthService extends ChangeNotifier {
         await AppPreferencesService().saveCachedUser(_currentUser!);
       } catch (_) {}
       // Clear any previous notification data and initialize for current user
-      NotificationService().clearUserData();
-      // Register device token for push notifications and start in-app polling
-      NotificationService().registerTokenWithBackend(_apiClient, user: _currentUser);
-      NotificationService().startInAppPolling(_apiClient);
+      _activateNotificationsForUser(clearPrevious: true);
       return _currentUser;
     } on ApiException catch (e) {
-      _currentUser = null;
       _isLoading = false;
+      _lastStatusCode = e.statusCode;
+      _isNetworkError = e.statusCode == 0;
       if (e.statusCode == 401 || e.statusCode == 403) {
+        _currentUser = null;
         await _secureStorage.clearSession();
         try {
           await AppPreferencesService().clearCachedUser();
@@ -138,25 +173,114 @@ class AuthService extends ChangeNotifier {
         _sessionExpired = true;
         _errorMessage = e.statusCode == 401
             ? 'Your session has expired. Please sign in again.'
-            : _formatErrorMessage(e, defaultMessage: 'Your account is disabled. Please contact Admin.');
-      } else if (e.statusCode == 0) {
-        // Network or connectivity error: DO NOT delete user's stored session!
-        _sessionExpired = false;
-        _errorMessage = 'Unable to reach the server. Check your connection or server address.';
-      } else {
-        _sessionExpired = false;
-        _errorMessage = e.message;
+            : _formatErrorMessage(e,
+                defaultMessage:
+                    'Your account is disabled. Please contact Admin.');
+        notifyListeners();
+        return null;
       }
+
+      // Network or connectivity error (e.g. status code 0): DO NOT delete user's stored session!
+      // Attempt to load cached user so the app remains in the authenticated session across transient camera transitions
+      final cachedUser = await AppPreferencesService().getCachedUser();
+      if (cachedUser != null) {
+        _currentUser = cachedUser;
+        _sessionExpired = false;
+        _errorMessage = null;
+        notifyListeners();
+        _activateNotificationsForUser(clearPrevious: false);
+        return _currentUser;
+      }
+
+      _currentUser = null;
+      _sessionExpired = false;
+      _errorMessage = e.statusCode == 0
+          ? kTemporarilyUnavailableMessage
+          : e.message;
       notifyListeners();
       return null;
     } catch (e) {
       // General network/socket/timeout error: DO NOT clear session!
-      _currentUser = null;
       _isLoading = false;
+      _lastStatusCode = 0;
+      _isNetworkError = true;
+      final cachedUser = await AppPreferencesService().getCachedUser();
+      if (cachedUser != null) {
+        _currentUser = cachedUser;
+        _sessionExpired = false;
+        _errorMessage = null;
+        notifyListeners();
+        _activateNotificationsForUser(clearPrevious: false);
+        return _currentUser;
+      }
+
+      _currentUser = null;
       _sessionExpired = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
       return null;
+    }
+  }
+
+  /// Unified Login (Automatic role detection across Student, Faculty, and Admin)
+  Future<UserModel?> login(String identifier, String password) async {
+    if (_isLoading) return null;
+    _isLoading = true;
+    _errorMessage = null;
+    _sessionExpired = false;
+    notifyListeners();
+
+    try {
+      final response = await _apiClient.post(
+        ApiConfig.authLogin,
+        body: {
+          'username_or_email': identifier.trim(),
+          'password': password,
+        },
+        includeAuth: false,
+        timeout: const Duration(seconds: 25),
+      );
+
+      final token = response['access_token'] as String;
+      final forcePassChange =
+          response['force_password_change'] as bool? ?? false;
+      await _secureStorage.saveAccessToken(token);
+
+      // Verify profile authoritatively via /auth/me
+      final userProfile = await _apiClient.get(
+        ApiConfig.authMe,
+        timeout: const Duration(seconds: 20),
+      );
+      final profileMap = Map<String, dynamic>.from(userProfile as Map);
+      if (forcePassChange) {
+        profileMap['force_password_change'] = true;
+      }
+      _currentUser = UserModel.fromJson(profileMap);
+      _isLoading = false;
+      notifyListeners();
+      try {
+        await AppPreferencesService().saveCachedUser(_currentUser!);
+      } catch (_) {}
+      // Clear any previous notification data and initialize for current user
+      _activateNotificationsForUser(clearPrevious: true);
+      return _currentUser;
+    } on ApiException catch (e) {
+      _isLoading = false;
+      _lastStatusCode = e.statusCode;
+      _isNetworkError = e.statusCode == 0;
+      _errorMessage =
+          _formatErrorMessage(e, defaultMessage: 'Sign in failed.');
+      notifyListeners();
+      rethrow;
+    } catch (e) {
+      _isLoading = false;
+      _lastStatusCode = 0;
+      _isNetworkError = true;
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
+      notifyListeners();
+      rethrow;
     }
   }
 
@@ -173,14 +297,19 @@ class AuthService extends ChangeNotifier {
         ApiConfig.authStudentLogin,
         body: {'identifier': identifier.trim(), 'password': password.trim()},
         includeAuth: false,
+        timeout: const Duration(seconds: 25),
       );
 
       final token = response['access_token'] as String;
-      final forcePassChange = response['force_password_change'] as bool? ?? false;
+      final forcePassChange =
+          response['force_password_change'] as bool? ?? false;
       await _secureStorage.saveAccessToken(token);
 
       // Verify profile authoritatively via /auth/me
-      final userProfile = await _apiClient.get(ApiConfig.authMe);
+      final userProfile = await _apiClient.get(
+        ApiConfig.authMe,
+        timeout: const Duration(seconds: 20),
+      );
       final profileMap = Map<String, dynamic>.from(userProfile as Map);
       if (forcePassChange) {
         profileMap['force_password_change'] = true;
@@ -192,26 +321,30 @@ class AuthService extends ChangeNotifier {
         await AppPreferencesService().saveCachedUser(_currentUser!);
       } catch (_) {}
       // Clear any previous notification data and initialize for current user
-      NotificationService().clearUserData();
-      // Register device token for push notifications and start in-app polling
-      NotificationService().registerTokenWithBackend(_apiClient, user: _currentUser);
-      NotificationService().startInAppPolling(_apiClient);
+      _activateNotificationsForUser(clearPrevious: true);
       return _currentUser;
     } on ApiException catch (e) {
       _isLoading = false;
-      _errorMessage = _formatErrorMessage(e, defaultMessage: 'Student sign in failed.');
+      _lastStatusCode = e.statusCode;
+      _isNetworkError = e.statusCode == 0;
+      _errorMessage =
+          _formatErrorMessage(e, defaultMessage: 'Student sign in failed.');
       notifyListeners();
       rethrow;
     } catch (e) {
       _isLoading = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _lastStatusCode = 0;
+      _isNetworkError = true;
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
       rethrow;
     }
   }
 
   /// Faculty Login
-  Future<UserModel?> loginFaculty(String usernameOrEmail, String password) async {
+  Future<UserModel?> loginFaculty(
+      String usernameOrEmail, String password) async {
     if (_isLoading) return null;
     _isLoading = true;
     _errorMessage = null;
@@ -221,16 +354,24 @@ class AuthService extends ChangeNotifier {
     try {
       final response = await _apiClient.post(
         ApiConfig.authFacultyLogin,
-        body: {'username_or_email': usernameOrEmail.trim(), 'password': password.trim()},
+        body: {
+          'username_or_email': usernameOrEmail.trim(),
+          'password': password.trim()
+        },
         includeAuth: false,
+        timeout: const Duration(seconds: 25),
       );
 
       final token = response['access_token'] as String;
-      final forcePassChange = response['force_password_change'] as bool? ?? false;
+      final forcePassChange =
+          response['force_password_change'] as bool? ?? false;
       await _secureStorage.saveAccessToken(token);
 
       // Verify profile authoritatively via /auth/me
-      final userProfile = await _apiClient.get(ApiConfig.authMe);
+      final userProfile = await _apiClient.get(
+        ApiConfig.authMe,
+        timeout: const Duration(seconds: 20),
+      );
       final profileMap = Map<String, dynamic>.from(userProfile as Map);
       if (forcePassChange) {
         profileMap['force_password_change'] = true;
@@ -242,26 +383,30 @@ class AuthService extends ChangeNotifier {
         await AppPreferencesService().saveCachedUser(_currentUser!);
       } catch (_) {}
       // Clear any previous notification data and initialize for current user
-      NotificationService().clearUserData();
-      // Register device token for push notifications and start in-app polling
-      NotificationService().registerTokenWithBackend(_apiClient, user: _currentUser);
-      NotificationService().startInAppPolling(_apiClient);
+      _activateNotificationsForUser(clearPrevious: true);
       return _currentUser;
     } on ApiException catch (e) {
       _isLoading = false;
-      _errorMessage = _formatErrorMessage(e, defaultMessage: 'Faculty sign in failed.');
+      _lastStatusCode = e.statusCode;
+      _isNetworkError = e.statusCode == 0;
+      _errorMessage =
+          _formatErrorMessage(e, defaultMessage: 'Faculty sign in failed.');
       notifyListeners();
       rethrow;
     } catch (e) {
       _isLoading = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _lastStatusCode = 0;
+      _isNetworkError = true;
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
       rethrow;
     }
   }
 
   /// Validate Identifier (Live UX assistance before submitting credentials)
-  Future<Map<String, dynamic>> validateIdentifier(String identifier, {String role = 'FACULTY'}) async {
+  Future<Map<String, dynamic>> validateIdentifier(String identifier,
+      {String role = 'FACULTY'}) async {
     final cleanId = identifier.trim();
     if (cleanId.isEmpty) {
       return {
@@ -328,7 +473,7 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _apiClient.post(
+      final response = await _apiClient.post(
         ApiConfig.authChangePassword,
         body: {
           'current_password': currentPassword,
@@ -336,11 +481,19 @@ class AuthService extends ChangeNotifier {
         },
       );
 
+      if (response is Map &&
+          response['access_token'] is String &&
+          (response['access_token'] as String).isNotEmpty) {
+        await _secureStorage
+            .saveAccessToken(response['access_token'] as String);
+      }
+
       // Re-fetch authoritative profile so forcePasswordChange is cleared immediately
       try {
         final userProfile = await _apiClient.get(ApiConfig.authMe);
         if (userProfile is Map) {
-          _currentUser = UserModel.fromJson(Map<String, dynamic>.from(userProfile));
+          _currentUser =
+              UserModel.fromJson(Map<String, dynamic>.from(userProfile));
         }
       } catch (_) {
         if (_currentUser != null) {
@@ -363,21 +516,27 @@ class AuthService extends ChangeNotifier {
     } on ApiException catch (e) {
       _isLoading = false;
       if (e.statusCode == 404) {
-        _errorMessage = 'Password change service is currently being configured by college administration.';
+        _errorMessage =
+            'Password change service is currently being configured by college administration.';
       } else if (e.statusCode == 400 || e.statusCode == 422) {
-        _errorMessage = e.message.isNotEmpty ? e.message : 'Invalid password format.';
+        _errorMessage =
+            e.message.isNotEmpty ? e.message : 'Invalid password format.';
       } else if (e.statusCode == 401) {
-        _errorMessage = e.message.isNotEmpty ? e.message : 'Current password is incorrect.';
+        _errorMessage =
+            e.message.isNotEmpty ? e.message : 'Current password is incorrect.';
       } else if (e.statusCode == 0) {
-        _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+        _errorMessage =
+            kTemporarilyUnavailableMessage;
       } else {
-        _errorMessage = _formatErrorMessage(e, defaultMessage: 'Failed to change password. Please try again.');
+        _errorMessage = _formatErrorMessage(e,
+            defaultMessage: 'Failed to change password. Please try again.');
       }
       notifyListeners();
       rethrow;
     } catch (e) {
       _isLoading = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
       rethrow;
     }
@@ -395,23 +554,39 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
 
     final payload = <String, dynamic>{};
-    if (fullName != null && fullName.trim().isNotEmpty) payload['full_name'] = fullName.trim();
+    if (fullName != null && fullName.trim().isNotEmpty)
+      payload['full_name'] = fullName.trim();
     if (email != null) payload['email'] = email.trim();
     if (phone != null) payload['phone'] = phone.trim();
-    if (avatarId != null && avatarId.trim().isNotEmpty) payload['avatar_id'] = avatarId.trim();
+    if (avatarId != null && avatarId.trim().isNotEmpty)
+      payload['avatar_id'] = avatarId.trim();
 
     try {
+      final String endpoint = (_currentUser?.role == 'PRINCIPAL')
+          ? ApiConfig.principalProfile
+          : (_currentUser?.role == 'HOD')
+              ? ApiConfig.hodProfile
+              : ApiConfig.facultyProfile;
+
       final response = await _apiClient.patch(
-        ApiConfig.facultyProfile,
+        endpoint,
         body: payload,
       );
 
-      if (response is Map && (response['success'] == true || response.containsKey('user_id'))) {
-        final updatedName = response['full_name'] as String? ?? (fullName ?? _currentUser?.fullName ?? '');
-        final updatedEmail = response.containsKey('email') ? response['email'] as String? : (email ?? _currentUser?.email ?? '');
-        final updatedPhone = response.containsKey('phone') ? response['phone'] as String? : (phone ?? _currentUser?.phone);
-        final updatedAvatar = response['avatar_id'] as String? ?? (avatarId ?? _currentUser?.avatarId);
-        final updatedDept = response['department'] as String? ?? _currentUser?.department;
+      if (response is Map &&
+          (response['success'] == true || response.containsKey('user_id'))) {
+        final updatedName = response['full_name'] as String? ??
+            (fullName ?? _currentUser?.fullName ?? '');
+        final updatedEmail = response.containsKey('email')
+            ? response['email'] as String?
+            : (email ?? _currentUser?.email ?? '');
+        final updatedPhone = response.containsKey('phone')
+            ? response['phone'] as String?
+            : (phone ?? _currentUser?.phone);
+        final updatedAvatar = response['avatar_id'] as String? ??
+            (avatarId ?? _currentUser?.avatarId);
+        final updatedDept =
+            response['department'] as String? ?? _currentUser?.department;
 
         if (_currentUser != null) {
           _currentUser = _currentUser!.copyWith(
@@ -435,12 +610,14 @@ class AuthService extends ChangeNotifier {
       return false;
     } on ApiException catch (e) {
       _isLoading = false;
-      _errorMessage = _formatErrorMessage(e, defaultMessage: 'Failed to update profile.');
+      _errorMessage =
+          _formatErrorMessage(e, defaultMessage: 'Failed to update profile.');
       notifyListeners();
       rethrow;
     } catch (e) {
       _isLoading = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _errorMessage =
+          kTemporarilyUnavailableMessage;
       notifyListeners();
       rethrow;
     }

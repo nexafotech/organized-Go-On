@@ -90,7 +90,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
               decoration: InputDecoration(
                 labelText: 'OD Reason',
                 hintText: 'e.g. Sports Event / Symposium',
-                border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
+                border:
+                    OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
                 filled: true,
                 fillColor: colors.surfaceMuted,
               ),
@@ -105,13 +106,14 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.warning,
-              foregroundColor: Colors.white,
+              foregroundColor: colors.onWarning,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
             onPressed: () async {
               final reason = reasonController.text.trim();
               Navigator.pop(ctx);
-              final facultyService = Provider.of<FacultyService>(context, listen: false);
+              final facultyService =
+                  Provider.of<FacultyService>(context, listen: false);
               try {
                 await facultyService.markAttendance(
                   studentId: studentId,
@@ -128,14 +130,16 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                 );
               }
             },
-            child: const Text('Mark OD', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Mark OD',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _markStatus(int studentId, String status, String studentName) async {
+  Future<void> _markStatus(
+      int studentId, String status, String studentName) async {
     final colors = context.colors;
     if (status == 'OD') {
       _showOdReasonDialog(studentId, studentName);
@@ -190,14 +194,15 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.present,
-              foregroundColor: Colors.white,
+              foregroundColor: colors.onSuccess,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
               await _completeSession();
             },
-            child: const Text('Complete & Finalize', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Complete & Finalize',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -217,7 +222,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
               Icon(Icons.check_circle_outline, color: Colors.white),
               SizedBox(width: 8),
               Expanded(
-                child: Text('Attendance session completed and finalized successfully.'),
+                child: Text(
+                    'Attendance session completed and finalized successfully.'),
               ),
             ],
           ),
@@ -232,7 +238,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(facultyService.errorMessage ?? 'Failed to complete session: $e'),
+          content: Text(
+              facultyService.errorMessage ?? 'Failed to complete session: $e'),
           backgroundColor: colors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -247,8 +254,10 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
     final facultyService = Provider.of<FacultyService>(context);
     final roster = facultyService.roster;
 
-    int presentCount = roster.where((r) => r.attendanceStatus == 'PRESENT').length;
-    int absentCount = roster.where((r) => r.attendanceStatus == 'ABSENT').length;
+    int presentCount =
+        roster.where((r) => r.attendanceStatus == 'PRESENT').length;
+    int absentCount =
+        roster.where((r) => r.attendanceStatus == 'ABSENT').length;
     int odCount = roster.where((r) => r.attendanceStatus == 'OD').length;
 
     return Scaffold(
@@ -259,59 +268,77 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
         children: [
           // Session Toolbar Actions (Camera, Gallery, Group Photo)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             decoration: BoxDecoration(
               color: colors.glassSurfaceStrong,
               border: Border(bottom: BorderSide(color: colors.glassBorder)),
             ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.accent,
-                      foregroundColor: colors.onPrimary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
-                    icon: const Icon(Icons.groups_rounded, size: 20),
-                    label: const Text('TAKE GROUP PHOTO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    onPressed: () => _pickPhoto(ImageSource.camera),
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: colors.onPrimary,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 9),
+                    minimumSize: const Size(0, 36),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.textPrimary,
-                      side: BorderSide(color: colors.glassBorder),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
-                    icon: Icon(Icons.camera_alt_rounded, size: 18, color: colors.primary),
-                    label: const Text('CAMERA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    onPressed: () => _pickPhoto(ImageSource.camera),
+                  icon: const Icon(Icons.groups_rounded, size: 18),
+                  label: const Text('TAKE GROUP PHOTO',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 11.5)),
+                  onPressed: () => _pickPhoto(ImageSource.camera),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.textPrimary,
+                    side: BorderSide(color: colors.glassBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 9),
+                    minimumSize: const Size(0, 36),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.textPrimary,
-                      side: BorderSide(color: colors.glassBorder),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
-                    icon: Icon(Icons.photo_library_rounded, size: 18, color: colors.primary),
-                    label: const Text('GALLERY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    onPressed: () => _pickPhoto(ImageSource.gallery),
+                  icon: Icon(Icons.camera_alt_rounded,
+                      size: 16, color: colors.primary),
+                  label: const Text('CAMERA',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 11.5)),
+                  onPressed: () => _pickPhoto(ImageSource.camera),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.textPrimary,
+                    side: BorderSide(color: colors.glassBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 9),
+                    minimumSize: const Size(0, 36),
                   ),
-                ],
-              ),
+                  icon: Icon(Icons.photo_library_rounded,
+                      size: 16, color: colors.primary),
+                  label: const Text('GALLERY',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 11.5)),
+                  onPressed: () => _pickPhoto(ImageSource.gallery),
+                ),
+              ],
             ),
           ),
 
           // Attendance Counter Summary Bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: 10),
             decoration: BoxDecoration(
               color: colors.surfaceMuted,
               border: Border(bottom: BorderSide(color: colors.glassBorder)),
@@ -321,19 +348,23 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
               children: [
                 Text(
                   'Total: ${roster.length}',
-                  style: typography.bodyMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                  style: typography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.bold, color: colors.textPrimary),
                 ),
                 Text(
                   'Present: $presentCount',
-                  style: typography.bodyMedium.copyWith(color: colors.present, fontWeight: FontWeight.bold),
+                  style: typography.bodyMedium.copyWith(
+                      color: colors.present, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   'Absent: $absentCount',
-                  style: typography.bodyMedium.copyWith(color: colors.error, fontWeight: FontWeight.bold),
+                  style: typography.bodyMedium.copyWith(
+                      color: colors.error, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   'OD: $odCount',
-                  style: typography.bodyMedium.copyWith(color: colors.warning, fontWeight: FontWeight.bold),
+                  style: typography.bodyMedium.copyWith(
+                      color: colors.warning, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -352,7 +383,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                     itemCount: roster.length,
                     itemBuilder: (ctx, idx) {
                       final student = roster[idx];
@@ -374,7 +406,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                         enableBlur: false, // Smooth scroll list rule
                         margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                         borderColor: cardBorder,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md, vertical: 8),
                         child: Row(
                           children: [
                             Expanded(
@@ -392,7 +425,8 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'Roll: ${student.rollNumber}${student.odReason != null ? " | Reason: ${student.odReason}" : ""}',
-                                    style: typography.caption.copyWith(color: colors.textMuted),
+                                    style: typography.caption
+                                        .copyWith(color: colors.textMuted),
                                   ),
                                 ],
                               ),
@@ -403,29 +437,47 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                                 IconButton(
                                   icon: Icon(
                                     Icons.check_circle_rounded,
-                                    color: isPresent ? colors.present : colors.textMuted.withValues(alpha: 0.5),
+                                    color: isPresent
+                                        ? colors.present
+                                        : colors.textMuted
+                                            .withValues(alpha: 0.5),
                                     size: 26,
                                   ),
                                   tooltip: 'Mark Present',
-                                  onPressed: () => _markStatus(student.studentId, 'PRESENT', student.fullName),
+                                  onPressed: () => _markStatus(
+                                      student.studentId,
+                                      'PRESENT',
+                                      student.fullName),
                                 ),
                                 IconButton(
                                   icon: Icon(
                                     Icons.cancel_rounded,
-                                    color: isAbsent ? colors.error : colors.textMuted.withValues(alpha: 0.5),
+                                    color: isAbsent
+                                        ? colors.error
+                                        : colors.textMuted
+                                            .withValues(alpha: 0.5),
                                     size: 26,
                                   ),
                                   tooltip: 'Mark Absent',
-                                  onPressed: () => _markStatus(student.studentId, 'ABSENT', student.fullName),
+                                  onPressed: () => _markStatus(
+                                      student.studentId,
+                                      'ABSENT',
+                                      student.fullName),
                                 ),
                                 IconButton(
                                   icon: Icon(
                                     Icons.card_membership_rounded,
-                                    color: isOd ? colors.warning : colors.textMuted.withValues(alpha: 0.5),
+                                    color: isOd
+                                        ? colors.warning
+                                        : colors.textMuted
+                                            .withValues(alpha: 0.5),
                                     size: 26,
                                   ),
                                   tooltip: 'Mark OD',
-                                  onPressed: () => _markStatus(student.studentId, 'OD', student.fullName),
+                                  onPressed: () => _markStatus(
+                                      student.studentId,
+                                      'OD',
+                                      student.fullName),
                                 ),
                               ],
                             ),
@@ -451,16 +503,19 @@ class _FacultySessionScreenState extends State<FacultySessionScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.present,
-                    foregroundColor: Colors.white,
+                    foregroundColor: colors.onSuccess,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
                   ),
                   icon: const Icon(Icons.check_box_rounded),
                   label: const Text(
                     'COMPLETE ATTENDANCE SESSION',
-                    style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 0.5),
                   ),
-                  onPressed: facultyService.isLoading ? null : _confirmCompleteSession,
+                  onPressed:
+                      facultyService.isLoading ? null : _confirmCompleteSession,
                 ),
               ),
             ),

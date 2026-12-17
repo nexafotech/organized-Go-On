@@ -49,7 +49,8 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
           leading!
         else if (canPop)
           IconButton(
-            icon: Icon(Icons.arrow_back_rounded, size: AppIconSize.navHeader, color: colors.textPrimary),
+            icon: Icon(Icons.arrow_back_rounded,
+                size: AppIconSize.navHeader, color: colors.textPrimary),
             tooltip: 'Back',
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -65,7 +66,8 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     child: titleWidget ??
                         Text(
                           title ?? '',
-                          style: typography.titleLarge.copyWith(color: colors.textPrimary),
+                          style: typography.titleLarge
+                              .copyWith(color: colors.textPrimary),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -73,11 +75,13 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                   if (roleChip != null && roleChip!.isNotEmpty) ...[
                     const SizedBox(width: AppSpacing.sm),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: colors.surfaceMuted,
                         borderRadius: AppRadius.pillBorder,
-                        border: Border.all(color: colors.borderStrong.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: colors.borderStrong.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         roleChip!.toUpperCase(),
@@ -93,7 +97,8 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
               if (subtitle != null && subtitle!.isNotEmpty)
                 Text(
                   subtitle!,
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  style: typography.bodySmall
+                      .copyWith(color: colors.textSecondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -328,7 +333,8 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final defaultHorizontalPadding = AppSpacing.pagePadding(context);
-    final effectivePadding = padding ?? EdgeInsets.symmetric(horizontal: defaultHorizontalPadding);
+    final effectivePadding =
+        padding ?? EdgeInsets.symmetric(horizontal: defaultHorizontalPadding);
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktopOrLaptop = screenWidth >= 900.0;
@@ -349,7 +355,8 @@ class AppScaffold extends StatelessWidget {
 
     if (scrollable) {
       content = SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics()),
         padding: effectivePadding,
         child: responsiveWrap(content),
       );
@@ -375,7 +382,8 @@ class AppScaffold extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 96.0), // Reserve bottom space for floating nav
+              padding: const EdgeInsets.only(
+                  bottom: 96.0), // Reserve bottom space for floating nav
               child: content,
             ),
           ),
@@ -412,10 +420,12 @@ class AppScaffold extends StatelessWidget {
 
     final systemOverlay = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: colors.isDark ? Brightness.light : Brightness.dark,
+      statusBarIconBrightness:
+          colors.isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: colors.isDark ? Brightness.dark : Brightness.light,
       systemNavigationBarColor: colors.background,
-      systemNavigationBarIconBrightness: colors.isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness:
+          colors.isDark ? Brightness.light : Brightness.dark,
       systemNavigationBarDividerColor: Colors.transparent,
     );
 

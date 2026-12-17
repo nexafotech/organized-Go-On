@@ -31,6 +31,8 @@ class MockAuthServiceForSecurity extends ChangeNotifier implements AuthService {
   @override
   bool get isLoading => _isLoading;
   @override
+  bool get isNetworkError => false;
+  @override
   String? get errorMessage => _errorMessage;
   @override
   bool get sessionExpired => _sessionExpired;
@@ -64,13 +66,15 @@ class MockAuthServiceForSecurity extends ChangeNotifier implements AuthService {
     }
     if (identifier == 'LOCKED') {
       _isLoading = false;
-      _errorMessage = 'Your account is temporarily locked. Please try again later or contact Admin.';
+      _errorMessage =
+          'Your account is temporarily locked. Please try again later or contact Admin.';
       notifyListeners();
       throw Exception('Account locked');
     }
     if (identifier == 'NETWORK_ERR') {
       _isLoading = false;
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _errorMessage =
+          'Unable to reach the server. Check your connection or server address.';
       notifyListeners();
       throw Exception('Network error');
     }
@@ -96,7 +100,8 @@ class MockAuthServiceForSecurity extends ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<UserModel?> loginFaculty(String usernameOrEmail, String password) async {
+  Future<UserModel?> loginFaculty(
+      String usernameOrEmail, String password) async {
     if (_isLoading) return null;
     loginCallCount++;
     _isLoading = true;
@@ -127,7 +132,10 @@ class MockAuthServiceForSecurity extends ChangeNotifier implements AuthService {
   Future<UserModel?> restoreSession() async => _currentUser;
 
   @override
-  Future<bool> changePassword({required String currentPassword, required String newPassword}) async => true;
+  Future<bool> changePassword(
+          {required String currentPassword,
+          required String newPassword}) async =>
+      true;
 
   @override
   Future<void> logout() async {
@@ -136,13 +144,15 @@ class MockAuthServiceForSecurity extends ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<Map<String, dynamic>> validateIdentifier(String identifier, {String role = 'FACULTY'}) async =>
+  Future<Map<String, dynamic>> validateIdentifier(String identifier,
+          {String role = 'FACULTY'}) async =>
       {'valid': true, 'role': role, 'message': null, 'is_network_error': false};
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockStudentServiceForSecurity extends ChangeNotifier implements StudentService {
+class MockStudentServiceForSecurity extends ChangeNotifier
+    implements StudentService {
   StudentSummaryModel? _summary;
   List<SubjectAttendanceModel> _subjects = [];
   List<TimetableItemModel> _timetable = [];
@@ -172,6 +182,8 @@ class MockStudentServiceForSecurity extends ChangeNotifier implements StudentSer
   @override
   bool get isLoading => _isLoading;
   @override
+  bool get isNetworkError => false;
+  @override
   String? get errorMessage => _errorMessage;
 
   @override
@@ -183,17 +195,20 @@ class MockStudentServiceForSecurity extends ChangeNotifier implements StudentSer
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {
     refreshCount++;
     notifyListeners();
   }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForSecurity extends ChangeNotifier
+    implements FacultyService {
   List<FacultyScheduleItem> _schedule = [];
   ActiveClassSlot? _activeSlot;
   bool _hasActiveSlot = false;
@@ -245,7 +260,10 @@ class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultySer
   @override
   Future<void> startSession() async {}
   @override
-  Future<void> markAttendance({required int studentId, required String status, String? odReason}) async {
+  Future<void> markAttendance(
+      {required int studentId,
+      required String status,
+      String? odReason}) async {
     markAttendanceCount++;
     lastMarkedStatus = status;
     lastOdReason = odReason;
@@ -271,7 +289,9 @@ class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultySer
   }
 
   @override
-  Future<RecognitionResultModel> uploadGroupPhoto(File imageFile, {List<int>? bytes, String? filename}) async => throw UnimplementedError();
+  Future<RecognitionResultModel> uploadGroupPhoto(File imageFile,
+          {List<int>? bytes, String? filename}) async =>
+      throw UnimplementedError();
   @override
   Future<void> confirmRecognition(List<int> confirmedStudentIds) async {}
   @override
@@ -325,8 +345,8 @@ class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultySer
   @override
   AdvisedClassInfo? get advisedClass => null;
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async =>
-      throw UnimplementedError();
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async => throw UnimplementedError();
   @override
   Future<ClassAdvisorAttendanceRosterResponse> fetchClassAdvisorRoster(
           int timetableEntryId, String date) async =>
@@ -340,12 +360,13 @@ class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultySer
   }) async =>
       throw UnimplementedError();
   @override
-  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(String date) async =>
+  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(
+          String date) async =>
       throw UnimplementedError();
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async =>
-      throw UnimplementedError();
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async => throw UnimplementedError();
   @override
   Future<FacultyClassSummaryModel> fetchClassSummaryReport({
     required int classId,
@@ -380,11 +401,13 @@ class MockFacultyServiceForSecurity extends ChangeNotifier implements FacultySer
       throw UnimplementedError();
 
   @override
-  Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(String dateStr) async =>
+  Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(
+          String dateStr) async =>
       throw UnimplementedError();
 
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String dateStr) async =>
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+          String dateStr) async =>
       throw UnimplementedError();
 
   @override
@@ -432,7 +455,8 @@ void main() {
       try {
         await mockAuth.loginStudent('DISABLED', 'pass');
       } catch (_) {}
-      expect(mockAuth.errorMessage, 'Your account is disabled. Please contact Admin.');
+      expect(mockAuth.errorMessage,
+          'Your account is disabled. Please contact Admin.');
     });
 
     test('Locked account returns 403 locked message', () async {
@@ -440,15 +464,19 @@ void main() {
       try {
         await mockAuth.loginStudent('LOCKED', 'pass');
       } catch (_) {}
-      expect(mockAuth.errorMessage, 'Your account is temporarily locked. Please try again later or contact Admin.');
+      expect(mockAuth.errorMessage,
+          'Your account is temporarily locked. Please try again later or contact Admin.');
     });
 
-    test('Network failure returns 0/Network mapped message without clearing session', () async {
+    test(
+        'Network failure returns 0/Network mapped message without clearing session',
+        () async {
       final mockAuth = MockAuthServiceForSecurity();
       try {
         await mockAuth.loginStudent('NETWORK_ERR', 'pass');
       } catch (_) {}
-      expect(mockAuth.errorMessage, 'Unable to reach the server. Check your connection or server address.');
+      expect(mockAuth.errorMessage,
+          'Unable to reach the server. Check your connection or server address.');
     });
 
     test('Invalid credentials returns 401 mapped message', () async {
@@ -459,13 +487,17 @@ void main() {
       expect(mockAuth.errorMessage, 'Incorrect login ID or password.');
     });
 
-    test('Forced password change flag creates user model with forcePasswordChange = true', () async {
+    test(
+        'Forced password change flag creates user model with forcePasswordChange = true',
+        () async {
       final mockAuth = MockAuthServiceForSecurity();
       final user = await mockAuth.loginStudent('FORCE_PASS', 'pass');
       expect(user?.forcePasswordChange, true);
     });
 
-    testWidgets('Student dashboard renders Mandatory Password Update banner when forcePasswordChange is true', (tester) async {
+    testWidgets(
+        'Student dashboard renders Mandatory Password Update banner when forcePasswordChange is true',
+        (tester) async {
       final user = UserModel(
         id: 1,
         username: 'FORCE_PASS',
@@ -507,11 +539,14 @@ void main() {
       );
 
       expect(find.text('Mandatory Password Update'), findsOneWidget);
-      expect(find.text('Administration has requested you set a new password.'), findsOneWidget);
+      expect(find.text('Administration has requested you set a new password.'),
+          findsOneWidget);
       expect(find.text('Update'), findsOneWidget);
     });
 
-    testWidgets('Faculty dashboard renders Mandatory Password Update banner when forcePasswordChange is true', (tester) async {
+    testWidgets(
+        'Faculty dashboard renders Mandatory Password Update banner when forcePasswordChange is true',
+        (tester) async {
       final user = UserModel(
         id: 2,
         username: 'FAC_FORCE_PASS',
@@ -543,7 +578,9 @@ void main() {
   });
 
   group('Faculty Attendance Session Lifecycle Tests', () {
-    testWidgets('Renders session roster, allows manual marking of Present, Absent, and OD with reason', (tester) async {
+    testWidgets(
+        'Renders session roster, allows manual marking of Present, Absent, and OD with reason',
+        (tester) async {
       final roster = [
         RosterStudentModel(
           studentId: 101,
@@ -590,7 +627,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mark OD: Bob Jones'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Representing College at Hackathon');
+      await tester.enterText(
+          find.byType(TextField), 'Representing College at Hackathon');
       await tester.tap(find.widgetWithText(ElevatedButton, 'Mark OD'));
       await tester.pumpAndSettle();
 
@@ -599,7 +637,9 @@ void main() {
       expect(mockFaculty.lastOdReason, 'Representing College at Hackathon');
     });
 
-    testWidgets('Complete Attendance Session opens confirmation dialog and completes session', (tester) async {
+    testWidgets(
+        'Complete Attendance Session opens confirmation dialog and completes session',
+        (tester) async {
       final mockFaculty = MockFacultyServiceForSecurity(
         activeSessionId: 88,
         roster: [],
@@ -630,7 +670,9 @@ void main() {
       expect(mockFaculty.completeSessionCalled, true);
     });
 
-    testWidgets('Class 1 attendance marking for student ABISHEK A (721025149002)', (tester) async {
+    testWidgets(
+        'Class 1 attendance marking for student ABISHEK A (721025149002)',
+        (tester) async {
       final roster = [
         RosterStudentModel(
           studentId: 2,

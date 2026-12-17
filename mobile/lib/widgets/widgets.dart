@@ -4,10 +4,14 @@ export 'common/app_card.dart';
 export 'common/app_buttons.dart';
 export 'common/app_inputs.dart';
 export 'common/state_views.dart';
+export 'common/server_unreachable_view.dart';
 export 'common/floating_navigation.dart';
 export 'common/go_on_brand.dart';
 export 'common/notification_bell_widget.dart';
 export 'common/notification_toast.dart';
+export 'common/app_version_text.dart';
+export 'common/web_push_permission_dialog.dart';
+export 'common/web_push_notification_card.dart';
 
 // Attendance Domain Widgets
 export 'attendance/attendance_gauge.dart';
@@ -37,4 +41,7 @@ export 'profile/edit_profile_sheet.dart';
 export 'timetable/weekly_matrix_timetable_view.dart';
 export 'timetable/timetable_session_pop_up.dart';
 
+// Update Domain Widgets
+export 'update/app_update_dialog.dart';
 
+export 'update/profile_update_card.dart';

@@ -5,6 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../config/api_config.dart';
 import '../storage/secure_storage.dart';
+import 'server_connectivity.dart';
+
+export 'server_connectivity.dart';
+
+const String kTemporarilyUnavailableMessage =
+    "We're temporarily unable to connect. Please try again shortly.";
 
 class ApiException implements Exception {
   final int statusCode;
@@ -17,7 +23,11 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  final http.Client _httpClient;
+  /// Global fallback handler when any service client receives a fatal 401 expiry/revocation.
+  static Function()? globalOnUnauthorized;
+
+  http.Client _httpClient;
+  final bool _hasCustomHttpClient;
   final SecureStorageService _secureStorage;
   Function()? onUnauthorized;
 
@@ -26,9 +36,29 @@ class ApiClient {
     SecureStorageService? secureStorage,
     this.onUnauthorized,
   })  : _httpClient = httpClient ?? http.Client(),
+        _hasCustomHttpClient = httpClient != null,
         _secureStorage = secureStorage ?? SecureStorageService();
 
+  void _recycleDefaultHttpClient() {
+    if (_hasCustomHttpClient) return;
+    try {
+      _httpClient.close();
+    } catch (_) {}
+    _httpClient = http.Client();
+  }
+
   Uri _buildUri(String path, [Map<String, String>? queryParams]) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      final Uri parsed = Uri.parse(path);
+      if (queryParams != null && queryParams.isNotEmpty) {
+        final Map<String, String> merged = {
+          ...parsed.queryParameters,
+          ...queryParams
+        };
+        return parsed.replace(queryParameters: merged);
+      }
+      return parsed;
+    }
     final String cleanPath = path.startsWith('/') ? path : '/$path';
     final String urlStr = '${ApiConfig.baseUrl}$cleanPath';
     final Uri baseUri = Uri.parse(urlStr);
@@ -40,66 +70,106 @@ class ApiClient {
 
   Future<String?> getAccessToken() => _secureStorage.getAccessToken();
 
-  Future<List<int>> getBytes(String path, {bool includeAuth = true}) async {
-    final uri = _buildUri(path);
-    final headers = await _getHeaders(includeAuth: includeAuth, isJson: false);
-    final response = await _httpClient.get(uri, headers: headers).timeout(const Duration(seconds: 30));
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return response.bodyBytes;
-    }
-    String errorMsg = 'Failed to download file (HTTP ${response.statusCode})';
-    try {
-      final body = jsonDecode(response.body);
-      if (body is Map && body.containsKey('detail')) {
-        final d = body['detail'];
-        if (d is String) {
-          errorMsg = d;
-        } else if (d is Map && d.containsKey('message')) {
-          errorMsg = d['message'].toString();
-        } else {
-          errorMsg = jsonEncode(d);
-        }
-      }
-    } catch (_) {}
-    throw ApiException(response.statusCode, errorMsg);
+  Future<ServerConnectionResult> checkBackendReachability({
+    String? customBaseUrl,
+    Duration timeout = const Duration(seconds: 4),
+  }) {
+    return ServerConnectivityService(client: _httpClient).checkConnectivity(
+      customBaseUrl: customBaseUrl,
+      timeout: timeout,
+    );
   }
 
-  Future<Map<String, String>> _getHeaders({bool includeAuth = true, bool isJson = true}) async {
+  Future<List<int>> getBytes(String path, {bool includeAuth = true}) async {
+    return _executeWithRetry(() async {
+      final uri = _buildUri(path);
+      final headers = await _getHeaders(includeAuth: includeAuth, isJson: false);
+      final response = await _httpClient
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes;
+      }
+      if (response.statusCode == 502 ||
+          response.statusCode == 503 ||
+          response.statusCode == 504) {
+        throw ApiException(response.statusCode, kTemporarilyUnavailableMessage);
+      }
+      String errorMsg = 'Unable to download file.';
+      try {
+        final body = jsonDecode(response.body);
+        if (body is Map && body.containsKey('detail')) {
+          final d = body['detail'];
+          if (d is String) {
+            errorMsg = d;
+          } else if (d is Map && d.containsKey('message')) {
+            errorMsg = d['message'].toString();
+          } else {
+            errorMsg = jsonEncode(d);
+          }
+        }
+      } catch (_) {}
+      throw ApiException(response.statusCode, errorMsg);
+    });
+  }
+
+  Future<Map<String, String>> _getHeaders(
+      {bool includeAuth = true, bool isJson = true}) async {
     final Map<String, String> headers = {};
     if (isJson) {
       headers['Content-Type'] = 'application/json';
       headers['Accept'] = 'application/json';
     }
+    headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    headers['Pragma'] = 'no-cache';
     if (includeAuth) {
       final token = await _secureStorage.getAccessToken();
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
+      } else {
+        throw ApiException(
+            0, 'Authentication credentials not loaded. Please try again.');
       }
     }
     return headers;
   }
 
-  dynamic _processResponse(http.Response response, {bool isAuthRequest = false}) {
+  dynamic _processResponse(http.Response response,
+      {bool isAuthRequest = false}) {
     if (response.statusCode == 401) {
-      if (!isAuthRequest && onUnauthorized != null) {
-        onUnauthorized!();
-      }
       String errorMsg = isAuthRequest
           ? 'Incorrect login ID or password.'
           : 'Your session has expired. Please sign in again.';
+      bool shouldTriggerUnauthorized = !isAuthRequest;
+
       try {
         final body = jsonDecode(response.body);
         if (body is Map && body.containsKey('detail')) {
           final detail = body['detail'].toString();
-          if (detail.toLowerCase().contains('credential') || detail.toLowerCase().contains('incorrect')) {
+          if (detail.contains('Authentication credentials were not provided') ||
+              detail.contains('Not authenticated')) {
+            errorMsg = 'Authentication credentials not provided. Please retry.';
+            shouldTriggerUnauthorized = false;
+          } else if (detail.toLowerCase().contains('credential') ||
+              detail.toLowerCase().contains('incorrect')) {
             errorMsg = 'Incorrect login ID or password.';
-          } else if (!isAuthRequest && (detail.contains('validate') || detail.contains('expired'))) {
+            shouldTriggerUnauthorized = false;
+          } else if (!isAuthRequest &&
+              (detail.contains('validate') ||
+                  detail.contains('expired') ||
+                  detail.contains('revoked'))) {
             errorMsg = 'Your session has expired. Please sign in again.';
+            shouldTriggerUnauthorized = true;
           } else if (detail.isNotEmpty) {
             errorMsg = detail;
           }
         }
       } catch (_) {}
+
+      if (shouldTriggerUnauthorized) {
+        final handler = onUnauthorized ?? globalOnUnauthorized;
+        handler?.call();
+      }
       throw ApiException(401, errorMsg);
     }
 
@@ -110,8 +180,10 @@ class ApiClient {
         if (body is Map && body.containsKey('detail')) {
           final detail = body['detail'].toString();
           if (detail.toLowerCase().contains('locked')) {
-            errorMsg = 'Your account is temporarily locked. Please try again later or contact Admin.';
-          } else if (detail.toLowerCase().contains('disabled') || detail.toLowerCase().contains('deactivated')) {
+            errorMsg =
+                'Your account is temporarily locked. Please try again later or contact Admin.';
+          } else if (detail.toLowerCase().contains('disabled') ||
+              detail.toLowerCase().contains('deactivated')) {
             errorMsg = 'Your account is disabled. Please contact Admin.';
           } else if (detail.isNotEmpty) {
             errorMsg = detail;
@@ -126,10 +198,24 @@ class ApiClient {
       return jsonDecode(response.body);
     }
 
-    String errorMsg = 'HTTP ${response.statusCode} error';
+    String errorMsg = kTemporarilyUnavailableMessage;
+    int effectiveStatus = response.statusCode;
+    if (response.statusCode == 408) {
+      errorMsg =
+          'Request timed out while waiting for the server. Please try again.';
+    } else if (response.statusCode < 500) {
+      errorMsg = 'Request could not be completed.';
+    }
     try {
       final body = jsonDecode(response.body);
-      if (body is Map && body.containsKey('detail')) {
+      if (body is Map &&
+          body['status'] == 'failure' &&
+          body['data'] is Map &&
+          (body['data'] as Map)['error_code'] == 'BAD_REQUEST') {
+        // Zoho Catalyst gateway proxy outage/transient rejection
+        effectiveStatus = 503;
+        errorMsg = kTemporarilyUnavailableMessage;
+      } else if (body is Map && body.containsKey('detail')) {
         final d = body['detail'];
         if (d is String) {
           errorMsg = d;
@@ -143,163 +229,216 @@ class ApiClient {
       }
     } catch (_) {}
 
-    throw ApiException(response.statusCode, errorMsg);
+    throw ApiException(effectiveStatus, errorMsg);
   }
 
-  static bool _isProbing = false;
+  /// Retries transient transport failures, TLS resets, and cold-start 502/503/504 responses
+  /// against the single configured backend endpoint with bounded backoff and socket recycling.
+  Future<T> _executeWithRetry<T>(Future<T> Function() call) async {
+    final List<Duration> retryDelays = _hasCustomHttpClient
+        ? const [
+            Duration(milliseconds: 250),
+            Duration(milliseconds: 750),
+          ]
+        : const [
+            Duration(milliseconds: 500),
+            Duration(milliseconds: 1200),
+            Duration(milliseconds: 2500),
+            Duration(seconds: 4),
+          ];
 
-  Future<bool> _tryFailover() async {
-    if (_isProbing) return false;
-    _isProbing = true;
-    try {
-      final current = ApiConfig.baseUrl;
-      for (final candidate in ApiConfig.candidateEndpoints) {
-        if (candidate == current) continue;
-        try {
-          final uri = Uri.parse('$candidate${ApiConfig.healthCheck}');
-          final res = await _httpClient.get(uri).timeout(const Duration(milliseconds: 1800));
-          if (res.statusCode == 200) {
-            ApiConfig.setBaseUrl(candidate);
-            return true;
-          }
-        } catch (_) {}
+    for (int attempt = 0; attempt <= retryDelays.length; attempt++) {
+      try {
+        return await call();
+      } on SocketException {
+        _recycleDefaultHttpClient();
+        if (attempt < retryDelays.length) {
+          await Future.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw ApiException(0, kTemporarilyUnavailableMessage);
+      } on TlsException {
+        _recycleDefaultHttpClient();
+        if (attempt < retryDelays.length) {
+          await Future.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw ApiException(0, kTemporarilyUnavailableMessage);
+      } on http.ClientException {
+        _recycleDefaultHttpClient();
+        if (attempt < retryDelays.length) {
+          await Future.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw ApiException(0, kTemporarilyUnavailableMessage);
+      } on TimeoutException {
+        _recycleDefaultHttpClient();
+        if (attempt < retryDelays.length) {
+          await Future.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw ApiException(0, kTemporarilyUnavailableMessage);
+      } on ApiException catch (e) {
+        final bool isTransientGateway = e.statusCode == 408 ||
+            e.statusCode == 429 ||
+            e.statusCode == 502 ||
+            e.statusCode == 503 ||
+            e.statusCode == 504;
+        if (isTransientGateway && attempt < retryDelays.length) {
+          _recycleDefaultHttpClient();
+          await Future.delayed(retryDelays[attempt]);
+          continue;
+        }
+        rethrow;
       }
-    } finally {
-      _isProbing = false;
     }
-    return false;
+    throw ApiException(0, kTemporarilyUnavailableMessage);
   }
 
-  Future<T> _executeWithFailover<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on SocketException {
-      if (await _tryFailover()) {
-        return await call();
-      }
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on http.ClientException {
-      if (await _tryFailover()) {
-        return await call();
-      }
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on TimeoutException {
-      if (await _tryFailover()) {
-        return await call();
-      }
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    }
-  }
-
-  Future<dynamic> get(String path, {Map<String, String>? queryParams, bool includeAuth = true}) async {
-    return _executeWithFailover(() async {
+  Future<dynamic> get(String path,
+      {Map<String, String>? queryParams,
+      bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    return _executeWithRetry(() async {
       final uri = _buildUri(path, queryParams);
       final headers = await _getHeaders(includeAuth: includeAuth);
-      final response = await _httpClient
-          .get(uri, headers: headers)
-          .timeout(const Duration(seconds: 15));
+      final response =
+          await _httpClient.get(uri, headers: headers).timeout(timeout);
       return _processResponse(response, isAuthRequest: !includeAuth);
     });
   }
 
-  Future<dynamic> post(String path, {dynamic body, bool includeAuth = true}) async {
-    return _executeWithFailover(() async {
+  Future<dynamic> post(String path,
+      {dynamic body,
+      bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    return _executeWithRetry(() async {
       final uri = _buildUri(path);
       final headers = await _getHeaders(includeAuth: includeAuth);
       final String? jsonBody = body != null ? jsonEncode(body) : null;
       final response = await _httpClient
           .post(uri, headers: headers, body: jsonBody)
-          .timeout(const Duration(seconds: 15));
+          .timeout(timeout);
       return _processResponse(response, isAuthRequest: !includeAuth);
     });
   }
 
-  Future<dynamic> put(String path, {dynamic body, bool includeAuth = true}) async {
-    return _executeWithFailover(() async {
+  Future<dynamic> put(String path,
+      {dynamic body,
+      bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    return _executeWithRetry(() async {
       final uri = _buildUri(path);
       final headers = await _getHeaders(includeAuth: includeAuth);
       final String? jsonBody = body != null ? jsonEncode(body) : null;
       final response = await _httpClient
           .put(uri, headers: headers, body: jsonBody)
-          .timeout(const Duration(seconds: 15));
+          .timeout(timeout);
       return _processResponse(response, isAuthRequest: !includeAuth);
     });
   }
 
-  Future<dynamic> patch(String path, {dynamic body, bool includeAuth = true}) async {
-    return _executeWithFailover(() async {
+  Future<dynamic> patch(String path,
+      {dynamic body,
+      bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    return _executeWithRetry(() async {
       final uri = _buildUri(path);
       final headers = await _getHeaders(includeAuth: includeAuth);
       final String? jsonBody = body != null ? jsonEncode(body) : null;
       final response = await _httpClient
           .patch(uri, headers: headers, body: jsonBody)
-          .timeout(const Duration(seconds: 15));
+          .timeout(timeout);
       return _processResponse(response, isAuthRequest: !includeAuth);
     });
   }
 
-  Future<dynamic> delete(String path, {bool includeAuth = true}) async {
-    return _executeWithFailover(() async {
+  Future<dynamic> delete(String path,
+      {bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    return _executeWithRetry(() async {
       final uri = _buildUri(path);
       final headers = await _getHeaders(includeAuth: includeAuth);
-      final response = await _httpClient
-          .delete(uri, headers: headers)
-          .timeout(const Duration(seconds: 15));
+      final response =
+          await _httpClient.delete(uri, headers: headers).timeout(timeout);
       return _processResponse(response, isAuthRequest: !includeAuth);
     });
   }
 
-  /// Multipart upload for future camera / group photo images
+  MediaType _resolveImageMediaType(String pathOrName) {
+    final lower = pathOrName.toLowerCase();
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
+  }
+
+  Future<dynamic> _sendMultipartWithRetry(
+    Future<http.MultipartRequest> Function() buildRequest, {
+    required bool includeAuth,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    try {
+      return await _executeWithRetry(() async {
+        final request = await buildRequest();
+        final streamedResponse = await _httpClient.send(request).timeout(timeout);
+        final response =
+            await http.Response.fromStream(streamedResponse).timeout(timeout);
+        return _processResponse(response, isAuthRequest: !includeAuth);
+      });
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(0, kTemporarilyUnavailableMessage);
+    }
+  }
+
+  Future<http.MultipartRequest> _createMultipartRequest(
+    String path, {
+    Map<String, String>? fields,
+    required bool includeAuth,
+  }) async {
+    final uri = _buildUri(path);
+    final request = http.MultipartRequest('POST', uri);
+    request.headers['Accept'] = 'application/json';
+    if (includeAuth) {
+      final token = await _secureStorage.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      } else {
+        throw ApiException(
+            0, 'Authentication credentials not loaded. Please try again.');
+      }
+    }
+    if (fields != null) {
+      request.fields.addAll(fields);
+    }
+    return request;
+  }
+
+  /// Multipart upload for camera / group photo images
   Future<dynamic> multipartPost(
     String path, {
     required String fileField,
     required File file,
     Map<String, String>? fields,
     bool includeAuth = true,
-  }) async {
-    try {
-      final uri = _buildUri(path);
-      final request = http.MultipartRequest('POST', uri);
-      if (includeAuth) {
-        final token = await _secureStorage.getAccessToken();
-        if (token != null && token.isNotEmpty) {
-          request.headers['Authorization'] = 'Bearer $token';
-        }
-      }
-      if (fields != null) {
-        request.fields.addAll(fields);
-      }
-
-      // Explicitly set media type for image files
-      MediaType? mediaType;
-      final pathLower = file.path.toLowerCase();
-      if (pathLower.endsWith('.png')) {
-        mediaType = MediaType('image', 'png');
-      } else if (pathLower.endsWith('.webp')) {
-        mediaType = MediaType('image', 'webp');
-      } else {
-        mediaType = MediaType('image', 'jpeg');
-      }
-
-      request.files.add(await http.MultipartFile.fromPath(
-        fileField,
-        file.path,
-        contentType: mediaType,
-      ));
-
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
-      final response = await http.Response.fromStream(streamedResponse);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    } on SocketException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on http.ClientException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on TimeoutException {
-      throw ApiException(0, 'Server request timed out. Please check server responsiveness.');
-    } catch (e) {
-      if (e is ApiException) rethrow;
-      throw ApiException(0, 'Unexpected error during upload: $e');
-    }
+  }) {
+    return _sendMultipartWithRetry(
+      () async {
+        final request = await _createMultipartRequest(
+          path,
+          fields: fields,
+          includeAuth: includeAuth,
+        );
+        request.files.add(await http.MultipartFile.fromPath(
+          fileField,
+          file.path,
+          contentType: _resolveImageMediaType(file.path),
+        ));
+        return request;
+      },
+      includeAuth: includeAuth,
+    );
   }
 
   /// Platform-safe multipart upload using raw bytes (works on Web, Android, iOS, Desktop)
@@ -310,50 +449,24 @@ class ApiClient {
     required String filename,
     Map<String, String>? fields,
     bool includeAuth = true,
-  }) async {
-    try {
-      final uri = _buildUri(path);
-      final request = http.MultipartRequest('POST', uri);
-      if (includeAuth) {
-        final token = await _secureStorage.getAccessToken();
-        if (token != null && token.isNotEmpty) {
-          request.headers['Authorization'] = 'Bearer $token';
-        }
-      }
-      if (fields != null) {
-        request.fields.addAll(fields);
-      }
-
-      MediaType? mediaType;
-      final nameLower = filename.toLowerCase();
-      if (nameLower.endsWith('.png')) {
-        mediaType = MediaType('image', 'png');
-      } else if (nameLower.endsWith('.webp')) {
-        mediaType = MediaType('image', 'webp');
-      } else {
-        mediaType = MediaType('image', 'jpeg');
-      }
-
-      request.files.add(http.MultipartFile.fromBytes(
-        fileField,
-        bytes,
-        filename: filename,
-        contentType: mediaType,
-      ));
-
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
-      final response = await http.Response.fromStream(streamedResponse);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    } on SocketException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on http.ClientException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on TimeoutException {
-      throw ApiException(0, 'Server request timed out. Please check server responsiveness.');
-    } catch (e) {
-      if (e is ApiException) rethrow;
-      throw ApiException(0, 'Unexpected error during upload: $e');
-    }
+  }) {
+    return _sendMultipartWithRetry(
+      () async {
+        final request = await _createMultipartRequest(
+          path,
+          fields: fields,
+          includeAuth: includeAuth,
+        );
+        request.files.add(http.MultipartFile.fromBytes(
+          fileField,
+          bytes,
+          filename: filename,
+          contentType: _resolveImageMediaType(filename),
+        ));
+        return request;
+      },
+      includeAuth: includeAuth,
+    );
   }
 
   /// Platform-safe multipart upload for multiple files using raw bytes
@@ -363,52 +476,26 @@ class ApiClient {
     required List<({String filename, List<int> bytes})> files,
     Map<String, String>? fields,
     bool includeAuth = true,
-  }) async {
-    try {
-      final uri = _buildUri(path);
-      final request = http.MultipartRequest('POST', uri);
-      if (includeAuth) {
-        final token = await _secureStorage.getAccessToken();
-        if (token != null && token.isNotEmpty) {
-          request.headers['Authorization'] = 'Bearer $token';
+  }) {
+    return _sendMultipartWithRetry(
+      () async {
+        final request = await _createMultipartRequest(
+          path,
+          fields: fields,
+          includeAuth: includeAuth,
+        );
+        for (final f in files) {
+          request.files.add(http.MultipartFile.fromBytes(
+            fileField,
+            f.bytes,
+            filename: f.filename,
+            contentType: _resolveImageMediaType(f.filename),
+          ));
         }
-      }
-      if (fields != null) {
-        request.fields.addAll(fields);
-      }
-
-      for (var f in files) {
-        MediaType? mediaType;
-        final nameLower = f.filename.toLowerCase();
-        if (nameLower.endsWith('.png')) {
-          mediaType = MediaType('image', 'png');
-        } else if (nameLower.endsWith('.webp')) {
-          mediaType = MediaType('image', 'webp');
-        } else {
-          mediaType = MediaType('image', 'jpeg');
-        }
-
-        request.files.add(http.MultipartFile.fromBytes(
-          fileField,
-          f.bytes,
-          filename: f.filename,
-          contentType: mediaType,
-        ));
-      }
-
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 60));
-      final response = await http.Response.fromStream(streamedResponse);
-      return _processResponse(response, isAuthRequest: !includeAuth);
-    } on SocketException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on http.ClientException {
-      throw ApiException(0, 'Unable to reach the server. Check your connection or server address.');
-    } on TimeoutException {
-      throw ApiException(0, 'Server request timed out. Please check server responsiveness.');
-    } catch (e) {
-      if (e is ApiException) rethrow;
-      throw ApiException(0, 'Unexpected error during upload: $e');
-    }
+        return request;
+      },
+      includeAuth: includeAuth,
+      timeout: const Duration(seconds: 90),
+    );
   }
 }
-

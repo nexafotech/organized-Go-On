@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -8,9 +8,15 @@ import '../../core/theme/app_tokens.dart';
 import '../../models/admin_biometric_model.dart';
 import '../../services/admin_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
+import '../../services/sync_service.dart';
 import '../../widgets/widgets.dart';
 import '../../auth/screens/login_screen.dart';
 import 'admin_notification_screen.dart';
+import 'admin_class_advisor_screen.dart';
+import '../../widgets/holiday/holiday_management_sheet.dart';
+import '../../core/network/api_client.dart';
+import '../../core/utils/file_saver.dart';
 
 class AdminStudentFaceScreen extends StatefulWidget {
   const AdminStudentFaceScreen({Key? key}) : super(key: key);
@@ -30,13 +36,104 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final adminService = Provider.of<AdminService>(context, listen: false);
+      try {
+        Provider.of<SyncService>(context, listen: false).start(
+          authService: authService,
+          adminService: adminService,
+          notificationService:
+              Provider.of<NotificationService>(context, listen: false),
+        );
+      } catch (_) {}
+      try {
+        final notifService =
+            Provider.of<NotificationService>(context, listen: false);
+        notifService.requestNotificationPermissions().then((_) {
+          if (mounted && authService.currentUser != null) {
+            notifService.registerTokenWithBackend(ApiClient(),
+                user: authService.currentUser);
+          }
+        });
+        notifService.startInAppPolling(ApiClient());
+        notifService.refreshUnreadCount(ApiClient());
+      } catch (_) {}
+      if (kIsWeb) {
+        Future.delayed(const Duration(milliseconds: 1200), () {
+          if (mounted) WebPushPermissionDialog.showIfNeeded(context);
+        });
+      }
     });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    NotificationService().stopInAppPolling();
     super.dispose();
+  }
+
+  
+  Future<void> _exportBiometrics(String format) async {
+    final scaffold = ScaffoldMessenger.of(context);
+    scaffold.showSnackBar(
+      SnackBar(
+        content: Text('Generating ${format.toUpperCase()} export...'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+
+    try {
+      final apiClient = ApiClient();
+      final search = _searchController.text.trim();
+      final params = <String, String>{};
+      if (search.isNotEmpty) params['search'] = search;
+      if (_filterState == 'ENROLLED') params['status'] = 'true';
+      if (_filterState == 'PENDING') params['status'] = 'false';
+
+      final queryStr = params.entries
+          .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
+          .join('&');
+      final path =
+          '/admin/export/biometrics/$format${queryStr.isNotEmpty ? '?$queryStr' : ''}';
+
+      final bytes = await apiClient.getBytes(path);
+      if (bytes.isEmpty) {
+        throw Exception('Received empty export file from server');
+      }
+
+      final ext = format == 'excel' ? 'xlsx' : 'pdf';
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'go_on_biometrics_$timestamp.$ext';
+      final mimeType = format == 'excel'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/pdf';
+
+      final result = await saveFile(bytes, fileName, mimeType: mimeType);
+      if (result.success) {
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text('File downloaded: ${result.destinationDisplay}'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+      } else {
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text(
+                'Export failed: ${result.errorMessage ?? "Could not save file"}'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    } catch (e) {
+      scaffold.showSnackBar(
+        SnackBar(
+          content: Text('Export failed: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 
   Future<void> _loadData() async {
@@ -45,7 +142,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
       adminService.fetchSummary(),
       adminService.fetchStudents(
         search: _searchController.text.trim(),
-        enrolledOnly: _filterState == 'ALL' ? null : (_filterState == 'ENROLLED'),
+        enrolledOnly:
+            _filterState == 'ALL' ? null : (_filterState == 'ENROLLED'),
       ),
     ]);
   }
@@ -83,7 +181,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
         ),
         title: Text(
           'Confirm Sign Out',
-          style: typography.titleLarge.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+          style: typography.titleLarge
+              .copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'Are you sure you want to sign out of the Admin Terminal?',
@@ -92,7 +191,9 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancel', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+            child: Text('Cancel',
+                style: typography.labelLarge
+                    .copyWith(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -102,8 +203,9 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
-              final authService = Provider.of<AuthService>(context, listen: false);
-              await authService.restoreSession();
+              final authService =
+                  Provider.of<AuthService>(context, listen: false);
+              await authService.logout();
               if (!mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -170,7 +272,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
     });
   }
 
-  Future<void> _pickAndUploadPhotos(AdminStudentBioModel student, {required bool isReplace}) async {
+  Future<void> _pickAndUploadPhotos(AdminStudentBioModel student,
+      {required bool isReplace}) async {
     final colors = context.colors;
     try {
       final List<XFile> pickedList = await _picker.pickMultiImage(
@@ -203,7 +306,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(adminService.errorMessage ?? 'Multi-photo enrollment failed'),
+            content: Text(
+                adminService.errorMessage ?? 'Multi-photo enrollment failed'),
             backgroundColor: colors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -240,7 +344,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             Expanded(
               child: Text(
                 'Replace All Dataset Photos',
-                style: typography.titleLarge.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                style: typography.titleLarge.copyWith(
+                    color: colors.textPrimary, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -251,7 +356,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
           children: [
             Text(
               'Replace canonical face photo dataset for:',
-              style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+              style:
+                  typography.bodyMedium.copyWith(color: colors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -266,11 +372,13 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                 children: [
                   Text(
                     student.fullName,
-                    style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                    style: typography.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textPrimary),
                   ),
                   Text(
                     'Roll No: ${student.rollNumber}',
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: typography.bodySmall
+                        .copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -278,19 +386,22 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             const SizedBox(height: AppSpacing.md),
             Text(
               'All current photos in data/student_faces/${student.rollNumber}/ and database face templates will be replaced with your new selection.',
-              style: typography.bodySmall.copyWith(color: colors.error, fontWeight: FontWeight.w600),
+              style: typography.bodySmall
+                  .copyWith(color: colors.error, fontWeight: FontWeight.w600),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+            child: Text('Cancel',
+                style: typography.labelLarge
+                    .copyWith(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.warning,
-              foregroundColor: Colors.white,
+              foregroundColor: colors.onWarning,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -327,7 +438,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             Expanded(
               child: Text(
                 'Replace Face Enrollment',
-                style: typography.titleLarge.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                style: typography.titleLarge.copyWith(
+                    color: colors.textPrimary, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -338,7 +450,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
           children: [
             Text(
               'Replace existing face enrollment for:',
-              style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+              style:
+                  typography.bodyMedium.copyWith(color: colors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -353,16 +466,19 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                 children: [
                   Text(
                     student.fullName,
-                    style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                    style: typography.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textPrimary),
                   ),
                   Text(
                     'Roll No: ${student.rollNumber}',
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: typography.bodySmall
+                        .copyWith(color: colors.textSecondary),
                   ),
                   if (student.className != null)
                     Text(
                       'Class: ${student.className}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textSecondary),
                     ),
                 ],
               ),
@@ -377,12 +493,14 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+            child: Text('Cancel',
+                style: typography.labelLarge
+                    .copyWith(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: colors.onAccent,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -416,7 +534,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             Expanded(
               child: Text(
                 'Remove Face Enrollment',
-                style: typography.titleLarge.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                style: typography.titleLarge.copyWith(
+                    color: colors.textPrimary, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -427,7 +546,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
           children: [
             Text(
               'Remove face enrollment for:',
-              style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+              style:
+                  typography.bodyMedium.copyWith(color: colors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
@@ -442,11 +562,13 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                 children: [
                   Text(
                     student.fullName,
-                    style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                    style: typography.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold, color: colors.textPrimary),
                   ),
                   Text(
                     'Roll No: ${student.rollNumber}',
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: typography.bodySmall
+                        .copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -454,14 +576,17 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             const SizedBox(height: AppSpacing.md),
             Text(
               'This will make the student unavailable for face recognition until another face is enrolled.',
-              style: typography.bodySmall.copyWith(color: colors.error, fontWeight: FontWeight.w600),
+              style: typography.bodySmall
+                  .copyWith(color: colors.error, fontWeight: FontWeight.w600),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+            child: Text('Cancel',
+                style: typography.labelLarge
+                    .copyWith(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -491,7 +616,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(adminService.errorMessage ?? 'Failed to remove face enrollment'),
+            content: Text(adminService.errorMessage ??
+                'Failed to remove face enrollment'),
             backgroundColor: colors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -500,7 +626,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
     }
   }
 
-  Future<void> _startEnrollmentFlow(AdminStudentBioModel student, {required bool isReplace}) async {
+  Future<void> _startEnrollmentFlow(AdminStudentBioModel student,
+      {required bool isReplace}) async {
     final colors = context.colors;
 
     // 1. Choose Image Source (Camera or Gallery)
@@ -565,10 +692,13 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
     final colors = context.colors;
     final typography = context.typography;
     final adminService = context.watch<AdminService>();
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmall = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
+        toolbarHeight: 64,
         backgroundColor: colors.hero,
         elevation: 0,
         title: Row(
@@ -579,16 +709,27 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Admin Face Management',
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.titleMedium.copyWith(color: colors.onHero, fontWeight: FontWeight.bold),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Admin Face Management',
+                      maxLines: 1,
+                      style: typography.titleMedium.copyWith(
+                          color: colors.onHero, fontWeight: FontWeight.bold),
+                    ),
                   ),
-                  Text(
-                    'Institutional Biometric Control',
-                    overflow: TextOverflow.ellipsis,
-                    style: typography.caption.copyWith(color: colors.onHeroSecondary, fontSize: 11),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Institutional Biometric Control',
+                      maxLines: 1,
+                      style: typography.caption
+                          .copyWith(color: colors.onHeroSecondary, fontSize: 10.5),
+                    ),
                   ),
                 ],
               ),
@@ -596,19 +737,41 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.folder_shared_rounded),
-            color: colors.onHero,
-            tooltip: 'Folder Face Enrollment',
-            onPressed: _openFolderEnrollmentDialog,
-          ),
+          if (!isSmall) ...[
+            IconButton(
+              key: const ValueKey('admin_holidays_appbar_button'),
+              icon: const Icon(Icons.event_available_rounded),
+              color: colors.onHero,
+              tooltip: 'Holiday Management',
+              onPressed: () => HolidayManagementSheet.show(context),
+            ),
+            IconButton(
+              icon: const Icon(Icons.folder_shared_rounded),
+              color: colors.onHero,
+              tooltip: 'Folder Face Enrollment',
+              onPressed: _openFolderEnrollmentDialog,
+            ),
+            IconButton(
+              icon: const Icon(Icons.assignment_ind_rounded),
+              color: colors.onHero,
+              tooltip: 'Class Advisor Assignment',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AdminClassAdvisorScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
           IconButton(
             icon: const Icon(Icons.notifications_active_rounded),
             color: colors.onHero,
             tooltip: 'Push Notifications & Reminders',
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AdminNotificationScreen()),
+                MaterialPageRoute(
+                    builder: (_) => const AdminNotificationScreen()),
               );
             },
           ),
@@ -618,12 +781,129 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
             tooltip: 'Refresh',
             onPressed: _loadData,
           ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            color: colors.onHero,
-            tooltip: 'Sign Out',
-            onPressed: _confirmSignOut,
-          ),
+          if (isSmall)
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert_rounded, color: colors.onHero),
+              tooltip: 'More Admin Options',
+              color: colors.surfaceElevated,
+              onSelected: (val) {
+                if (val == 'holidays') {
+                  HolidayManagementSheet.show(context);
+                } else if (val == 'folder') {
+                  _openFolderEnrollmentDialog();
+                } else if (val == 'advisor') {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const AdminClassAdvisorScreen()),
+                  );
+                } else if (val == 'export_pdf') {
+                  _exportBiometrics('pdf');
+                } else if (val == 'export_excel') {
+                  _exportBiometrics('excel');
+                } else if (val == 'logout') {
+                  _confirmSignOut();
+                }
+              },
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'holidays',
+                  child: Row(
+                    children: [
+                      Icon(Icons.event_available_rounded, size: 18, color: colors.textPrimary),
+                      const SizedBox(width: 10),
+                      Text('Holiday Management', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'folder',
+                  child: Row(
+                    children: [
+                      Icon(Icons.folder_shared_rounded, size: 18, color: colors.textPrimary),
+                      const SizedBox(width: 10),
+                      Text('Folder Face Enrollment', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'advisor',
+                  child: Row(
+                    children: [
+                      Icon(Icons.assignment_ind_rounded, size: 18, color: colors.textPrimary),
+                      const SizedBox(width: 10),
+                      Text('Class Advisor Assignment', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'export_pdf',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.picture_as_pdf_outlined, color: Colors.redAccent, size: 18),
+                      const SizedBox(width: 10),
+                      Text('Export PDF', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'export_excel',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.table_chart_outlined, color: Colors.green, size: 18),
+                      const SizedBox(width: 10),
+                      Text('Export Excel (.xlsx)', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'logout',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 18),
+                      const SizedBox(width: 10),
+                      Text('Sign Out', style: typography.bodyMedium.copyWith(color: Colors.redAccent)),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            PopupMenuButton<String>(
+              icon: Icon(Icons.file_download_outlined, color: colors.onHero),
+              tooltip: 'Export Registry',
+              onSelected: (format) => _exportBiometrics(format),
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'pdf',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.picture_as_pdf_outlined, color: Colors.redAccent, size: 20),
+                      const SizedBox(width: 8),
+                      Text('Export PDF', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'excel',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.table_chart_outlined, color: Colors.green, size: 20),
+                      const SizedBox(width: 8),
+                      Text('Export Excel (.xlsx)', style: typography.bodyMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout_rounded),
+              color: colors.onHero,
+              tooltip: 'Sign Out',
+              onPressed: _confirmSignOut,
+            ),
+          ],
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
@@ -632,7 +912,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
           children: [
             // 1. OVERVIEW HERO CARD
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.sm),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.sm),
               child: GlassCard(
                 variant: GlassCardVariant.hero,
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -670,22 +951,27 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                               ),
                               Text(
                                 'Single source of truth face enrollment',
-                                style: typography.caption.copyWith(color: colors.onHeroSecondary),
+                                style: typography.caption
+                                    .copyWith(color: colors.onHeroSecondary),
                               ),
                             ],
                           ),
                         ),
                         if (adminService.overview != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: colors.surfaceMuted.withValues(alpha: 0.15),
+                              color:
+                                  colors.surfaceMuted.withValues(alpha: 0.15),
                               borderRadius: AppRadius.pillBorder,
-                              border: Border.all(color: colors.accent.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color: colors.accent.withValues(alpha: 0.3)),
                             ),
                             child: Text(
                               '${adminService.overview!.modelName} (${adminService.overview!.dimension}-d)',
-                              style: typography.caption.copyWith(color: colors.accentOnHero, fontSize: 10),
+                              style: typography.caption.copyWith(
+                                  color: colors.accentOnHero, fontSize: 10),
                             ),
                           ),
                       ],
@@ -696,23 +982,32 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                       children: [
                         _buildQuickStat(
                           label: 'Total Students',
-                          value: '${adminService.overview?.totalStudents ?? adminService.students.length}',
+                          value:
+                              '${adminService.overview?.totalStudents ?? adminService.students.length}',
                           color: colors.onHero,
                           colors: colors,
                           typography: typography,
                         ),
-                        Container(width: 1, height: 28, color: colors.glassBorderStrong),
+                        Container(
+                            width: 1,
+                            height: 28,
+                            color: colors.glassBorderStrong),
                         _buildQuickStat(
                           label: 'Enrolled',
-                          value: '${adminService.overview?.enrolledCount ?? adminService.students.where((s) => s.enrolled).length}',
+                          value:
+                              '${adminService.overview?.enrolledCount ?? adminService.students.where((s) => s.enrolled).length}',
                           color: colors.success,
                           colors: colors,
                           typography: typography,
                         ),
-                        Container(width: 1, height: 28, color: colors.glassBorderStrong),
+                        Container(
+                            width: 1,
+                            height: 28,
+                            color: colors.glassBorderStrong),
                         _buildQuickStat(
                           label: 'Pending',
-                          value: '${adminService.overview?.pendingCount ?? adminService.students.where((s) => !s.enrolled).length}',
+                          value:
+                              '${adminService.overview?.pendingCount ?? adminService.students.where((s) => !s.enrolled).length}',
                           color: colors.warning,
                           colors: colors,
                           typography: typography,
@@ -726,13 +1021,16 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
 
             // FOLDER ENROLLMENT QUICK ACTION
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: AppSpacing.xs),
               child: GlassCard(
                 variant: GlassCardVariant.elevated,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                 child: Row(
                   children: [
-                    Icon(Icons.folder_shared_rounded, color: colors.accent, size: 22),
+                    Icon(Icons.folder_shared_rounded,
+                        color: colors.accent, size: 22),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Column(
@@ -740,11 +1038,14 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                         children: [
                           Text(
                             'Folder Face Enrollment',
-                            style: typography.bodyMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                            style: typography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary),
                           ),
                           Text(
                             'Enroll complete folder (Identity = Register No)',
-                            style: typography.caption.copyWith(color: colors.textSecondary, fontSize: 11),
+                            style: typography.caption.copyWith(
+                                color: colors.textSecondary, fontSize: 11),
                           ),
                         ],
                       ),
@@ -753,12 +1054,75 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.primary,
                         foregroundColor: colors.onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
                       ),
-                      icon: const Icon(Icons.drive_folder_upload_rounded, size: 16),
-                      label: const Text('Batch Enroll', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.drive_folder_upload_rounded,
+                          size: 16),
+                      label: const Text('Batch Enroll',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                       onPressed: _openFolderEnrollmentDialog,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // CLASS ADVISOR ASSIGNMENT QUICK ACTION
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+              child: GlassCard(
+                variant: GlassCardVariant.elevated,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Icon(Icons.assignment_ind_rounded,
+                        color: colors.primary, size: 22),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Class Advisor Assignment',
+                            style: typography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary),
+                          ),
+                          Text(
+                            'Assign & manage faculty advisors for classes',
+                            style: typography.caption.copyWith(
+                                color: colors.textSecondary, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colors.accent,
+                        foregroundColor: colors.onAccent,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
+                      ),
+                      icon: const Icon(Icons.manage_accounts_rounded,
+                          size: 16),
+                      label: const Text('Manage',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AdminClassAdvisorScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -767,17 +1131,21 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
 
             // 2. SEARCH & FILTER BAR
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: AppSpacing.xs),
               child: Column(
                 children: [
                   TextField(
                     controller: _searchController,
                     onChanged: _onSearchChanged,
-                    style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                    style: typography.bodyMedium
+                        .copyWith(color: colors.textPrimary),
                     decoration: InputDecoration(
                       hintText: 'Search student name or roll number...',
-                      hintStyle: typography.bodyMedium.copyWith(color: colors.textMuted),
-                      prefixIcon: Icon(Icons.search_rounded, color: colors.textMuted),
+                      hintStyle: typography.bodyMedium
+                          .copyWith(color: colors.textMuted),
+                      prefixIcon:
+                          Icon(Icons.search_rounded, color: colors.textMuted),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear_rounded),
@@ -790,7 +1158,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                           : null,
                       filled: true,
                       fillColor: colors.surfaceElevated,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: AppRadius.cardBorder,
                         borderSide: BorderSide(color: colors.glassBorder),
@@ -801,7 +1170,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: AppRadius.cardBorder,
-                        borderSide: BorderSide(color: colors.accent, width: 1.5),
+                        borderSide:
+                            BorderSide(color: colors.accent, width: 1.5),
                       ),
                     ),
                   ),
@@ -809,11 +1179,14 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                   // Filter Chips
                   Row(
                     children: [
-                      _buildFilterChip('ALL', 'All Students', colors, typography),
+                      _buildFilterChip(
+                          'ALL', 'All Students', colors, typography),
                       const SizedBox(width: AppSpacing.xs),
-                      _buildFilterChip('ENROLLED', 'Enrolled Only', colors, typography),
+                      _buildFilterChip(
+                          'ENROLLED', 'Enrolled Only', colors, typography),
                       const SizedBox(width: AppSpacing.xs),
-                      _buildFilterChip('PENDING', 'Pending Only', colors, typography),
+                      _buildFilterChip(
+                          'PENDING', 'Pending Only', colors, typography),
                     ],
                   ),
                 ],
@@ -826,7 +1199,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                   ? Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(colors.accent),
                       ),
                     )
                   : adminService.students.isEmpty
@@ -834,11 +1208,13 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.person_search_rounded, size: 48, color: colors.textMuted),
+                              Icon(Icons.person_search_rounded,
+                                  size: 48, color: colors.textMuted),
                               const SizedBox(height: AppSpacing.sm),
                               Text(
                                 'No matching student records found',
-                                style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                                style: typography.bodyMedium
+                                    .copyWith(color: colors.textSecondary),
                               ),
                             ],
                           ),
@@ -847,7 +1223,8 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
                           onRefresh: _loadData,
                           color: colors.accent,
                           child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xl),
+                            padding: const EdgeInsets.fromLTRB(AppSpacing.md,
+                                AppSpacing.xs, AppSpacing.md, AppSpacing.xl),
                             itemCount: adminService.students.length,
                             itemBuilder: (ctx, index) {
                               final student = adminService.students[index];
@@ -877,19 +1254,22 @@ class _AdminStudentFaceScreenState extends State<AdminStudentFaceScreen> {
         children: [
           Text(
             value,
-            style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: color),
+            style: typography.titleMedium
+                .copyWith(fontWeight: FontWeight.bold, color: color),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: typography.caption.copyWith(color: colors.onHeroSecondary, fontSize: 10),
+            style: typography.caption
+                .copyWith(color: colors.onHeroSecondary, fontSize: 10),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterChip(String key, String label, AppColors colors, AppTypography typography) {
+  Widget _buildFilterChip(
+      String key, String label, AppColors colors, AppTypography typography) {
     final isSelected = _filterState == key;
     return GestureDetector(
       onTap: () => _setFilter(key),
@@ -948,66 +1328,111 @@ class _StudentBioCard extends StatelessWidget {
               boxShadow: AppElevation.e1,
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Initials Avatar
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: student.enrolled
-                      ? colors.success.withValues(alpha: 0.15)
-                      : colors.warning.withValues(alpha: 0.15),
-                  child: Text(
-                    student.fullName.isNotEmpty ? student.fullName[0] : 'S',
-                    style: typography.titleMedium.copyWith(
-                      fontSize: 14,
-                      color: student.enrolled ? colors.success : colors.warning,
-                      fontWeight: FontWeight.bold,
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: student.enrolled
+                        ? colors.success.withValues(alpha: 0.15)
+                        : colors.warning.withValues(alpha: 0.15),
+                    child: Text(
+                      student.fullName.isNotEmpty ? student.fullName[0] : 'S',
+                      style: typography.titleMedium.copyWith(
+                        fontSize: 14,
+                        color: student.enrolled ? colors.success : colors.warning,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                // Student info
+                // Main content: Roll number + Status Pill on top row, Full Name on 2nd row, Class Name on 3rd row
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text(
-                            student.rollNumber,
-                            style: typography.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
+                          Expanded(
+                            child: Text(
+                              student.rollNumber,
+                              style: typography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.xs),
-                          if (student.className != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.surfaceMuted,
-                                borderRadius: AppRadius.pillBorder,
-                              ),
-                              child: Text(
-                                student.className!,
-                                style: typography.caption.copyWith(color: colors.textMuted, fontSize: 10),
-                              ),
-                            ),
+                          const SizedBox(width: 6),
+                          _buildStatusPill(colors, typography),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         student.fullName,
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: typography.bodySmall.copyWith(
+                          color: colors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (student.className != null &&
+                          student.className!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceMuted,
+                            borderRadius: AppRadius.pillBorder,
+                            border: Border.all(
+                              color: colors.glassBorderStrong
+                                  .withValues(alpha: 0.5),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.school_outlined,
+                                  size: 11, color: colors.textMuted),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  student.className!,
+                                  style: typography.caption.copyWith(
+                                    color: colors.textMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                // Status Badge
-                _buildStatusPill(colors, typography),
-                const SizedBox(width: AppSpacing.xs),
-                Icon(Icons.chevron_right_rounded, color: colors.textMuted, size: 20),
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: colors.textMuted,
+                    size: 20,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1032,7 +1457,10 @@ class _StudentBioCard extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               'ENROLLED',
-              style: typography.caption.copyWith(color: colors.success, fontWeight: FontWeight.bold, fontSize: 10),
+              style: typography.caption.copyWith(
+                  color: colors.success,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 10),
             ),
           ],
         ),
@@ -1052,7 +1480,10 @@ class _StudentBioCard extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               'NOT ENROLLED',
-              style: typography.caption.copyWith(color: colors.warning, fontWeight: FontWeight.bold, fontSize: 10),
+              style: typography.caption.copyWith(
+                  color: colors.warning,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 10),
             ),
           ],
         ),
@@ -1092,7 +1523,8 @@ class _StudentDetailsSheet extends StatelessWidget {
     final detail = adminService.selectedStudentDetail;
 
     final bool isEnrolled = detail?.enrolled ?? initialStudent.enrolled;
-    final int templateCount = detail?.templateCount ?? initialStudent.templateCount;
+    final int templateCount =
+        detail?.templateCount ?? initialStudent.templateCount;
 
     return Container(
       decoration: BoxDecoration(
@@ -1101,7 +1533,8 @@ class _StudentDetailsSheet extends StatelessWidget {
         border: Border.all(color: colors.glassBorderStrong),
         boxShadow: AppElevation.e3,
       ),
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xl),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1128,7 +1561,9 @@ class _StudentDetailsSheet extends StatelessWidget {
                     ? colors.success.withValues(alpha: 0.15)
                     : colors.warning.withValues(alpha: 0.15),
                 child: Text(
-                  initialStudent.fullName.isNotEmpty ? initialStudent.fullName[0] : 'S',
+                  initialStudent.fullName.isNotEmpty
+                      ? initialStudent.fullName[0]
+                      : 'S',
                   style: typography.titleMedium.copyWith(
                     color: isEnrolled ? colors.success : colors.warning,
                     fontWeight: FontWeight.bold,
@@ -1142,11 +1577,14 @@ class _StudentDetailsSheet extends StatelessWidget {
                   children: [
                     Text(
                       initialStudent.fullName,
-                      style: typography.titleMedium.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                      style: typography.titleMedium.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.bold),
                     ),
                     Text(
                       'Roll No: ${initialStudent.rollNumber} • ${initialStudent.className ?? "Class Section"}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -1171,10 +1609,12 @@ class _StudentDetailsSheet extends StatelessWidget {
                   children: [
                     Text(
                       'Face Status:',
-                      style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                      style: typography.bodyMedium
+                          .copyWith(color: colors.textSecondary),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: isEnrolled
                             ? colors.success.withValues(alpha: 0.15)
@@ -1200,11 +1640,14 @@ class _StudentDetailsSheet extends StatelessWidget {
                   children: [
                     Text(
                       'Biometric Templates:',
-                      style: typography.bodySmall.copyWith(color: colors.textMuted),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textMuted),
                     ),
                     Text(
                       '$templateCount profile template(s)',
-                      style: typography.bodySmall.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600),
+                      style: typography.bodySmall.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -1214,29 +1657,38 @@ class _StudentDetailsSheet extends StatelessWidget {
                   children: [
                     Text(
                       'Dataset Directory:',
-                      style: typography.bodySmall.copyWith(color: colors.textMuted),
+                      style: typography.bodySmall
+                          .copyWith(color: colors.textMuted),
                     ),
                     Flexible(
                       child: Text(
                         'data/student_faces/${initialStudent.rollNumber}/',
-                        style: typography.caption.copyWith(color: colors.accent, fontWeight: FontWeight.w600),
+                        style: typography.caption.copyWith(
+                            color: colors.accent, fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-                if (initialStudent.lastEnrollmentAt != null || detail?.lastEnrollmentTime != null) ...[
+                if (initialStudent.lastEnrollmentAt != null ||
+                    detail?.lastEnrollmentTime != null) ...[
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         'Last Enrolled:',
-                        style: typography.bodySmall.copyWith(color: colors.textMuted),
+                        style: typography.bodySmall
+                            .copyWith(color: colors.textMuted),
                       ),
                       Text(
-                        (detail?.lastEnrollmentTime ?? initialStudent.lastEnrollmentAt ?? '').split('T').first,
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        (detail?.lastEnrollmentTime ??
+                                initialStudent.lastEnrollmentAt ??
+                                '')
+                            .split('T')
+                            .first,
+                        style: typography.bodySmall
+                            .copyWith(color: colors.textSecondary),
                       ),
                     ],
                   ),
@@ -1254,12 +1706,14 @@ class _StudentDetailsSheet extends StatelessWidget {
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                shape:
+                    RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
               ),
               icon: const Icon(Icons.add_photo_alternate_rounded),
               label: Text(
                 'ENROLL MULTIPLE PHOTOS',
-                style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                style: typography.labelLarge
+                    .copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
               onPressed: onAddMultiplePhotos,
             ),
@@ -1272,10 +1726,13 @@ class _StudentDetailsSheet extends StatelessWidget {
                       foregroundColor: colors.textPrimary,
                       side: BorderSide(color: colors.glassBorderStrong),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.cardBorder),
                     ),
                     icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                    label: Text('Camera Capture', style: typography.labelMedium.copyWith(fontWeight: FontWeight.w600)),
+                    label: Text('Camera Capture',
+                        style: typography.labelMedium
+                            .copyWith(fontWeight: FontWeight.w600)),
                     onPressed: onAddFace,
                   ),
                 ),
@@ -1284,12 +1741,16 @@ class _StudentDetailsSheet extends StatelessWidget {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.accent,
-                      side: BorderSide(color: colors.accent.withValues(alpha: 0.5)),
+                      side: BorderSide(
+                          color: colors.accent.withValues(alpha: 0.5)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.cardBorder),
                     ),
                     icon: const Icon(Icons.folder_open_rounded, size: 18),
-                    label: Text('View Dataset', style: typography.labelMedium.copyWith(fontWeight: FontWeight.w600)),
+                    label: Text('View Dataset',
+                        style: typography.labelMedium
+                            .copyWith(fontWeight: FontWeight.w600)),
                     onPressed: onViewDataset,
                   ),
                 ),
@@ -1301,12 +1762,14 @@ class _StudentDetailsSheet extends StatelessWidget {
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                shape:
+                    RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
               ),
               icon: const Icon(Icons.photo_library_rounded),
               label: Text(
                 'VIEW FACE DATASET ($templateCount)',
-                style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                style: typography.labelLarge
+                    .copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
               onPressed: onViewDataset,
             ),
@@ -1319,12 +1782,14 @@ class _StudentDetailsSheet extends StatelessWidget {
                       foregroundColor: colors.accent,
                       side: BorderSide(color: colors.accent, width: 1.5),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.cardBorder),
                     ),
                     icon: const Icon(Icons.add_photo_alternate_rounded),
                     label: Text(
                       'ADD PHOTOS',
-                      style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold),
+                      style: typography.labelLarge
+                          .copyWith(fontWeight: FontWeight.bold),
                     ),
                     onPressed: onAddMultiplePhotos,
                   ),
@@ -1334,14 +1799,18 @@ class _StudentDetailsSheet extends StatelessWidget {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.warning,
-                      side: BorderSide(color: colors.warning.withValues(alpha: 0.8), width: 1.5),
+                      side: BorderSide(
+                          color: colors.warning.withValues(alpha: 0.8),
+                          width: 1.5),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.cardBorder),
                     ),
                     icon: const Icon(Icons.sync_rounded),
                     label: Text(
                       'REPLACE',
-                      style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold),
+                      style: typography.labelLarge
+                          .copyWith(fontWeight: FontWeight.bold),
                     ),
                     onPressed: onReplaceDataset,
                   ),
@@ -1350,9 +1819,12 @@ class _StudentDetailsSheet extends StatelessWidget {
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colors.error,
-                    side: BorderSide(color: colors.error.withValues(alpha: 0.6)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+                    side:
+                        BorderSide(color: colors.error.withValues(alpha: 0.6)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.cardBorder),
                   ),
                   onPressed: onRemoveFace,
                   child: const Icon(Icons.delete_outline_rounded),
@@ -1372,7 +1844,8 @@ class _StudentDetailsSheet extends StatelessWidget {
 class _StudentDatasetDialog extends StatefulWidget {
   final AdminStudentBioModel student;
 
-  const _StudentDatasetDialog({Key? key, required this.student}) : super(key: key);
+  const _StudentDatasetDialog({Key? key, required this.student})
+      : super(key: key);
 
   @override
   State<_StudentDatasetDialog> createState() => _StudentDatasetDialogState();
@@ -1397,7 +1870,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
       _error = null;
     });
     final adminService = Provider.of<AdminService>(context, listen: false);
-    final data = await adminService.fetchStudentDataset(widget.student.studentId);
+    final data =
+        await adminService.fetchStudentDataset(widget.student.studentId);
     if (!mounted) return;
     setState(() {
       _isLoading = false;
@@ -1424,12 +1898,14 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
           ),
           title: Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: colors.warning, size: 28),
+              Icon(Icons.warning_amber_rounded,
+                  color: colors.warning, size: 28),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Replace Entire Dataset',
-                  style: typography.titleLarge.copyWith(fontWeight: FontWeight.bold),
+                  style: typography.titleLarge
+                      .copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -1446,8 +1922,9 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.warning,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                foregroundColor: colors.onWarning,
+                shape:
+                    RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('Confirm Replace'),
@@ -1495,7 +1972,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(adminService.errorMessage ?? 'Multi-photo upload failed'),
+            content:
+                Text(adminService.errorMessage ?? 'Multi-photo upload failed'),
             backgroundColor: colors.error,
           ),
         );
@@ -1540,7 +2018,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                       color: colors.primary.withValues(alpha: 0.15),
                       borderRadius: AppRadius.smallBorder,
                     ),
-                    child: Icon(Icons.perm_identity_rounded, color: colors.primary, size: 24),
+                    child: Icon(Icons.perm_identity_rounded,
+                        color: colors.primary, size: 24),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -1556,7 +2035,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                         ),
                         Text(
                           'Roll No: ${widget.student.rollNumber} • ${widget.student.className ?? "Class Section"}',
-                          style: typography.caption.copyWith(color: colors.textSecondary),
+                          style: typography.caption
+                              .copyWith(color: colors.textSecondary),
                         ),
                       ],
                     ),
@@ -1565,7 +2045,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                     icon: const Icon(Icons.refresh_rounded),
                     color: colors.textSecondary,
                     tooltip: 'Reload Dataset',
-                    onPressed: _isLoading || _isActionLoading ? null : _loadDataset,
+                    onPressed:
+                        _isLoading || _isActionLoading ? null : _loadDataset,
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
@@ -1589,7 +2070,8 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.folder_shared_outlined, size: 16, color: colors.accent),
+                        Icon(Icons.folder_shared_outlined,
+                            size: 16, color: colors.accent),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -1608,26 +2090,34 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: colors.primary.withValues(alpha: 0.12),
                             borderRadius: AppRadius.pillBorder,
                           ),
                           child: Text(
                             '${_dataset?.photoCount ?? 0} Stored Photos',
-                            style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 11),
+                            style: typography.caption.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: colors.success.withValues(alpha: 0.12),
                             borderRadius: AppRadius.pillBorder,
                           ),
                           child: Text(
                             '${_dataset?.templateCount ?? 0} Active Templates',
-                            style: typography.caption.copyWith(color: colors.success, fontWeight: FontWeight.bold, fontSize: 11),
+                            style: typography.caption.copyWith(
+                                color: colors.success,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11),
                           ),
                         ),
                       ],
@@ -1646,25 +2136,34 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.primary,
                         foregroundColor: colors.onPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.smallBorder),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
-                      icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
+                      icon: const Icon(Icons.add_photo_alternate_rounded,
+                          size: 18),
                       label: const Text('Add Photos'),
-                      onPressed: _isActionLoading ? null : () => _pickAndUpload(isReplace: false),
+                      onPressed: _isActionLoading
+                          ? null
+                          : () => _pickAndUpload(isReplace: false),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.warning,
-                      side: BorderSide(color: colors.warning.withValues(alpha: 0.6)),
-                      shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      side: BorderSide(
+                          color: colors.warning.withValues(alpha: 0.6)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.smallBorder),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
                     icon: const Icon(Icons.sync_rounded, size: 18),
                     label: const Text('Replace All'),
-                    onPressed: _isActionLoading ? null : () => _pickAndUpload(isReplace: true),
+                    onPressed: _isActionLoading
+                        ? null
+                        : () => _pickAndUpload(isReplace: true),
                   ),
                 ],
               ),
@@ -1678,9 +2177,11 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircularProgressIndicator(strokeWidth: 2.5, color: colors.accent),
+                            CircularProgressIndicator(
+                                strokeWidth: 2.5, color: colors.accent),
                             const SizedBox(height: AppSpacing.sm),
-                            Text('Loading dataset photos...', style: typography.caption),
+                            Text('Loading dataset photos...',
+                                style: typography.caption),
                           ],
                         ),
                       )
@@ -1689,9 +2190,12 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                CircularProgressIndicator(strokeWidth: 2.5, color: colors.primary),
+                                CircularProgressIndicator(
+                                    strokeWidth: 2.5, color: colors.primary),
                                 const SizedBox(height: AppSpacing.sm),
-                                Text('Processing face embeddings & storing photos...', style: typography.caption),
+                                Text(
+                                    'Processing face embeddings & storing photos...',
+                                    style: typography.caption),
                               ],
                             ),
                           )
@@ -1700,9 +2204,12 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.error_outline_rounded, color: colors.error, size: 36),
+                                    Icon(Icons.error_outline_rounded,
+                                        color: colors.error, size: 36),
                                     const SizedBox(height: 8),
-                                    Text(_error!, style: typography.caption.copyWith(color: colors.error)),
+                                    Text(_error!,
+                                        style: typography.caption
+                                            .copyWith(color: colors.error)),
                                     const SizedBox(height: 12),
                                     ElevatedButton(
                                       onPressed: _loadDataset,
@@ -1716,22 +2223,26 @@ class _StudentDatasetDialogState extends State<_StudentDatasetDialog> {
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.no_photography_outlined, size: 48, color: colors.textMuted),
+                                        Icon(Icons.no_photography_outlined,
+                                            size: 48, color: colors.textMuted),
                                         const SizedBox(height: AppSpacing.sm),
                                         Text(
                                           'No face photos stored in canonical folder yet.',
-                                          style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                                          style: typography.bodyMedium.copyWith(
+                                              color: colors.textSecondary),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           'Tap "+ Add Photos" above to select and enroll photos.',
-                                          style: typography.caption.copyWith(color: colors.textMuted),
+                                          style: typography.caption.copyWith(
+                                              color: colors.textMuted),
                                         ),
                                       ],
                                     ),
                                   )
                                 : GridView.builder(
-                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 2,
                                       crossAxisSpacing: 10,
                                       mainAxisSpacing: 10,
@@ -1789,7 +2300,8 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
 
   Future<void> _loadImage() async {
     final adminService = Provider.of<AdminService>(context, listen: false);
-    final raw = await adminService.fetchStudentPhotoImageBytes(widget.studentId, widget.photo.embeddingId);
+    final raw = await adminService.fetchStudentPhotoImageBytes(
+        widget.studentId, widget.photo.embeddingId);
     if (!mounted) return;
     if (raw != null && raw.isNotEmpty) {
       setState(() {
@@ -1823,7 +2335,8 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
             Expanded(
               child: Text(
                 'Delete Face Photo',
-                style: typography.titleLarge.copyWith(fontWeight: FontWeight.bold),
+                style:
+                    typography.titleLarge.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -1864,7 +2377,8 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(adminService.errorMessage ?? 'Failed to delete photo'),
+            content:
+                Text(adminService.errorMessage ?? 'Failed to delete photo'),
             backgroundColor: colors.error,
           ),
         );
@@ -1892,10 +2406,13 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
               // Image container
               Expanded(
                 child: _isLoading
-                    ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent))
+                    ? Center(
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: colors.accent))
                     : _hasError || _bytes == null
                         ? Center(
-                            child: Icon(Icons.broken_image_rounded, color: colors.textMuted, size: 36),
+                            child: Icon(Icons.broken_image_rounded,
+                                color: colors.textMuted, size: 36),
                           )
                         : GestureDetector(
                             onTap: () {
@@ -1943,7 +2460,8 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
                           widget.photo.createdAt != null
                               ? widget.photo.createdAt!.split('T').first
                               : 'ID: ${widget.photo.embeddingId}',
-                          style: typography.caption.copyWith(fontSize: 10, color: colors.textMuted),
+                          style: typography.caption
+                              .copyWith(fontSize: 10, color: colors.textMuted),
                         ),
                         if (widget.photo.qualityScore != null)
                           Text(
@@ -1978,9 +2496,11 @@ class _StudentPhotoThumbnailState extends State<_StudentPhotoThumbnail> {
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 16),
+                      : const Icon(Icons.delete_outline_rounded,
+                          color: Colors.white, size: 16),
                 ),
               ),
             ),
@@ -2023,7 +2543,8 @@ class _PhotoZoomDialog extends StatelessWidget {
                 Expanded(
                   child: Text(
                     filename,
-                    style: typography.bodyLarge.copyWith(fontWeight: FontWeight.bold),
+                    style: typography.bodyLarge
+                        .copyWith(fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -2051,7 +2572,8 @@ class _PhotoZoomDialog extends StatelessWidget {
 class _MultiPhotoResultDialog extends StatelessWidget {
   final MultiPhotoEnrollResponseModel result;
 
-  const _MultiPhotoResultDialog({Key? key, required this.result}) : super(key: key);
+  const _MultiPhotoResultDialog({Key? key, required this.result})
+      : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -2076,8 +2598,12 @@ class _MultiPhotoResultDialog extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    result.validEnrolled > 0 ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                    color: result.validEnrolled > 0 ? colors.success : colors.warning,
+                    result.validEnrolled > 0
+                        ? Icons.check_circle_rounded
+                        : Icons.info_outline_rounded,
+                    color: result.validEnrolled > 0
+                        ? colors.success
+                        : colors.warning,
                     size: 26,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -2087,11 +2613,13 @@ class _MultiPhotoResultDialog extends StatelessWidget {
                       children: [
                         Text(
                           'Enrollment Results',
-                          style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold),
+                          style: typography.titleMedium
+                              .copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           '${result.fullName} (${result.rollNumber})',
-                          style: typography.caption.copyWith(color: colors.textSecondary),
+                          style: typography.caption
+                              .copyWith(color: colors.textSecondary),
                         ),
                       ],
                     ),
@@ -2115,11 +2643,15 @@ class _MultiPhotoResultDialog extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildStat('Total', '${result.totalFiles}', colors.textPrimary, typography),
-                    _buildStat('Enrolled', '${result.validEnrolled}', colors.success, typography),
-                    _buildStat('Rejected', '${result.rejected}', colors.error, typography),
+                    _buildStat('Total', '${result.totalFiles}',
+                        colors.textPrimary, typography),
+                    _buildStat('Enrolled', '${result.validEnrolled}',
+                        colors.success, typography),
+                    _buildStat('Rejected', '${result.rejected}', colors.error,
+                        typography),
                     if (result.replacedOldCount > 0)
-                      _buildStat('Replaced', '${result.replacedOldCount}', colors.accent, typography),
+                      _buildStat('Replaced', '${result.replacedOldCount}',
+                          colors.accent, typography),
                   ],
                 ),
               ),
@@ -2160,7 +2692,8 @@ class _MultiPhotoResultDialog extends StatelessWidget {
 
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 2),
                       leading: Icon(statusIcon, color: statusColor, size: 20),
                       title: Text(
                         item.filename,
@@ -2174,7 +2707,8 @@ class _MultiPhotoResultDialog extends StatelessWidget {
                         style: typography.caption.copyWith(color: statusColor),
                       ),
                       trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: statusColor.withValues(alpha: 0.12),
                           borderRadius: AppRadius.pillBorder,
@@ -2198,7 +2732,8 @@ class _MultiPhotoResultDialog extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.primary,
                   foregroundColor: colors.onPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Done'),
@@ -2210,12 +2745,14 @@ class _MultiPhotoResultDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildStat(String label, String value, Color color, AppTypography typography) {
+  Widget _buildStat(
+      String label, String value, Color color, AppTypography typography) {
     return Column(
       children: [
         Text(
           value,
-          style: typography.titleMedium.copyWith(fontWeight: FontWeight.bold, color: color),
+          style: typography.titleMedium
+              .copyWith(fontWeight: FontWeight.bold, color: color),
         ),
         Text(label, style: typography.caption.copyWith(fontSize: 10)),
       ],
@@ -2257,7 +2794,10 @@ class _ImageSourceSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             'Enroll Face for ${student.fullName}',
-            style: typography.titleMedium.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: colors.textPrimary),
+            style: typography.titleMedium.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: colors.textPrimary),
           ),
           Text(
             'Roll No: ${student.rollNumber}',
@@ -2269,8 +2809,11 @@ class _ImageSourceSheet extends StatelessWidget {
               backgroundColor: colors.accent.withValues(alpha: 0.15),
               child: Icon(Icons.photo_library_rounded, color: colors.accent),
             ),
-            title: Text('Upload Photo from Gallery', style: typography.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-            subtitle: Text('Select an existing clear face image', style: typography.caption),
+            title: Text('Upload Photo from Gallery',
+                style: typography.bodyMedium
+                    .copyWith(fontWeight: FontWeight.w600)),
+            subtitle: Text('Select an existing clear face image',
+                style: typography.caption),
             shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
             onTap: () => Navigator.of(context).pop(ImageSource.gallery),
           ),
@@ -2280,8 +2823,11 @@ class _ImageSourceSheet extends StatelessWidget {
               backgroundColor: colors.primary.withValues(alpha: 0.15),
               child: Icon(Icons.camera_alt_rounded, color: colors.primary),
             ),
-            title: Text('Capture Photo with Camera', style: typography.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-            subtitle: Text('Take a new front-facing photo', style: typography.caption),
+            title: Text('Capture Photo with Camera',
+                style: typography.bodyMedium
+                    .copyWith(fontWeight: FontWeight.w600)),
+            subtitle: Text('Take a new front-facing photo',
+                style: typography.caption),
             shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
             onTap: () => Navigator.of(context).pop(ImageSource.camera),
           ),
@@ -2310,7 +2856,8 @@ class _EnrollmentPreviewDialog extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<_EnrollmentPreviewDialog> createState() => _EnrollmentPreviewDialogState();
+  State<_EnrollmentPreviewDialog> createState() =>
+      _EnrollmentPreviewDialogState();
 }
 
 class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
@@ -2387,11 +2934,15 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                   children: [
                     Row(
                       children: [
-                        Text('Student: ', style: typography.bodySmall.copyWith(color: colors.textMuted)),
+                        Text('Student: ',
+                            style: typography.bodySmall
+                                .copyWith(color: colors.textMuted)),
                         Expanded(
                           child: Text(
                             widget.student.fullName,
-                            style: typography.bodyMedium.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary),
+                            style: typography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary),
                           ),
                         ),
                       ],
@@ -2399,10 +2950,14 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Text('Roll No: ', style: typography.bodySmall.copyWith(color: colors.textMuted)),
+                        Text('Roll No: ',
+                            style: typography.bodySmall
+                                .copyWith(color: colors.textMuted)),
                         Text(
                           widget.student.rollNumber,
-                          style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600, color: colors.textPrimary),
+                          style: typography.bodySmall.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary),
                         ),
                       ],
                     ),
@@ -2410,10 +2965,13 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Text('Class: ', style: typography.bodySmall.copyWith(color: colors.textMuted)),
+                          Text('Class: ',
+                              style: typography.bodySmall
+                                  .copyWith(color: colors.textMuted)),
                           Text(
                             widget.student.className!,
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                            style: typography.bodySmall
+                                .copyWith(color: colors.textSecondary),
                           ),
                         ],
                       ),
@@ -2426,20 +2984,24 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
 
               // Qualitative Validation Feedback Pill
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: colors.success.withValues(alpha: 0.12),
                   borderRadius: AppRadius.smallBorder,
-                  border: Border.all(color: colors.success.withValues(alpha: 0.3)),
+                  border:
+                      Border.all(color: colors.success.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle_outline_rounded, color: colors.success, size: 16),
+                    Icon(Icons.check_circle_outline_rounded,
+                        color: colors.success, size: 16),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Image ready for biometric processing',
-                        style: typography.caption.copyWith(color: colors.success, fontWeight: FontWeight.w600),
+                        style: typography.caption.copyWith(
+                            color: colors.success, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -2454,11 +3016,13 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                   decoration: BoxDecoration(
                     color: colors.error.withValues(alpha: 0.12),
                     borderRadius: AppRadius.smallBorder,
-                    border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+                    border:
+                        Border.all(color: colors.error.withValues(alpha: 0.4)),
                   ),
                   child: Text(
                     adminService.errorMessage!,
-                    style: typography.caption.copyWith(color: colors.error, fontWeight: FontWeight.w600),
+                    style: typography.caption.copyWith(
+                        color: colors.error, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -2472,10 +3036,12 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                     children: [
                       CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(colors.accent),
                       ),
                       const SizedBox(height: 8),
-                      Text('Processing biometric features...', style: typography.caption),
+                      Text('Processing biometric features...',
+                          style: typography.caption),
                     ],
                   ),
                 )
@@ -2485,7 +3051,9 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                     Expanded(
                       child: TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: Text('Cancel', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+                        child: Text('Cancel',
+                            style: typography.labelLarge
+                                .copyWith(color: colors.textSecondary)),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -2496,7 +3064,8 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                           backgroundColor: colors.primary,
                           foregroundColor: colors.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.pillBorder),
                         ),
                         onPressed: () async {
                           final success = await adminService.enrollStudentFace(
@@ -2522,8 +3091,11 @@ class _EnrollmentPreviewDialogState extends State<_EnrollmentPreviewDialog> {
                           }
                         },
                         child: Text(
-                          widget.isReplace ? 'Confirm Replace' : 'Confirm Enrollment',
-                          style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold),
+                          widget.isReplace
+                              ? 'Confirm Replace'
+                              : 'Confirm Enrollment',
+                          style: typography.labelLarge
+                              .copyWith(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
@@ -2541,7 +3113,8 @@ class _FolderEnrollmentDialog extends StatefulWidget {
   const _FolderEnrollmentDialog({Key? key}) : super(key: key);
 
   @override
-  State<_FolderEnrollmentDialog> createState() => _FolderEnrollmentDialogState();
+  State<_FolderEnrollmentDialog> createState() =>
+      _FolderEnrollmentDialogState();
 }
 
 class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
@@ -2643,7 +3216,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                       color: colors.accent.withValues(alpha: 0.15),
                       borderRadius: AppRadius.smallBorder,
                     ),
-                    child: Icon(Icons.folder_shared_rounded, color: colors.accent, size: 24),
+                    child: Icon(Icons.folder_shared_rounded,
+                        color: colors.accent, size: 24),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -2659,7 +3233,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                         ),
                         Text(
                           'Folder Name = Student Register Number',
-                          style: typography.caption.copyWith(color: colors.accent),
+                          style:
+                              typography.caption.copyWith(color: colors.accent),
                         ),
                       ],
                     ),
@@ -2689,7 +3264,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                         ),
                         child: Text(
                           'Identity is strictly mapped from each folder\'s name (Register Number). Individual photo filenames are completely ignored.',
-                          style: typography.caption.copyWith(color: colors.textSecondary),
+                          style: typography.caption
+                              .copyWith(color: colors.textSecondary),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -2697,7 +3273,9 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                       // Folder Path Input
                       Text(
                         'Server / Host Directory Path',
-                        style: typography.labelMedium.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                        style: typography.labelMedium.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
                       Row(
@@ -2705,12 +3283,16 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                           Expanded(
                             child: TextField(
                               controller: _pathController,
-                              style: typography.bodySmall.copyWith(color: colors.textPrimary),
+                              style: typography.bodySmall
+                                  .copyWith(color: colors.textPrimary),
                               decoration: InputDecoration(
-                                hintText: r'e.g. C:\path\to\dataset',
-                                hintStyle: typography.bodySmall.copyWith(color: colors.textMuted),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                border: OutlineInputBorder(borderRadius: AppRadius.smallBorder),
+                                hintText: r'e.g. /data/student_faces',
+                                hintStyle: typography.bodySmall
+                                    .copyWith(color: colors.textMuted),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                border: OutlineInputBorder(
+                                    borderRadius: AppRadius.smallBorder),
                               ),
                             ),
                           ),
@@ -2720,12 +3302,20 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                               backgroundColor: colors.surfaceElevated,
                               foregroundColor: colors.accent,
                               side: BorderSide(color: colors.accent),
-                              shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.smallBorder),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 12),
                             ),
-                            onPressed: _isScanning || _isEnrolling ? null : _scanManifest,
+                            onPressed: _isScanning || _isEnrolling
+                                ? null
+                                : _scanManifest,
                             child: _isScanning
-                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
                                 : const Text('Scan Manifest'),
                           ),
                         ],
@@ -2747,7 +3337,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                               onTap: () => setState(() => _replace = !_replace),
                               child: Text(
                                 'Replace existing biometric templates (Overwrites previous samples)',
-                                style: typography.caption.copyWith(color: colors.textSecondary),
+                                style: typography.caption
+                                    .copyWith(color: colors.textSecondary),
                               ),
                             ),
                           ),
@@ -2761,9 +3352,12 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                           decoration: BoxDecoration(
                             color: colors.error.withValues(alpha: 0.1),
                             borderRadius: AppRadius.smallBorder,
-                            border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+                            border: Border.all(
+                                color: colors.error.withValues(alpha: 0.4)),
                           ),
-                          child: Text(_error!, style: typography.caption.copyWith(color: colors.error)),
+                          child: Text(_error!,
+                              style: typography.caption
+                                  .copyWith(color: colors.error)),
                         ),
                       ],
 
@@ -2783,7 +3377,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                               const SizedBox(height: AppSpacing.sm),
                               Text(
                                 'Processing facial quality & 128-d embeddings...',
-                                style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                                style: typography.bodySmall
+                                    .copyWith(color: colors.textSecondary),
                               ),
                             ],
                           ),
@@ -2808,7 +3403,9 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Close', style: typography.labelLarge.copyWith(color: colors.textSecondary)),
+                    child: Text('Close',
+                        style: typography.labelLarge
+                            .copyWith(color: colors.textSecondary)),
                   ),
                   if (_manifest != null && _batchResult == null) ...[
                     const SizedBox(width: AppSpacing.sm),
@@ -2816,9 +3413,11 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.primary,
                         foregroundColor: colors.onPrimary,
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
                       ),
-                      icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          size: 18),
                       label: const Text('Start Enrollment'),
                       onPressed: _isEnrolling ? null : _executeEnrollment,
                     ),
@@ -2829,7 +3428,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: colors.success,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.pillBorder),
                       ),
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Done'),
@@ -2863,12 +3463,17 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Manifest Preview', style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold, color: colors.textPrimary)),
-              Text('$foundCount / $totalFolders Students Matched', style: typography.caption.copyWith(color: colors.accent)),
+              Text('Manifest Preview',
+                  style: typography.labelLarge.copyWith(
+                      fontWeight: FontWeight.bold, color: colors.textPrimary)),
+              Text('$foundCount / $totalFolders Students Matched',
+                  style: typography.caption.copyWith(color: colors.accent)),
             ],
           ),
           const SizedBox(height: 4),
-          Text('Found $totalImages candidate image(s) across $totalFolders student folder(s)', style: typography.caption.copyWith(color: colors.textSecondary)),
+          Text(
+              'Found $totalImages candidate image(s) across $totalFolders student folder(s)',
+              style: typography.caption.copyWith(color: colors.textSecondary)),
           const Divider(height: 16),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
@@ -2883,17 +3488,21 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    exists ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                    exists
+                        ? Icons.check_circle_rounded
+                        : Icons.error_outline_rounded,
                     color: exists ? colors.success : colors.error,
                     size: 20,
                   ),
                   title: Text(
                     '${st['roll_number']} - ${st['full_name'] ?? 'Unknown'}',
-                    style: typography.bodySmall.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600),
+                    style: typography.bodySmall.copyWith(
+                        color: colors.textPrimary, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
                     '${st['image_files_count']} photos • Current: ${st['current_template_count']} templates',
-                    style: typography.caption.copyWith(color: colors.textSecondary),
+                    style: typography.caption
+                        .copyWith(color: colors.textSecondary),
                   ),
                 );
               },
@@ -2927,7 +3536,8 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
               Expanded(
                 child: Text(
                   'Enrollment Complete',
-                  style: typography.labelLarge.copyWith(fontWeight: FontWeight.bold, color: colors.success),
+                  style: typography.labelLarge.copyWith(
+                      fontWeight: FontWeight.bold, color: colors.success),
                 ),
               ),
             ],
@@ -2952,17 +3562,21 @@ class _FolderEnrollmentDialogState extends State<_FolderEnrollmentDialog> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    isOk ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+                    isOk
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.info_outline_rounded,
                     color: isOk ? colors.success : colors.warning,
                     size: 18,
                   ),
                   title: Text(
                     '${st['roll_number']} (${st['full_name'] ?? 'N/A'})',
-                    style: typography.bodySmall.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
+                    style: typography.bodySmall.copyWith(
+                        color: colors.textPrimary, fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
                     'Enrolled: ${st['valid_enrolled']} • Status: $status • ${st['message'] ?? ''}',
-                    style: typography.caption.copyWith(color: colors.textSecondary),
+                    style: typography.caption
+                        .copyWith(color: colors.textSecondary),
                   ),
                 );
               },

@@ -10,10 +10,14 @@ Widget buildFacultyDatePickerTheme(BuildContext context, Widget child) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
 
   // Neutral gray highlight matching the reference styling (day 10: #E6E0D9 in Light, #4A4856 in Dark)
-  final Color selectedBg = isDark ? const Color(0xFF4A4856) : const Color(0xFFE6E0D9);
-  final Color selectedFg = isDark ? const Color(0xFFF7F5EE) : const Color(0xFF22150F);
-  final Color inRangeBg = isDark ? const Color(0x594A4856) : const Color(0xFFEFE9E2);
-  final Color todayBorderColor = isDark ? const Color(0xFFC5BDD3) : const Color(0xFF75665A);
+  final Color selectedBg =
+      isDark ? const Color(0xFF4A4856) : const Color(0xFFE6E0D9);
+  final Color selectedFg =
+      isDark ? const Color(0xFFF7F5EE) : const Color(0xFF22150F);
+  final Color inRangeBg =
+      isDark ? const Color(0x594A4856) : const Color(0xFFEFE9E2);
+  final Color todayBorderColor =
+      isDark ? const Color(0xFFC5BDD3) : const Color(0xFF75665A);
 
   final colorScheme = isDark
       ? ColorScheme.dark(

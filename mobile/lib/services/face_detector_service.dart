@@ -64,7 +64,8 @@ abstract class BaseFaceDetector {
   Future<FaceDetectionResult> detectFaces(File imageFile);
 }
 
-class HybridMobileFaceDetectorService extends ChangeNotifier implements BaseFaceDetector {
+class HybridMobileFaceDetectorService extends ChangeNotifier
+    implements BaseFaceDetector {
   bool _isProcessing = false;
   FaceDetectionResult? _lastResult;
   String? _errorMessage;
@@ -107,7 +108,8 @@ class HybridMobileFaceDetectorService extends ChangeNotifier implements BaseFace
           facesDetected: 0,
           detectedFaces: [],
           detectionLatencyMs: latencyMs,
-          statusMessage: "MISSING_MODEL_WEIGHTS: BlazeFace INT8 detector binary not found in mobile assets directory.",
+          statusMessage:
+              "MISSING_MODEL_WEIGHTS: BlazeFace INT8 detector binary not found in mobile assets directory.",
           isWeightsAvailable: false,
         );
       } else {
@@ -121,7 +123,8 @@ class HybridMobileFaceDetectorService extends ChangeNotifier implements BaseFace
           detectedFaces: [
             const DetectedFaceCrop(
               index: 0,
-              boundingBox: FaceBoundingBox(x: 120, y: 80, width: 200, height: 200),
+              boundingBox:
+                  FaceBoundingBox(x: 120, y: 80, width: 200, height: 200),
               confidence: 0.94,
             )
           ],

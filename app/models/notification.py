@@ -1,4 +1,5 @@
 import enum
+from typing import Optional
 from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, Index
 from sqlalchemy.orm import relationship
@@ -81,11 +82,39 @@ class NotificationLog(Base):
 
     user = relationship("User", backref="notification_logs")
 
+    @property
+    def recipient_name(self) -> Optional[str]:
+        if not self.user:
+            return None
+        if getattr(self.user, "student_profile", None) and self.user.student_profile.full_name:
+            return self.user.student_profile.full_name
+        if getattr(self.user, "faculty_profile", None) and self.user.faculty_profile.full_name:
+            return self.user.faculty_profile.full_name
+        return self.user.username
+
+    @property
+    def recipient_role(self) -> Optional[str]:
+        if not self.user:
+            return None
+        role = self.user.role
+        return role.value if hasattr(role, "value") else str(role)
+
+    @property
+    def recipient_identifier(self) -> Optional[str]:
+        if not self.user:
+            return None
+        if getattr(self.user, "student_profile", None) and self.user.student_profile.roll_number:
+            return self.user.student_profile.roll_number
+        if getattr(self.user, "faculty_profile", None) and self.user.faculty_profile.employee_id:
+            return self.user.faculty_profile.employee_id
+        return self.user.username
+
     __table_args__ = (
         Index("ix_notif_log_idempotency", "user_id", "notification_type", "reference_date", "timetable_entry_id"),
         Index("ix_notif_log_user_read", "user_id", "is_read"),
         Index("ix_notif_log_user_deleted", "user_id", "is_deleted"),
         Index("ix_notif_log_user_pinned", "user_id", "is_pinned"),
+        Index("ix_notif_logs_type_created", "notification_type", "created_at"),
     )
 
 
@@ -108,3 +137,27 @@ class ScheduledNotification(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     admin = relationship("User", backref="scheduled_notifications")
+
+
+class WebPushSubscription(Base):
+    __tablename__ = "web_push_subscriptions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint = Column(Text, nullable=False)
+    p256dh = Column(Text, nullable=False)
+    auth = Column(Text, nullable=False)
+    user_agent = Column(String(500), nullable=True)
+    platform = Column(String(50), default="web", nullable=False)  # android_web, ios_pwa, desktop_web
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    last_used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User", backref="web_push_subscriptions")
+
+    __table_args__ = (
+        Index("ix_web_push_user_active", "user_id", "is_active"),
+        Index("ix_web_push_endpoint", "endpoint"),
+    )
+

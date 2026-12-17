@@ -1,9 +1,30 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
 
+def _require_non_blank_str(v: str, field_label: str) -> str:
+    if not isinstance(v, str) or not v.strip():
+        raise ValueError(f"{field_label} cannot be blank")
+    return v.strip()
+
+def _normalize_optional_non_blank_str(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    stripped = v.strip()
+    return stripped if stripped else None
+
 class StudentCreate(BaseModel):
-    roll_number: str
+    roll_number: Optional[str] = None
     full_name: str
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def validate_full_name(cls, v):
+        return _require_non_blank_str(v, "full_name")
+
+    @field_validator("roll_number", mode="before")
+    @classmethod
+    def normalize_roll_number(cls, v):
+        return _normalize_optional_non_blank_str(v)
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     class_id: Optional[int] = None
@@ -15,8 +36,17 @@ class StudentCreate(BaseModel):
     is_active: bool = True
 
 class StudentCreateWithAuth(BaseModel):
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def validate_full_name(cls, v):
+        return _require_non_blank_str(v, "full_name")
+
+    @field_validator("roll_number", mode="before", check_fields=False)
+    @classmethod
+    def normalize_roll_number(cls, v):
+        return _normalize_optional_non_blank_str(v)
     """Creates a student AND a linked user account for login."""
-    roll_number: str
+    roll_number: Optional[str] = None
     full_name: str
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
@@ -93,4 +123,8 @@ class StudentPasswordResetResponse(BaseModel):
     message: str
     temporary_password: Optional[str] = None
     force_password_change: bool = True
+    student_id: Optional[int] = None
+    register_number: Optional[str] = None
+    login_identifier: Optional[str] = None
+    full_name: Optional[str] = None
 

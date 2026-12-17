@@ -66,6 +66,11 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color borderStrong;
   final Color divider;
   final Color scrim;
+  final Color secondaryBackground;
+  final Color disabledText;
+  final Color link;
+  final Color selectedBg;
+  final Color hoverBg;
 
   // Brand
   final Color primary;
@@ -74,6 +79,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accent;
   final Color accentStrong;
   final Color accentOnHero;
+  final Color onAccent;
   final Color focusRing;
 
   // Attendance & Status (Foregrounds)
@@ -95,12 +101,16 @@ class AppColors extends ThemeExtension<AppColors> {
   // Semantic Status
   final Color success;
   final Color successBg;
+  final Color onSuccess;
   final Color warning;
   final Color warningBg;
+  final Color onWarning;
   final Color error;
   final Color errorBg;
+  final Color onError;
   final Color info;
   final Color infoBg;
+  final Color onInfo;
 
   // Additional Specific Tokens
   final Color heroChip;
@@ -137,12 +147,18 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.borderStrong,
     required this.divider,
     required this.scrim,
+    this.secondaryBackground = const Color(0xFFF1EAE1),
+    this.disabledText = const Color(0xFF8C7E72),
+    this.link = const Color(0xFF8A5530),
+    this.selectedBg = const Color(0xFFEDE2D5),
+    this.hoverBg = const Color(0x0D2B1A13),
     required this.primary,
     required this.primaryPressed,
     required this.onPrimary,
     required this.accent,
     required this.accentStrong,
     required this.accentOnHero,
+    this.onAccent = const Color(0xFFFFF8F0),
     required this.focusRing,
     required this.present,
     required this.presentBg,
@@ -160,12 +176,16 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.lunchBg,
     required this.success,
     required this.successBg,
+    this.onSuccess = const Color(0xFFFFFFFF),
     required this.warning,
     required this.warningBg,
+    this.onWarning = const Color(0xFFFFFFFF),
     required this.error,
     required this.errorBg,
+    this.onError = const Color(0xFFFFFFFF),
     required this.info,
     required this.infoBg,
+    this.onInfo = const Color(0xFFFFFFFF),
     required this.heroChip,
     required this.rateHigh,
     required this.rateMedium,
@@ -203,12 +223,18 @@ class AppColors extends ThemeExtension<AppColors> {
     borderStrong: Color(0xFF9A8B7F),
     divider: Color(0xFFEFE7DD),
     scrim: Color(0x7A1A0F0A), // #1A0F0A @ 48%
+    secondaryBackground: Color(0xFFF1EAE1),
+    disabledText: Color(0xFF8C7E72),
+    link: Color(0xFF8A5530),
+    selectedBg: Color(0xFFEDE2D5),
+    hoverBg: Color(0x0D2B1A13),
     primary: Color(0xFF2B1A13),
     primaryPressed: Color(0xFF1A0F0A),
     onPrimary: Color(0xFFFFF8F0),
     accent: Color(0xFFB87B4B),
     accentStrong: Color(0xFF8A5530),
     accentOnHero: Color(0xFFE0A878),
+    onAccent: Color(0xFFFFF8F0),
     focusRing: Color(0xFFB87B4B),
     present: Color(0xFF0B7A55), // Forest / Emerald Green (#0B7A55)
     presentBg: Color(0xFFDDF3E8), // Soft emerald background tint
@@ -226,12 +252,16 @@ class AppColors extends ThemeExtension<AppColors> {
     lunchBg: Color(0xFFE4E8EE),
     success: Color(0xFF0B7A55),
     successBg: Color(0xFFDDF3E8),
+    onSuccess: Color(0xFFFFFFFF),
     warning: Color(0xFF8A5A00),
     warningBg: Color(0xFFFDF0D2),
+    onWarning: Color(0xFFFFFFFF),
     error: Color(0xFFB42318),
     errorBg: Color(0xFFFBE4E1),
+    onError: Color(0xFFFFFFFF),
     info: Color(0xFF3D4FB8),
     infoBg: Color(0xFFE4E8FA),
+    onInfo: Color(0xFFFFFFFF),
     heroChip: Color(0x24FFFFFF), // #FFFFFF @ 14%
     rateHigh: Color(0xFF10B981), // >= 75%
     rateMedium: Color(0xFFF59E0B), // 65% - 74.9%
@@ -250,64 +280,75 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Authoritative Liquid Glass Dark Token Palette (Petal Chart & Apple visionOS aesthetic)
   static const AppColors dark = AppColors(
     background: Color(0xFF0D0C13), // Deep obsidian abyss
-    surface: Color(0xFF1E1C27),    // Translucent obsidian glass card (~85%)
+    surface: Color(0xFF1E1C27), // Translucent obsidian glass card (~85%)
     surfaceElevated: Color(0xFF262332), // Raised smoked obsidian glass
-    surfaceMuted: Color(0xFF161420),    // Muted obsidian
+    surfaceMuted: Color(0xFF161420), // Muted obsidian
     surfaceTint: Color(0xFF2A2738),
-    hero: Color(0xFF22202A),       // Smoked obsidian hero card
+    hero: Color(0xFF22202A), // Smoked obsidian hero card
     heroRaised: Color(0xFF2E2A3C),
     heroGradientEnd: Color(0xFF14131A),
-    onHero: Color(0xFFF7F5EE),     // Luminous pearl cream
+    onHero: Color(0xFFF7F5EE), // Luminous pearl cream
     onHeroSecondary: Color(0xFFC5BDD3), // Soft lavender mist
-    textPrimary: Color(0xFFF7F5EE),     // Luminous pearl cream (ultra clear)
-    textSecondary: Color(0xFFC5BDD3),   // Muted lilac / soft lavender mist
-    textMuted: Color(0xFF867D97),       // Slate violet
-    border: Color(0x1F7E7594),          // Restrained soft obsidian border (~12%)
-    borderStrong: Color(0x33A89EC0),    // Restrained edge highlight (~20%)
-    divider: Color(0x1FFFFFFF),         // Subtle glass divider (~12%)
-    scrim: Color(0xB30D0C13),           // Smoked scrim
-    primary: Color(0xFFE4DFEB),         // Soft pearl lavender / luminous cream
-    primaryPressed: Color(0xFF867D97),
-    onPrimary: Color(0xFF161420),       // Deep obsidian text on pearl buttons
-    accent: Color(0xFF818CF8),          // Sapphire crystal / electric indigo
+    textPrimary: Color(0xFFF7F5EE), // Luminous pearl cream (ultra clear)
+    textSecondary: Color(0xFFD2CBE0), // Soft lavender mist (~9.4:1 contrast)
+    textMuted: Color(0xFFA8A0B8), // High-legibility slate violet (~5.4:1 on card)
+    border: Color(0x33A89EC0), // Clear card/field boundary in dark mode
+    borderStrong: Color(0x52B8AED0), // Emphasized interactive border
+    divider: Color(0x24B8AED0), // Crisp dark-mode hairline divider
+    scrim: Color(0xB30D0C13), // Smoked scrim
+    secondaryBackground: Color(0xFF161420),
+    disabledText: Color(0xFF938BA8),
+    link: Color(0xFFA5B4FC),
+    selectedBg: Color(0x2E818CF8),
+    hoverBg: Color(0x14FFFFFF),
+    primary: Color(0xFFE4DFEB), // Soft pearl lavender / luminous cream
+    primaryPressed: Color(0xFFC5BDD3),
+    onPrimary: Color(0xFF161420), // Deep obsidian text on pearl buttons
+    accent: Color(0xFF818CF8), // Sapphire crystal / electric indigo
     accentStrong: Color(0xFF6366F1),
     accentOnHero: Color(0xFFE4DFEB),
+    onAccent: Color(0xFF0E1436),
     focusRing: Color(0xFFC5BDD3),
-    present: Color(0xFF10B981),         // Emerald liquid glow
-    presentBg: Color(0x1A10B981),       // Restrained emerald jewel (~10%)
-    absent: Color(0xFFF43F5E),          // Ruby rose liquid glow
-    absentBg: Color(0x1AF43F5E),        // Restrained ruby jewel (~10%)
-    od: Color(0xFF818CF8),              // Sapphire crystal liquid glow
-    odBg: Color(0x1A818CF8),            // Restrained sapphire jewel (~10%)
-    notEntered: Color(0xFF867D97),      // Slate violet
-    notEnteredBg: Color(0x24867D97),
-    excluded: Color(0xFF867D97),
-    excludedBg: Color(0x24867D97),
+    present: Color(0xFF10B981), // Emerald liquid glow
+    presentBg: Color(0x2210B981), // Crisp emerald tint
+    absent: Color(0xFFF43F5E), // Ruby rose liquid glow
+    absentBg: Color(0x22F43F5E), // Crisp ruby tint
+    od: Color(0xFF818CF8), // Sapphire crystal liquid glow
+    odBg: Color(0x22818CF8), // Crisp sapphire tint
+    notEntered: Color(0xFFA8A0B8), // Legible slate violet
+    notEnteredBg: Color(0x28A8A0B8),
+    excluded: Color(0xFFA8A0B8),
+    excludedBg: Color(0x28A8A0B8),
     breakColor: Color(0xFFC5BDD3),
     breakBg: Color(0x24C5BDD3),
-    lunch: Color(0xFF867D97),
-    lunchBg: Color(0x24867D97),
+    lunch: Color(0xFFA8A0B8),
+    lunchBg: Color(0x24A8A0B8),
     success: Color(0xFF10B981),
     successBg: Color(0x2610B981),
+    onSuccess: Color(0xFF062016),
     warning: Color(0xFFF59E0B),
-    warningBg: Color(0x1AF59E0B),
+    warningBg: Color(0x24F59E0B),
+    onWarning: Color(0xFF1F1302),
     error: Color(0xFFF43F5E),
-    errorBg: Color(0x1AF43F5E),
+    errorBg: Color(0x24F43F5E),
+    onError: Color(0xFFFFFFFF),
     info: Color(0xFF818CF8),
-    infoBg: Color(0x1A818CF8),
+    infoBg: Color(0x24818CF8),
+    onInfo: Color(0xFF0E1436),
     heroChip: Color(0x24FFFFFF),
     rateHigh: Color(0xFF10B981),
     rateMedium: Color(0xFFF59E0B),
     rateLow: Color(0xFFF43F5E),
-    glassSurface: Color(0xBF22202A),       // ~75% frosted obsidian glass
+    glassSurface: Color(0xBF22202A), // ~75% frosted obsidian glass
     glassSurfaceStrong: Color(0xEB282635), // ~92% frosted obsidian glass
     glassSurfaceSubtle: Color(0x801E1C27), // ~50% frosted obsidian glass
     glassSurfaceHero: Color(0xEB22202A),
-    glassBorder: Color(0x24FFFFFF),        // 14% subtle specular rim (reduced glow)
-    glassBorderStrong: Color(0x38FFFFFF),  // 22% refined specular rim (reduced glow)
-    glassHighlight: Color(0x26FFFFFF),     // Restrained specular glare (~15%)
+    glassBorder: Color(0x24FFFFFF), // 14% subtle specular rim (reduced glow)
+    glassBorderStrong:
+        Color(0x38FFFFFF), // 22% refined specular rim (reduced glow)
+    glassHighlight: Color(0x26FFFFFF), // Restrained specular glare (~15%)
     glassScrim: Color(0x800D0C13),
-    glassTint: Color(0x1AC5BDD3),          // Lavender mist optic tint
+    glassTint: Color(0x1AC5BDD3), // Lavender mist optic tint
   );
 
   // Status bundle accessors with paired icon & label
@@ -440,12 +481,18 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? borderStrong,
     Color? divider,
     Color? scrim,
+    Color? secondaryBackground,
+    Color? disabledText,
+    Color? link,
+    Color? selectedBg,
+    Color? hoverBg,
     Color? primary,
     Color? primaryPressed,
     Color? onPrimary,
     Color? accent,
     Color? accentStrong,
     Color? accentOnHero,
+    Color? onAccent,
     Color? focusRing,
     Color? present,
     Color? presentBg,
@@ -463,12 +510,16 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? lunchBg,
     Color? success,
     Color? successBg,
+    Color? onSuccess,
     Color? warning,
     Color? warningBg,
+    Color? onWarning,
     Color? error,
     Color? errorBg,
+    Color? onError,
     Color? info,
     Color? infoBg,
+    Color? onInfo,
     Color? heroChip,
     Color? rateHigh,
     Color? rateMedium,
@@ -501,12 +552,18 @@ class AppColors extends ThemeExtension<AppColors> {
       borderStrong: borderStrong ?? this.borderStrong,
       divider: divider ?? this.divider,
       scrim: scrim ?? this.scrim,
+      secondaryBackground: secondaryBackground ?? this.secondaryBackground,
+      disabledText: disabledText ?? this.disabledText,
+      link: link ?? this.link,
+      selectedBg: selectedBg ?? this.selectedBg,
+      hoverBg: hoverBg ?? this.hoverBg,
       primary: primary ?? this.primary,
       primaryPressed: primaryPressed ?? this.primaryPressed,
       onPrimary: onPrimary ?? this.onPrimary,
       accent: accent ?? this.accent,
       accentStrong: accentStrong ?? this.accentStrong,
       accentOnHero: accentOnHero ?? this.accentOnHero,
+      onAccent: onAccent ?? this.onAccent,
       focusRing: focusRing ?? this.focusRing,
       present: present ?? this.present,
       presentBg: presentBg ?? this.presentBg,
@@ -524,12 +581,16 @@ class AppColors extends ThemeExtension<AppColors> {
       lunchBg: lunchBg ?? this.lunchBg,
       success: success ?? this.success,
       successBg: successBg ?? this.successBg,
+      onSuccess: onSuccess ?? this.onSuccess,
       warning: warning ?? this.warning,
       warningBg: warningBg ?? this.warningBg,
+      onWarning: onWarning ?? this.onWarning,
       error: error ?? this.error,
       errorBg: errorBg ?? this.errorBg,
+      onError: onError ?? this.onError,
       info: info ?? this.info,
       infoBg: infoBg ?? this.infoBg,
+      onInfo: onInfo ?? this.onInfo,
       heroChip: heroChip ?? this.heroChip,
       rateHigh: rateHigh ?? this.rateHigh,
       rateMedium: rateMedium ?? this.rateMedium,
@@ -552,27 +613,42 @@ class AppColors extends ThemeExtension<AppColors> {
     return AppColors(
       background: Color.lerp(background, other.background, t) ?? background,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
-      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t) ?? surfaceElevated,
-      surfaceMuted: Color.lerp(surfaceMuted, other.surfaceMuted, t) ?? surfaceMuted,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t) ??
+          surfaceElevated,
+      surfaceMuted:
+          Color.lerp(surfaceMuted, other.surfaceMuted, t) ?? surfaceMuted,
       surfaceTint: Color.lerp(surfaceTint, other.surfaceTint, t) ?? surfaceTint,
       hero: Color.lerp(hero, other.hero, t) ?? hero,
       heroRaised: Color.lerp(heroRaised, other.heroRaised, t) ?? heroRaised,
-      heroGradientEnd: Color.lerp(heroGradientEnd, other.heroGradientEnd, t) ?? heroGradientEnd,
+      heroGradientEnd: Color.lerp(heroGradientEnd, other.heroGradientEnd, t) ??
+          heroGradientEnd,
       onHero: Color.lerp(onHero, other.onHero, t) ?? onHero,
-      onHeroSecondary: Color.lerp(onHeroSecondary, other.onHeroSecondary, t) ?? onHeroSecondary,
+      onHeroSecondary: Color.lerp(onHeroSecondary, other.onHeroSecondary, t) ??
+          onHeroSecondary,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t) ?? textPrimary,
-      textSecondary: Color.lerp(textSecondary, other.textSecondary, t) ?? textSecondary,
+      textSecondary:
+          Color.lerp(textSecondary, other.textSecondary, t) ?? textSecondary,
       textMuted: Color.lerp(textMuted, other.textMuted, t) ?? textMuted,
       border: Color.lerp(border, other.border, t) ?? border,
-      borderStrong: Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
+      borderStrong:
+          Color.lerp(borderStrong, other.borderStrong, t) ?? borderStrong,
       divider: Color.lerp(divider, other.divider, t) ?? divider,
       scrim: Color.lerp(scrim, other.scrim, t) ?? scrim,
+      secondaryBackground: Color.lerp(secondaryBackground, other.secondaryBackground, t) ?? secondaryBackground,
+      disabledText: Color.lerp(disabledText, other.disabledText, t) ?? disabledText,
+      link: Color.lerp(link, other.link, t) ?? link,
+      selectedBg: Color.lerp(selectedBg, other.selectedBg, t) ?? selectedBg,
+      hoverBg: Color.lerp(hoverBg, other.hoverBg, t) ?? hoverBg,
       primary: Color.lerp(primary, other.primary, t) ?? primary,
-      primaryPressed: Color.lerp(primaryPressed, other.primaryPressed, t) ?? primaryPressed,
+      primaryPressed:
+          Color.lerp(primaryPressed, other.primaryPressed, t) ?? primaryPressed,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t) ?? onPrimary,
       accent: Color.lerp(accent, other.accent, t) ?? accent,
-      accentStrong: Color.lerp(accentStrong, other.accentStrong, t) ?? accentStrong,
-      accentOnHero: Color.lerp(accentOnHero, other.accentOnHero, t) ?? accentOnHero,
+      accentStrong:
+          Color.lerp(accentStrong, other.accentStrong, t) ?? accentStrong,
+      accentOnHero:
+          Color.lerp(accentOnHero, other.accentOnHero, t) ?? accentOnHero,
+      onAccent: Color.lerp(onAccent, other.onAccent, t) ?? onAccent,
       focusRing: Color.lerp(focusRing, other.focusRing, t) ?? focusRing,
       present: Color.lerp(present, other.present, t) ?? present,
       presentBg: Color.lerp(presentBg, other.presentBg, t) ?? presentBg,
@@ -581,7 +657,8 @@ class AppColors extends ThemeExtension<AppColors> {
       od: Color.lerp(od, other.od, t) ?? od,
       odBg: Color.lerp(odBg, other.odBg, t) ?? odBg,
       notEntered: Color.lerp(notEntered, other.notEntered, t) ?? notEntered,
-      notEnteredBg: Color.lerp(notEnteredBg, other.notEnteredBg, t) ?? notEnteredBg,
+      notEnteredBg:
+          Color.lerp(notEnteredBg, other.notEnteredBg, t) ?? notEnteredBg,
       excluded: Color.lerp(excluded, other.excluded, t) ?? excluded,
       excludedBg: Color.lerp(excludedBg, other.excludedBg, t) ?? excludedBg,
       breakColor: Color.lerp(breakColor, other.breakColor, t) ?? breakColor,
@@ -590,23 +667,37 @@ class AppColors extends ThemeExtension<AppColors> {
       lunchBg: Color.lerp(lunchBg, other.lunchBg, t) ?? lunchBg,
       success: Color.lerp(success, other.success, t) ?? success,
       successBg: Color.lerp(successBg, other.successBg, t) ?? successBg,
+      onSuccess: Color.lerp(onSuccess, other.onSuccess, t) ?? onSuccess,
       warning: Color.lerp(warning, other.warning, t) ?? warning,
       warningBg: Color.lerp(warningBg, other.warningBg, t) ?? warningBg,
+      onWarning: Color.lerp(onWarning, other.onWarning, t) ?? onWarning,
       error: Color.lerp(error, other.error, t) ?? error,
       errorBg: Color.lerp(errorBg, other.errorBg, t) ?? errorBg,
+      onError: Color.lerp(onError, other.onError, t) ?? onError,
       info: Color.lerp(info, other.info, t) ?? info,
       infoBg: Color.lerp(infoBg, other.infoBg, t) ?? infoBg,
+      onInfo: Color.lerp(onInfo, other.onInfo, t) ?? onInfo,
       heroChip: Color.lerp(heroChip, other.heroChip, t) ?? heroChip,
       rateHigh: Color.lerp(rateHigh, other.rateHigh, t) ?? rateHigh,
       rateMedium: Color.lerp(rateMedium, other.rateMedium, t) ?? rateMedium,
       rateLow: Color.lerp(rateLow, other.rateLow, t) ?? rateLow,
-      glassSurface: Color.lerp(glassSurface, other.glassSurface, t) ?? glassSurface,
-      glassSurfaceStrong: Color.lerp(glassSurfaceStrong, other.glassSurfaceStrong, t) ?? glassSurfaceStrong,
-      glassSurfaceSubtle: Color.lerp(glassSurfaceSubtle, other.glassSurfaceSubtle, t) ?? glassSurfaceSubtle,
-      glassSurfaceHero: Color.lerp(glassSurfaceHero, other.glassSurfaceHero, t) ?? glassSurfaceHero,
+      glassSurface:
+          Color.lerp(glassSurface, other.glassSurface, t) ?? glassSurface,
+      glassSurfaceStrong:
+          Color.lerp(glassSurfaceStrong, other.glassSurfaceStrong, t) ??
+              glassSurfaceStrong,
+      glassSurfaceSubtle:
+          Color.lerp(glassSurfaceSubtle, other.glassSurfaceSubtle, t) ??
+              glassSurfaceSubtle,
+      glassSurfaceHero:
+          Color.lerp(glassSurfaceHero, other.glassSurfaceHero, t) ??
+              glassSurfaceHero,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t) ?? glassBorder,
-      glassBorderStrong: Color.lerp(glassBorderStrong, other.glassBorderStrong, t) ?? glassBorderStrong,
-      glassHighlight: Color.lerp(glassHighlight, other.glassHighlight, t) ?? glassHighlight,
+      glassBorderStrong:
+          Color.lerp(glassBorderStrong, other.glassBorderStrong, t) ??
+              glassBorderStrong,
+      glassHighlight:
+          Color.lerp(glassHighlight, other.glassHighlight, t) ?? glassHighlight,
       glassScrim: Color.lerp(glassScrim, other.glassScrim, t) ?? glassScrim,
       glassTint: Color.lerp(glassTint, other.glassTint, t) ?? glassTint,
     );
@@ -653,9 +744,9 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.numericCell,
   });
 
-  /// Standard font family with fallback to Inter and platform sans-serif
-  static const String fontDisplay = 'Inter';
-  static const String fontBody = 'Inter';
+  /// Standard font family backed by bundled Roboto assets and platform sans-serif
+  static const String fontDisplay = 'Roboto';
+  static const String fontBody = 'Roboto';
 
   static const AppTypography standard = AppTypography(
     display: TextStyle(
@@ -769,7 +860,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
   );
 
   static AppTypography of(BuildContext context) {
-    return Theme.of(context).extension<AppTypography>() ?? AppTypography.standard;
+    return Theme.of(context).extension<AppTypography>() ??
+        AppTypography.standard;
   }
 
   @override
@@ -814,20 +906,27 @@ class AppTypography extends ThemeExtension<AppTypography> {
     if (other is! AppTypography) return this;
     return AppTypography(
       display: TextStyle.lerp(display, other.display, t) ?? display,
-      headlineLarge: TextStyle.lerp(headlineLarge, other.headlineLarge, t) ?? headlineLarge,
-      headlineMedium: TextStyle.lerp(headlineMedium, other.headlineMedium, t) ?? headlineMedium,
-      headlineSmall: TextStyle.lerp(headlineSmall, other.headlineSmall, t) ?? headlineSmall,
+      headlineLarge: TextStyle.lerp(headlineLarge, other.headlineLarge, t) ??
+          headlineLarge,
+      headlineMedium: TextStyle.lerp(headlineMedium, other.headlineMedium, t) ??
+          headlineMedium,
+      headlineSmall: TextStyle.lerp(headlineSmall, other.headlineSmall, t) ??
+          headlineSmall,
       titleLarge: TextStyle.lerp(titleLarge, other.titleLarge, t) ?? titleLarge,
-      titleMedium: TextStyle.lerp(titleMedium, other.titleMedium, t) ?? titleMedium,
+      titleMedium:
+          TextStyle.lerp(titleMedium, other.titleMedium, t) ?? titleMedium,
       bodyLarge: TextStyle.lerp(bodyLarge, other.bodyLarge, t) ?? bodyLarge,
       bodyMedium: TextStyle.lerp(bodyMedium, other.bodyMedium, t) ?? bodyMedium,
       bodySmall: TextStyle.lerp(bodySmall, other.bodySmall, t) ?? bodySmall,
       labelLarge: TextStyle.lerp(labelLarge, other.labelLarge, t) ?? labelLarge,
-      labelMedium: TextStyle.lerp(labelMedium, other.labelMedium, t) ?? labelMedium,
+      labelMedium:
+          TextStyle.lerp(labelMedium, other.labelMedium, t) ?? labelMedium,
       caption: TextStyle.lerp(caption, other.caption, t) ?? caption,
       numeric: TextStyle.lerp(numeric, other.numeric, t) ?? numeric,
-      numericLarge: TextStyle.lerp(numericLarge, other.numericLarge, t) ?? numericLarge,
-      numericCell: TextStyle.lerp(numericCell, other.numericCell, t) ?? numericCell,
+      numericLarge:
+          TextStyle.lerp(numericLarge, other.numericLarge, t) ?? numericLarge,
+      numericCell:
+          TextStyle.lerp(numericCell, other.numericCell, t) ?? numericCell,
     );
   }
 }
@@ -1105,14 +1204,19 @@ abstract class AppBreakpoints {
   static const double desktop = 1200.0;
   static const double maxContentWidth = 1200.0;
 
-  static bool isNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < narrowMobile;
-  static bool isCompact(BuildContext context) => MediaQuery.sizeOf(context).width < compactMobile;
-  static bool isMobile(BuildContext context) => MediaQuery.sizeOf(context).width < mobile;
+  static bool isNarrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < narrowMobile;
+  static bool isCompact(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < compactMobile;
+  static bool isMobile(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < mobile;
   static bool isTablet(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     return width >= mobile && width < desktop;
   }
-  static bool isDesktop(BuildContext context) => MediaQuery.sizeOf(context).width >= desktop;
+
+  static bool isDesktop(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= desktop;
 
   static T value<T>(
     BuildContext context, {

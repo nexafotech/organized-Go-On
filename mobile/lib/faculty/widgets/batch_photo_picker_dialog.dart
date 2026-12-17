@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../models/faculty_attendance_model.dart';
 import '../../services/faculty_service.dart';
@@ -58,22 +59,25 @@ class BatchPhotoPickerDialog extends StatefulWidget {
 class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
   final List<BatchPhotoItem> _photos = [];
   bool _isProcessing = false;
+  int _processedPhotoCount = 0;
   String? _errorMessage;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _pickFromGallery() async {
     try {
       final List<XFile> pickedFiles = await _picker.pickMultiImage(
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
       );
 
       if (pickedFiles.isNotEmpty) {
         for (final xf in pickedFiles) {
           final bytes = await xf.readAsBytes();
           _photos.add(BatchPhotoItem(
-            filename: xf.name.isNotEmpty ? xf.name : 'photo_${_photos.length + 1}.jpg',
+            filename: xf.name.isNotEmpty
+                ? xf.name
+                : 'photo_${_photos.length + 1}.jpg',
             bytes: bytes,
           ));
         }
@@ -92,9 +96,9 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
     try {
       final XFile? pickedFile = await _picker.pickImage(
         source: ImageSource.camera,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
       );
 
       if (pickedFile != null) {
@@ -127,28 +131,70 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
 
     setState(() {
       _isProcessing = true;
+      _processedPhotoCount = 0;
       _errorMessage = null;
     });
 
     try {
-      final facultyService = Provider.of<FacultyService>(context, listen: false);
-      final uploadList = _photos
-          .map((p) => (filename: p.filename, bytes: p.bytes.toList()))
-          .toList();
+      final facultyService =
+          Provider.of<FacultyService>(context, listen: false);
+      final List<BatchRecognitionResultModel> results = [];
+      Object? lastError;
 
-      final result = await facultyService.batchRecognizePhotos(
-        timetableEntryId: widget.timetableEntryId,
-        date: widget.date,
-        files: uploadList,
-      );
+      for (int i = 0; i < _photos.length; i++) {
+        if (!mounted) return;
+        final photo = _photos[i];
+        try {
+          final singleResult = await facultyService.batchRecognizePhotos(
+            timetableEntryId: widget.timetableEntryId,
+            date: widget.date,
+            files: [(filename: photo.filename, bytes: photo.bytes.toList())],
+          );
+          results.add(singleResult);
+        } catch (e) {
+          lastError = e;
+          results.add(BatchRecognitionResultModel(
+            totalPhotos: 1,
+            photosProcessed: 0,
+            photosFailed: 1,
+            totalFacesDetected: 0,
+            uniqueRecognizedCount: 0,
+            recognizedStudents: const [],
+            photoSummaries: [
+              BatchPhotoSummary(
+                filename: photo.filename,
+                facesDetected: 0,
+                recognizedCount: 0,
+                status: 'ERROR',
+                errorDetail: e is ApiException
+                    ? e.message
+                    : e.toString().replaceAll('ApiException: ', ''),
+              ),
+            ],
+          ));
+        }
+        if (mounted) {
+          setState(() {
+            _processedPhotoCount = i + 1;
+          });
+        }
+      }
+
+      final merged = BatchRecognitionResultModel.merge(results);
+      if (merged.photosProcessed == 0 && lastError != null) {
+        throw lastError;
+      }
 
       if (!mounted) return;
-      Navigator.of(context).pop(result);
+      Navigator.of(context).pop(merged);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _errorMessage = e.toString().replaceAll('ApiException: ', '');
+        _processedPhotoCount = 0;
+        _errorMessage = e is ApiException
+            ? e.message
+            : e.toString().replaceAll('ApiException: ', '');
       });
     }
   }
@@ -179,7 +225,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                       color: colors.primary.withValues(alpha: 0.12),
                       borderRadius: AppRadius.smallBorder,
                     ),
-                    child: Icon(Icons.photo_library_rounded, color: colors.primary, size: 22),
+                    child: Icon(Icons.photo_library_rounded,
+                        color: colors.primary, size: 22),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -195,7 +242,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                         ),
                         Text(
                           '${widget.periodName} • ${widget.className} • ${widget.date}',
-                          style: typography.caption.copyWith(color: colors.textMuted),
+                          style: typography.caption
+                              .copyWith(color: colors.textMuted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -217,7 +265,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
               // Instructions / Helper Text
               Text(
                 'Upload 1 or more classroom photos from different angles. The recognition engine will detect and combine all recognized students.',
-                style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                style:
+                    typography.bodySmall.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -229,13 +278,17 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: colors.primary,
-                          side: BorderSide(color: colors.primary.withValues(alpha: 0.5)),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                          side: BorderSide(
+                              color: colors.primary.withValues(alpha: 0.5)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.pillBorder),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
-                        onPressed: _photos.length >= 15 ? null : _pickFromGallery,
+                        onPressed:
+                            _photos.length >= 15 ? null : _pickFromGallery,
                         icon: const Icon(Icons.collections, size: 18),
-                        label: const Text('Add from Gallery', style: TextStyle(fontWeight: FontWeight.w600)),
+                        label: const Text('Add from Gallery',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -243,13 +296,17 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: colors.accent,
-                          side: BorderSide(color: colors.accent.withValues(alpha: 0.5)),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                          side: BorderSide(
+                              color: colors.accent.withValues(alpha: 0.5)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.pillBorder),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
-                        onPressed: _photos.length >= 15 ? null : _pickFromCamera,
+                        onPressed:
+                            _photos.length >= 15 ? null : _pickFromCamera,
                         icon: const Icon(Icons.camera_alt, size: 18),
-                        label: const Text('Take Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+                        label: const Text('Take Photo',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ],
@@ -264,16 +321,19 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.add_photo_alternate_outlined,
-                                size: 56, color: colors.textMuted.withValues(alpha: 0.5)),
+                                size: 56,
+                                color: colors.textMuted.withValues(alpha: 0.5)),
                             const SizedBox(height: AppSpacing.sm),
                             Text(
                               'No photos selected yet',
-                              style: typography.bodyMedium.copyWith(color: colors.textMuted),
+                              style: typography.bodyMedium
+                                  .copyWith(color: colors.textMuted),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Select 1, 2, 5, or up to 15 classroom photos',
-                              style: typography.caption.copyWith(color: colors.textMuted),
+                              style: typography.caption
+                                  .copyWith(color: colors.textMuted),
                             ),
                           ],
                         ),
@@ -293,8 +353,11 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                               ),
                               if (!_isProcessing)
                                 TextButton(
-                                  onPressed: () => setState(() => _photos.clear()),
-                                  child: Text('Clear All', style: TextStyle(color: colors.error, fontSize: 12)),
+                                  onPressed: () =>
+                                      setState(() => _photos.clear()),
+                                  child: Text('Clear All',
+                                      style: TextStyle(
+                                          color: colors.error, fontSize: 12)),
                                 ),
                             ],
                           ),
@@ -302,7 +365,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                           Expanded(
                             child: GridView.builder(
                               padding: const EdgeInsets.only(bottom: 8),
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 3,
                                 crossAxisSpacing: 8,
                                 mainAxisSpacing: 8,
@@ -326,10 +390,13 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                                       top: 4,
                                       left: 4,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.65),
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: Colors.black
+                                              .withValues(alpha: 0.65),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
                                         child: Text(
                                           '#${idx + 1}',
@@ -354,7 +421,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                                               color: Colors.black54,
                                               shape: BoxShape.circle,
                                             ),
-                                            child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                            child: const Icon(Icons.close,
+                                                size: 14, color: Colors.white),
                                           ),
                                         ),
                                       ),
@@ -371,11 +439,13 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
               if (_errorMessage != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: colors.errorBg,
                     borderRadius: AppRadius.smallBorder,
-                    border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+                    border:
+                        Border.all(color: colors.error.withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     children: [
@@ -384,7 +454,8 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: typography.bodySmall.copyWith(color: colors.error),
+                          style: typography.bodySmall
+                              .copyWith(color: colors.error),
                         ),
                       ),
                     ],
@@ -394,6 +465,23 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
 
               const SizedBox(height: AppSpacing.md),
 
+              // Progress bar when processing multi-photo batch
+              if (_isProcessing) ...[
+                ClipRRect(
+                  borderRadius: AppRadius.pillBorder,
+                  child: LinearProgressIndicator(
+                    value: _photos.isNotEmpty
+                        ? (_processedPhotoCount / _photos.length)
+                            .clamp(0.05, 1.0)
+                        : null,
+                    minHeight: 5,
+                    backgroundColor: colors.surfaceMuted,
+                    valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+
               // Bottom Actions
               SizedBox(
                 width: double.infinity,
@@ -402,9 +490,13 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  onPressed: (_photos.isEmpty || _isProcessing) ? null : _runRecognition,
+                  onPressed: (_photos.isEmpty || _isProcessing)
+                      ? null
+                      : _runRecognition,
                   icon: _isProcessing
                       ? const SizedBox(
                           width: 20,
@@ -415,11 +507,18 @@ class _BatchPhotoPickerDialogState extends State<BatchPhotoPickerDialog> {
                           ),
                         )
                       : const Icon(Icons.face_retouching_natural_rounded),
-                  label: Text(
-                    _isProcessing
-                        ? 'Processing Batch Recognition...'
-                        : 'Run Face Recognition (${_photos.length} photo${_photos.length == 1 ? '' : 's'})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _isProcessing
+                          ? (_photos.length > 1
+                              ? 'Analyzing Photo ${(_processedPhotoCount + 1).clamp(1, _photos.length)} of ${_photos.length}...'
+                              : 'Processing Recognition...')
+                          : 'Run Face Recognition (${_photos.length} photo${_photos.length == 1 ? '' : 's'})',
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
                   ),
                 ),
               ),

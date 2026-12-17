@@ -83,7 +83,9 @@ class MockFacultyForIconTest extends ChangeNotifier implements FacultyService {
 }
 
 void main() {
-  group('TimezoneUtils.isPeriodCompleted Unit Tests (Boundary & Logic Verification)', () {
+  group(
+      'TimezoneUtils.isPeriodCompleted Unit Tests (Boundary & Logic Verification)',
+      () {
     final today = DateTime(2026, 10, 20); // Tuesday, Oct 20, 2026
     final yesterday = DateTime(2026, 10, 19); // Monday, Oct 19, 2026
     final tomorrow = DateTime(2026, 10, 21); // Wednesday, Oct 21, 2026
@@ -99,7 +101,8 @@ void main() {
     });
 
     test('2. During period in progress on today -> returns false', () {
-      final now = DateTime(2026, 10, 20, 14, 15, 0); // 2:15 PM (in progress: 1:40 - 2:30)
+      final now = DateTime(
+          2026, 10, 20, 14, 15, 0); // 2:15 PM (in progress: 1:40 - 2:30)
       final result = TimezoneUtils.isPeriodCompleted(
         targetDate: today,
         endTimeStr: '14:30',
@@ -108,7 +111,9 @@ void main() {
       expect(result, isFalse);
     });
 
-    test('3. Exactly at period end time on today -> returns false (tick only after end time passed)', () {
+    test(
+        '3. Exactly at period end time on today -> returns false (tick only after end time passed)',
+        () {
       final now = DateTime(2026, 10, 20, 14, 30, 0); // Exactly 2:30:00 PM
       final result = TimezoneUtils.isPeriodCompleted(
         targetDate: today,
@@ -118,7 +123,9 @@ void main() {
       expect(result, isFalse);
     });
 
-    test('4. Immediately after period end time (1 second after) -> returns true', () {
+    test(
+        '4. Immediately after period end time (1 second after) -> returns true',
+        () {
       final now = DateTime(2026, 10, 20, 14, 30, 1); // 2:30:01 PM
       final result = TimezoneUtils.isPeriodCompleted(
         targetDate: today,
@@ -128,7 +135,9 @@ void main() {
       expect(result, isTrue);
     });
 
-    test('5. Past period earlier today (Period 1 finished at 10:00 AM) -> returns true', () {
+    test(
+        '5. Past period earlier today (Period 1 finished at 10:00 AM) -> returns true',
+        () {
       final now = DateTime(2026, 10, 20, 12, 6, 0); // 12:06 PM
       final result = TimezoneUtils.isPeriodCompleted(
         targetDate: today,
@@ -160,20 +169,40 @@ void main() {
 
     test('8. Missing, empty, or null end time -> returns false safely', () {
       final now = DateTime(2026, 10, 20, 12, 6, 0);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: null, now: now), isFalse);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: '', now: now), isFalse);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: '   ', now: now), isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: null, now: now),
+          isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: '', now: now),
+          isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: '   ', now: now),
+          isFalse);
     });
 
     test('9. Malformed end time strings -> returns false safely', () {
       final now = DateTime(2026, 10, 20, 12, 6, 0);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: 'invalid', now: now), isFalse);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: '25:00', now: now), isFalse);
-      expect(TimezoneUtils.isPeriodCompleted(targetDate: today, endTimeStr: '14:75', now: now), isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: 'invalid', now: now),
+          isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: '25:00', now: now),
+          isFalse);
+      expect(
+          TimezoneUtils.isPeriodCompleted(
+              targetDate: today, endTimeStr: '14:75', now: now),
+          isFalse);
     });
   });
 
-  group('Faculty Timetable Period Icon Widget Tests (Controlled Clock Scenarios)', () {
+  group(
+      'Faculty Timetable Period Icon Widget Tests (Controlled Clock Scenarios)',
+      () {
     // Tuesday schedule matching user's reference screenshot:
     // 1. Period 1: 09:10 - 10:00 (Foundations of Data Science)
     // 2. Period 5: 13:40 - 14:30 (Object Oriented Programming Systems)
@@ -258,7 +287,8 @@ void main() {
       return MultiProvider(
         providers: [
           ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
-          ChangeNotifierProvider<AuthService>.value(value: MockAuthForIconTest()),
+          ChangeNotifierProvider<AuthService>.value(
+              value: MockAuthForIconTest()),
         ],
         child: MaterialApp(
           home: FacultyDashboardScreen(simulatedTime: simulatedTime),
@@ -266,7 +296,9 @@ void main() {
       );
     }
 
-    testWidgets('10. Reference Screenshot Reproduction (Tuesday 12:06 PM): Period 5 & 6 display plain human icon, Period 1 displays tick', (tester) async {
+    testWidgets(
+        '10. Reference Screenshot Reproduction (Tuesday 12:06 PM): Period 5 & 6 display plain human icon, Period 1 displays tick',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -278,7 +310,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 12, 6, 0);
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       // Navigate to Timetable tab
@@ -308,7 +341,9 @@ void main() {
       expect(p6Icon.icon, equals(Icons.person_rounded));
     });
 
-    testWidgets('11. During period in progress (Tuesday 2:15 PM): Period 5 shows plain human icon', (tester) async {
+    testWidgets(
+        '11. During period in progress (Tuesday 2:15 PM): Period 5 shows plain human icon',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -320,7 +355,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 14, 15, 0);
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -329,11 +365,14 @@ void main() {
       await tester.tap(find.text('Tue'));
       await tester.pumpAndSettle();
 
-      final p5Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
+      final p5Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
       expect(p5Icon.icon, equals(Icons.person_rounded));
     });
 
-    testWidgets('12. Boundary: Exactly at 2:30:00 PM -> Period 5 shows plain human icon', (tester) async {
+    testWidgets(
+        '12. Boundary: Exactly at 2:30:00 PM -> Period 5 shows plain human icon',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -345,7 +384,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 14, 30, 0);
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -354,11 +394,14 @@ void main() {
       await tester.tap(find.text('Tue'));
       await tester.pumpAndSettle();
 
-      final p5Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
+      final p5Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
       expect(p5Icon.icon, equals(Icons.person_rounded));
     });
 
-    testWidgets('13. Immediately after end time (2:30:01 PM) -> Period 5 transitions to human-with-tick icon', (tester) async {
+    testWidgets(
+        '13. Immediately after end time (2:30:01 PM) -> Period 5 transitions to human-with-tick icon',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -370,7 +413,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 14, 30, 1);
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -380,15 +424,19 @@ void main() {
       await tester.pumpAndSettle();
 
       // Period 5 has finished -> MUST show human-with-tick
-      final p5Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
+      final p5Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_705')));
       expect(p5Icon.icon, equals(Icons.how_to_reg_rounded));
 
       // Period 6 (2:30 PM - 3:20 PM) is now in progress -> MUST show plain human icon
-      final p6Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_706')));
+      final p6Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_706')));
       expect(p6Icon.icon, equals(Icons.person_rounded));
     });
 
-    testWidgets('14. Switching to Monday (past date) shows human-with-tick icon for all historical periods', (tester) async {
+    testWidgets(
+        '14. Switching to Monday (past date) shows human-with-tick icon for all historical periods',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -399,7 +447,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 12, 6, 0); // Tuesday
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -409,11 +458,14 @@ void main() {
       await tester.tap(find.text('Mon'));
       await tester.pumpAndSettle();
 
-      final p1Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_702')));
+      final p1Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_702')));
       expect(p1Icon.icon, equals(Icons.how_to_reg_rounded));
     });
 
-    testWidgets('15. Switching to Wednesday (future date) shows plain human icon for all upcoming periods', (tester) async {
+    testWidgets(
+        '15. Switching to Wednesday (future date) shows plain human icon for all upcoming periods',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -424,7 +476,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 12, 6, 0); // Tuesday
       final mockFaculty = MockFacultyForIconTest(schedule: tuesdaySchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -434,11 +487,14 @@ void main() {
       await tester.tap(find.text('Wed'));
       await tester.pumpAndSettle();
 
-      final p2Icon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_703')));
+      final p2Icon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_703')));
       expect(p2Icon.icon, equals(Icons.person_rounded));
     });
 
-    testWidgets('16. Invalid or missing endTime safely renders plain human icon without crash or tick', (tester) async {
+    testWidgets(
+        '16. Invalid or missing endTime safely renders plain human icon without crash or tick',
+        (tester) async {
       final invalidSchedule = [
         FacultyScheduleItem(
           id: 999,
@@ -458,7 +514,8 @@ void main() {
       final simulatedTime = DateTime(2026, 10, 20, 12, 6, 0);
       final mockFaculty = MockFacultyForIconTest(schedule: invalidSchedule);
 
-      await tester.pumpWidget(buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
+      await tester.pumpWidget(
+          buildTestApp(mockFaculty: mockFaculty, simulatedTime: simulatedTime));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Timetable'));
@@ -467,7 +524,8 @@ void main() {
       await tester.tap(find.text('Tue'));
       await tester.pumpAndSettle();
 
-      final badIcon = tester.widget<Icon>(find.byKey(const Key('period_action_icon_999')));
+      final badIcon =
+          tester.widget<Icon>(find.byKey(const Key('period_action_icon_999')));
       expect(badIcon.icon, equals(Icons.person_rounded));
     });
   });

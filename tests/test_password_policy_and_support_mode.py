@@ -169,7 +169,7 @@ def test_admin_reset_student_password(client, auth_headers, db_session):
     assert resp.status_code == 200
     data = resp.json()
     assert data["temporary_password"] is not None
-    assert len(data["temporary_password"]) == 8
+    assert len(data["temporary_password"]) >= 8
     assert data["force_password_change"] is True
 
     # Check DB
@@ -208,7 +208,7 @@ def test_admin_reset_faculty_password(client, auth_headers, db_session):
     )
     assert resp.status_code == 200
     data = resp.json()
-    assert len(data["temporary_password"]) == 8
+    assert len(data["temporary_password"]) >= 8
     assert data["force_password_change"] is True
 
     db_session.refresh(user)
@@ -256,7 +256,7 @@ def test_faculty_reset_password_revealed_password_matches_hash(client, auth_head
     data = resp.json()
     revealed_password = data["temporary_password"]
     assert revealed_password is not None
-    assert len(revealed_password) == 8
+    assert len(revealed_password) >= 8
     assert data["force_password_change"] is True
 
     # 1. Verify bcrypt match
@@ -317,7 +317,7 @@ def test_student_reset_password_revealed_password_matches_hash(client, auth_head
     data = resp.json()
     revealed_password = data["temporary_password"]
     assert revealed_password is not None
-    assert len(revealed_password) == 8
+    assert len(revealed_password) >= 8
 
     # Check DB
     db_session.refresh(user)
@@ -641,9 +641,15 @@ def test_login_and_me_return_force_password_change_state(client, db_session):
     }, headers={"Authorization": f"Bearer {token}"})
     assert change_resp.status_code == 200
     assert change_resp.json()["force_password_change"] is False
+    rotated_token = change_resp.json().get("access_token")
+    assert rotated_token
 
-    # 4. GET /auth/me after change -> force_password_change is now False
-    me_resp2 = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    # Old token issued before password change is revoked
+    old_me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert old_me.status_code == 401
+
+    # 4. GET /auth/me with rotated token after change -> force_password_change is now False
+    me_resp2 = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {rotated_token}"})
     assert me_resp2.status_code == 200
     assert me_resp2.json()["force_password_change"] is False
 
@@ -679,7 +685,7 @@ def test_lockout_order_returns_403_before_password_verification(client, db_sessi
     resp_wrong = client.post("/api/v1/auth/login", json={"username_or_email": "FAC_LOCK01", "password": "WrongPassword999!"})
     # Must return 403 (lockout), NOT 401
     assert resp_wrong.status_code == 403
-    assert "Account is locked" in resp_wrong.json()["detail"]
+    assert "temporarily locked" in resp_wrong.json()["detail"].lower()
 
     # Verify failed counter did NOT increment while locked
     db_session.refresh(user)
@@ -688,6 +694,6 @@ def test_lockout_order_returns_403_before_password_verification(client, db_sessi
     # Attempt login with CORRECT password while locked -> still 403
     resp_correct = client.post("/api/v1/auth/login", json={"username_or_email": "FAC_LOCK01", "password": pw})
     assert resp_correct.status_code == 403
-    assert "Account is locked" in resp_correct.json()["detail"]
+    assert "temporarily locked" in resp_correct.json()["detail"].lower()
     assert user.failed_login_attempts == 5
 

@@ -159,7 +159,8 @@ class StudentDatasetViewModel {
       photoCount: json['photo_count'] as int? ?? 0,
       templateCount: json['template_count'] as int? ?? 0,
       photos: rawPhotos
-          .map((p) => StudentPhotoItemModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => StudentPhotoItemModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
     );
   }
@@ -229,7 +230,8 @@ class MultiPhotoEnrollResponseModel {
       replacedOldCount: json['replaced_old_count'] as int? ?? 0,
       message: json['message']?.toString() ?? '',
       items: rawItems
-          .map((i) => MultiPhotoResultItemModel.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => MultiPhotoResultItemModel.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }

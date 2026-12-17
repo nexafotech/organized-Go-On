@@ -2,7 +2,10 @@ import os
 import sys
 import json
 import cv2
-import face_recognition
+try:
+    import face_recognition
+except ImportError:
+    face_recognition = None
 
 # Ensure current path is in pythonpath
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -198,6 +201,8 @@ def seed_database():
                             continue
 
                         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+                        if face_recognition is None:
+                            continue
                         boxes = face_recognition.face_locations(rgb, model="hog")
                         encodings = face_recognition.face_encodings(rgb, boxes)
 

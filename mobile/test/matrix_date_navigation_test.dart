@@ -31,14 +31,16 @@ class MockAuthServiceForMatrix extends ChangeNotifier implements AuthService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockFacultyServiceForMatrix extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForMatrix extends ChangeNotifier
+    implements FacultyService {
   String requestedDate = '2026-10-05';
 
   @override
   bool get isClassAdvisor => true;
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async {
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async {
     return FacultyAuthorizedReportOptionsModel(
       facultyId: 1,
       facultyName: 'Dr. Smith',
@@ -220,7 +222,9 @@ void main() {
   }
 
   group('Class Advisor Attendance Matrix Date Navigation', () {
-    testWidgets('Date with records renders matrix table with students and periods', (tester) async {
+    testWidgets(
+        'Date with records renders matrix table with students and periods',
+        (tester) async {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
@@ -247,7 +251,9 @@ void main() {
       expect(find.text('LUNCH BREAK'), findsNothing);
     });
 
-    testWidgets('Date without records renders semantic NO RECORDS AVAILABLE empty state', (tester) async {
+    testWidgets(
+        'Date without records renders semantic NO RECORDS AVAILABLE empty state',
+        (tester) async {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
@@ -282,7 +288,8 @@ void main() {
       // Verify the semantic empty state is rendered
       expect(find.text('NO RECORDS AVAILABLE'), findsOneWidget);
       expect(
-        find.text('No attendance records are available for 2026-10-01. The class has no recorded attendance for this date.'),
+        find.text(
+            'No attendance records are available for 2026-10-01. The class has no recorded attendance for this date.'),
         findsOneWidget,
       );
 
@@ -292,14 +299,17 @@ void main() {
       expect(find.text('Absent: 0'), findsNothing);
     });
 
-    testWidgets('Summary tab renders NO RECORDS AVAILABLE when total periods is zero', (tester) async {
+    testWidgets(
+        'Summary tab renders NO RECORDS AVAILABLE when total periods is zero',
+        (tester) async {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
       // Mode 0: Summary Tab
       expect(find.text('NO RECORDS AVAILABLE'), findsOneWidget);
       expect(
-        find.text('No attendance records are available for this class selection. The class has no recorded attendance.'),
+        find.textContaining(
+            'No attendance records are available for this class selection.'),
         findsOneWidget,
       );
 
@@ -307,7 +317,9 @@ void main() {
       expect(find.text('0.0% Avg'), findsNothing);
     });
 
-    testWidgets('Historical tab renders NO RECORDS AVAILABLE when date range has no records', (tester) async {
+    testWidgets(
+        'Historical tab renders NO RECORDS AVAILABLE when date range has no records',
+        (tester) async {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
@@ -319,7 +331,8 @@ void main() {
 
       // Historical tab shows NO RECORDS AVAILABLE empty state
       expect(find.text('NO RECORDS AVAILABLE'), findsOneWidget);
-      expect(find.textContaining('No attendance records are available for'), findsOneWidget);
+      expect(find.textContaining('No attendance records are available for'),
+          findsOneWidget);
     });
   });
 }

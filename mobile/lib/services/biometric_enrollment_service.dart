@@ -45,7 +45,8 @@ class BiometricEnrollmentService extends ChangeNotifier {
     }
   }
 
-  Future<PoseValidationResultModel?> validatePose(File imageFile, String step, {bool mirrored = false}) async {
+  Future<PoseValidationResultModel?> validatePose(File imageFile, String step,
+      {bool mirrored = false}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -87,7 +88,8 @@ class BiometricEnrollmentService extends ChangeNotifier {
     }
   }
 
-  Future<bool> captureTemplate(File imageFile, String step, {bool mirrored = false}) async {
+  Future<bool> captureTemplate(File imageFile, String step,
+      {bool mirrored = false}) async {
     _isLoading = true;
     _errorMessage = null;
     _successMessage = null;
@@ -151,6 +153,109 @@ class BiometricEnrollmentService extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  Future<PoseValidationResultModel?> validatePoseBytes(
+    Uint8List imageBytes,
+    String filename,
+    String step, {
+    bool mirrored = false,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _apiClient.multipartPostBytes(
+        ApiConfig.studentEnrollValidatePose,
+        fileField: 'file',
+        bytes: imageBytes,
+        filename: filename.isNotEmpty ? filename : 'capture.jpg',
+        fields: {
+          'step': step,
+          'mirrored': mirrored.toString(),
+        },
+      );
+      if (response is Map<String, dynamic>) {
+        _lastValidation = PoseValidationResultModel.fromJson(response);
+        if (!_lastValidation!.valid) {
+          _errorMessage = _lastValidation!.message;
+        }
+      }
+      _isLoading = false;
+      notifyListeners();
+      return _lastValidation;
+    } on ApiException catch (e) {
+      _isLoading = false;
+      _errorMessage = e.message;
+      _lastValidation = PoseValidationResultModel(
+        valid: false,
+        status: 'VALIDATION_ERROR',
+        message: e.message,
+        guidance: [],
+        step: step,
+      );
+      notifyListeners();
+      return _lastValidation;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Failed to validate pose. Please try again.';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> captureTemplateBytes(
+    Uint8List imageBytes,
+    String filename,
+    String step, {
+    bool mirrored = false,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _apiClient.multipartPostBytes(
+        ApiConfig.studentEnrollCapture,
+        fileField: 'file',
+        bytes: imageBytes,
+        filename: filename.isNotEmpty ? filename : 'capture.jpg',
+        fields: {
+          'step': step,
+          'mirrored': mirrored.toString(),
+        },
+      );
+      if (response is Map<String, dynamic>) {
+        _successMessage = response['message']?.toString() ?? 'Template saved.';
+        await fetchEnrollmentStatus();
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } on ApiException catch (e) {
+      _isLoading = false;
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Failed to save face capture. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void clearStatus() {
+    _status = null;
+    _lastValidation = null;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
   }
 
   void clearValidation() {

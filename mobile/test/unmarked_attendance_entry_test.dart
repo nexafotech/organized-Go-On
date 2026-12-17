@@ -94,7 +94,9 @@ Widget createEntryScreen(FacultyService service) {
 
 void main() {
   group('Unmarked Attendance Entry Tests', () {
-    testWidgets('1-5. New session starts with all students UNMARKED and counters correct (Total=3, P=0, A=0, OD=0, Unmarked=3)', (tester) async {
+    testWidgets(
+        '1-5. New session starts with all students UNMARKED and counters correct (Total=3, P=0, A=0, OD=0, Unmarked=3)',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -120,7 +122,9 @@ void main() {
       expect(find.text('Deepika Sharma'), findsOneWidget);
     });
 
-    testWidgets('6-10. Selecting Present, Absent, OD updates counters and student status dynamically', (tester) async {
+    testWidgets(
+        '6-10. Selecting Present, Absent, OD updates counters and student status dynamically',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -147,7 +151,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Present=1, Absent=1, OD=0, Unmarked=1
-      expect(find.text('1'), findsNWidgets(3)); // Present=1, Absent=1, Unmarked=1
+      expect(
+          find.text('1'), findsNWidgets(3)); // Present=1, Absent=1, Unmarked=1
 
       // 8. Mark third student OD (opens dialog)
       await tester.tap(odButtons.at(2));
@@ -181,7 +186,9 @@ void main() {
       expect(find.text('2'), findsOneWidget); // OD=2
     });
 
-    testWidgets('11. All Present bulk action explicitly marks all students Present', (tester) async {
+    testWidgets(
+        '11. All Present bulk action explicitly marks all students Present',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -199,7 +206,9 @@ void main() {
       expect(find.text('0'), findsNWidgets(3)); // Absent=0, OD=0, Unmarked=0
     });
 
-    testWidgets('12. All Absent bulk action explicitly marks all students Absent', (tester) async {
+    testWidgets(
+        '12. All Absent bulk action explicitly marks all students Absent',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -217,7 +226,8 @@ void main() {
       expect(find.text('0'), findsNWidgets(3)); // Present=0, OD=0, Unmarked=0
     });
 
-    testWidgets('13. Search/filter preserves selected attendance status', (tester) async {
+    testWidgets('13. Search/filter preserves selected attendance status',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -249,7 +259,9 @@ void main() {
       expect(find.text('2'), findsOneWidget); // Unmarked=2
     });
 
-    testWidgets('14. Case B: Existing saved attendance statuses are restored correctly', (tester) async {
+    testWidgets(
+        '14. Case B: Existing saved attendance statuses are restored correctly',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -304,7 +316,9 @@ void main() {
       expect(find.text('OD: Symposium'), findsOneWidget);
     });
 
-    testWidgets('15. Submission blocked with warning when unmarked students exist', (tester) async {
+    testWidgets(
+        '15. Submission blocked with warning when unmarked students exist',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -322,12 +336,15 @@ void main() {
 
       // Warning snackbar shown
       expect(
-        find.text('Cannot submit: 3 students remain unmarked. Please mark all students as Present, Absent, or OD.'),
+        find.text(
+            'Cannot submit: 3 students remain unmarked. Please mark all students as Present, Absent, or OD.'),
         findsOneWidget,
       );
     });
 
-    testWidgets('16. Submission succeeds when all students are marked and records contain no UNMARKED status', (tester) async {
+    testWidgets(
+        '16. Submission succeeds when all students are marked and records contain no UNMARKED status',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());

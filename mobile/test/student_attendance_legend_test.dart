@@ -28,7 +28,8 @@ void main() {
   }
 
   group('Student Attendance Status Legend Simplification Tests', () {
-    testWidgets('Student legend renders only P, A, and OD in Light Theme', (tester) async {
+    testWidgets('Student legend renders only P, A, and OD in Light Theme',
+        (tester) async {
       await tester.pumpWidget(
         buildTestWidget(
           themeMode: ThemeMode.light,
@@ -70,7 +71,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Student legend renders only P, A, and OD in Dark Theme', (tester) async {
+    testWidgets('Student legend renders only P, A, and OD in Dark Theme',
+        (tester) async {
       await tester.pumpWidget(
         buildTestWidget(
           themeMode: ThemeMode.dark,
@@ -89,7 +91,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Responsive wrapping on narrow 320px phone viewport with zero overflow', (tester) async {
+    testWidgets(
+        'Responsive wrapping on narrow 320px phone viewport with zero overflow',
+        (tester) async {
       await tester.pumpWidget(
         buildTestWidget(
           width: 320,
@@ -106,7 +110,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Default / Faculty legend retains all statuses and policy info', (tester) async {
+    testWidgets('Default / Faculty legend retains all statuses and policy info',
+        (tester) async {
       await tester.pumpWidget(
         buildTestWidget(
           child: const AttendanceLegend(),
@@ -119,8 +124,8 @@ void main() {
       expect(find.text('Present'), findsOneWidget);
       expect(find.text('Absent'), findsOneWidget);
       expect(find.text('On Duty'), findsOneWidget);
-      expect(find.text('Half Day Present'), findsOneWidget);
-      expect(find.text('Half Day Absent'), findsOneWidget);
+      expect(find.text('Half Day Present'), findsNothing);
+      expect(find.text('Half Day Absent'), findsNothing);
       expect(find.text('Lunch Break'), findsNothing);
       expect(find.text('Not Entered'), findsOneWidget);
       expect(find.textContaining('Policy: On Duty (OD)'), findsOneWidget);

@@ -14,6 +14,8 @@ class UserModel {
   final String? employeeId;
   final String? avatarId;
   final String? phone;
+  final String? institution;
+  final String? createdAt;
 
   UserModel({
     required this.id,
@@ -31,6 +33,8 @@ class UserModel {
     this.employeeId,
     this.avatarId,
     this.phone,
+    this.institution,
+    this.createdAt,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -50,6 +54,8 @@ class UserModel {
       employeeId: json['employee_id'] as String?,
       avatarId: json['avatar_id'] as String?,
       phone: json['phone'] as String?,
+      institution: json['institution'] as String?,
+      createdAt: json['created_at'] != null ? json['created_at'].toString() : null,
     );
   }
 
@@ -70,6 +76,8 @@ class UserModel {
       'employee_id': employeeId,
       'avatar_id': avatarId,
       'phone': phone,
+      'institution': institution,
+      'created_at': createdAt,
     };
   }
 
@@ -89,6 +97,8 @@ class UserModel {
     String? employeeId,
     String? avatarId,
     String? phone,
+    String? institution,
+    String? createdAt,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -106,10 +116,14 @@ class UserModel {
       employeeId: employeeId ?? this.employeeId,
       avatarId: avatarId ?? this.avatarId,
       phone: phone ?? this.phone,
+      institution: institution ?? this.institution,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 
   bool get isStudent => role == 'STUDENT';
   bool get isFaculty => role == 'FACULTY' || role == 'ADMIN';
   bool get isAdmin => role == 'ADMIN';
+  bool get isHod => role == 'HOD';
+  bool get isPrincipal => role == 'PRINCIPAL';
 }

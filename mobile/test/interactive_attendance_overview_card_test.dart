@@ -17,7 +17,9 @@ void main() {
   }
 
   group('InteractiveAttendanceOverviewCard Center Percentage Tests', () {
-    testWidgets('Renders actual total day present percentage in center puck instead of literal %', (tester) async {
+    testWidgets(
+        'Renders actual total day present percentage in center puck instead of literal %',
+        (tester) async {
       final summary = StudentSummaryModel(
         studentId: 10,
         fullName: 'Jane Doe',
@@ -40,13 +42,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify 90% is displayed in center puck
+      final legendRow = find.byKey(const ValueKey('attendance_status_single_line_row'));
+      expect(legendRow, findsOneWidget);
       expect(find.text('90%'), findsOneWidget);
       expect(find.text('ATTENDANCE'), findsOneWidget);
-      expect(find.text('90.0%'), findsOneWidget); // Legend pill
-      expect(find.text('Present (18 / 20)'), findsOneWidget);
+      expect(find.text('90.0%'), findsOneWidget); // Legend segment
+      expect(find.descendant(of: legendRow, matching: find.text('Present')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('18 / 20')), findsOneWidget);
+      expect(
+        tester.getCenter(find.descendant(of: legendRow, matching: find.text('Present'))).dy,
+        equals(tester.getCenter(find.descendant(of: legendRow, matching: find.text('On-Duty'))).dy),
+      );
     });
 
-    testWidgets('Renders decimal percentage when present percentage has fractional value', (tester) async {
+    testWidgets(
+        'Renders decimal percentage when present percentage has fractional value',
+        (tester) async {
       final summary = StudentSummaryModel(
         studentId: 10,
         fullName: 'Jane Doe',
@@ -69,12 +80,16 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify decimal percentage 87.5% is displayed in center puck and in legend
+      final legendRow = find.byKey(const ValueKey('attendance_status_single_line_row'));
       expect(find.text('87.5%'), findsNWidgets(2));
       expect(find.text('ATTENDANCE'), findsOneWidget);
-      expect(find.text('Present (7 / 8)'), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('Present')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('7 / 8')), findsOneWidget);
     });
 
-    testWidgets('Overall attendance graph never exceeds 100% when OD is counted as present', (tester) async {
+    testWidgets(
+        'Overall attendance graph never exceeds 100% when OD is counted as present',
+        (tester) async {
       // Exactly reproducing the scenario from user screenshot:
       // Total: 13, Present: 10 (which includes 1 OD), purePresent: 9, Absent: 3, OD: 1, Percentage: 76.9%
       final summary = StudentSummaryModel(
@@ -103,26 +118,43 @@ void main() {
       expect(find.text('76.9%'), findsOneWidget);
       expect(find.text('ATTENDANCE'), findsOneWidget);
 
-      // Mutually exclusive legend pills:
+      // Mutually exclusive legend segments (all on a single horizontal line):
       // Pure Present: 9 / 13 = 69.2%
       // Absent: 3 / 13 = 23.1%
       // On-Duty: 1 / 13 = 7.7%
-      expect(find.text('Present (9 / 13)'), findsOneWidget);
-      expect(find.text('69.2%'), findsOneWidget);
+      final legendRow = find.byKey(const ValueKey('attendance_status_single_line_row'));
+      expect(legendRow, findsOneWidget);
 
-      expect(find.text('Absent (3 / 13)'), findsOneWidget);
-      expect(find.text('23.1%'), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('Present')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('9 / 13')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('69.2%')), findsOneWidget);
 
-      expect(find.text('On-Duty (1 / 13)'), findsOneWidget);
-      expect(find.text('7.7%'), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('Absent')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('3 / 13')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('23.1%')), findsOneWidget);
+
+      expect(find.descendant(of: legendRow, matching: find.text('On-Duty')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('1 / 13')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('7.7%')), findsOneWidget);
+
+      expect(
+        tester.getCenter(find.descendant(of: legendRow, matching: find.text('Present'))).dy,
+        equals(tester.getCenter(find.descendant(of: legendRow, matching: find.text('Absent'))).dy),
+      );
+      expect(
+        tester.getCenter(find.descendant(of: legendRow, matching: find.text('Absent'))).dy,
+        equals(tester.getCenter(find.descendant(of: legendRow, matching: find.text('On-Duty'))).dy),
+      );
 
       // Verify mathematical integrity:
       // Breakdown: 69.2% + 23.1% + 7.7% = 100.0% (NEVER 107.7%)
       // Counts: 9 + 3 + 1 = 13 == Total
-      expect(find.text('Present (10 / 13)'), findsNothing);
+      expect(find.text('10 / 13'), findsNothing);
     });
 
-    testWidgets('Automatic fallback purePresentCount prevents double count even when purePresent is null', (tester) async {
+    testWidgets(
+        'Automatic fallback purePresentCount prevents double count even when purePresent is null',
+        (tester) async {
       final summary = StudentSummaryModel.fromJson({
         'student_id': 102,
         'full_name': 'Fallback Student',
@@ -145,9 +177,11 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Present (9 / 13)'), findsOneWidget);
-      expect(find.text('69.2%'), findsOneWidget);
-      expect(find.text('Present (10 / 13)'), findsNothing);
+      final legendRow = find.byKey(const ValueKey('attendance_status_single_line_row'));
+      expect(find.descendant(of: legendRow, matching: find.text('Present')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('9 / 13')), findsOneWidget);
+      expect(find.descendant(of: legendRow, matching: find.text('69.2%')), findsOneWidget);
+      expect(find.text('10 / 13'), findsNothing);
     });
   });
 }

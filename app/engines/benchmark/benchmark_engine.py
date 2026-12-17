@@ -2,7 +2,10 @@ import os
 import json
 import time
 import glob
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
 from typing import List, Dict, Any, Tuple, Optional
 

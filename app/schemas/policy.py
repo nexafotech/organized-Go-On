@@ -63,6 +63,49 @@ class AttendancePolicyUpdate(BaseModel):
     description: Optional[str] = None
 
 
+class PolicyAuditHistoryItem(BaseModel):
+    id: int
+    user_id: Optional[int] = None
+    user_name: Optional[str] = None
+    action: str
+    details: Optional[str] = None
+    timestamp: str
+
+    class Config:
+        from_attributes = True
+
+
+class AttendanceFormulaPreviewRequest(BaseModel):
+    calculation_mode: str = "RECORD_BASED"
+    calculation_unit: str = "PERIOD"
+    minimum_percentage: float = 75.0
+    warning_threshold: float = 75.0
+    critical_threshold: float = 65.0
+    od_calculation_mode: str = "COUNT_AS_PRESENT"
+    od_enabled: bool = True
+    unmarked_behavior: str = "NOT_ENTERED"
+    exclude_no_class: bool = True
+    exclude_suspended: bool = True
+    sample_total_periods: int = 60
+    sample_present_periods: int = 50
+    sample_absent_periods: int = 8
+    sample_od_periods: int = 2
+    sample_unmarked_periods: int = 0
+    sample_cancelled_periods: int = 4
+
+
+class AttendanceFormulaPreviewResponse(BaseModel):
+    formula_latex: str
+    formula_plain: str
+    calculation_mode: str
+    sample_eligible_units: float
+    sample_credited_units: float
+    sample_percentage: float
+    status: str
+    is_eligible: bool
+    explanation: str
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Auth Settings Schemas
 # ─────────────────────────────────────────────────────────────────────────────

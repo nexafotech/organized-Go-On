@@ -31,7 +31,9 @@ class AttendanceLegend extends StatelessWidget {
         color: colors.glassSurfaceSubtle,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: colors.isDark ? colors.glassBorderStrong : const Color(0xFFE2E8F0),
+          color: colors.isDark
+              ? colors.glassBorderStrong
+              : const Color(0xFFE2E8F0),
           width: 1.0,
         ),
       ),
@@ -44,7 +46,8 @@ class AttendanceLegend extends StatelessWidget {
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: color.withValues(alpha: 0.65), width: 1.0),
+              border:
+                  Border.all(color: color.withValues(alpha: 0.65), width: 1.0),
             ),
             child: Text(
               code,
@@ -101,7 +104,8 @@ class AttendanceLegend extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: colors.primary),
+                    Icon(Icons.info_outline_rounded,
+                        size: 16, color: colors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -122,16 +126,18 @@ class AttendanceLegend extends StatelessWidget {
               if (!_isSimplified) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                   decoration: BoxDecoration(
                     color: colors.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+                    border: Border.all(
+                        color: colors.primary.withValues(alpha: 0.2)),
                   ),
                   child: Text(
                     'Academic Policy',
                     style: TextStyle(
-                      fontSize: 9.5,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       color: colors.primary,
                     ),
@@ -172,23 +178,7 @@ class AttendanceLegend extends StatelessWidget {
               if (!_isSimplified) ...[
                 _buildLegendItem(
                   context,
-                  code: 'HD-P',
-                  label: 'Half Day Present',
-                  color: colors.warning,
-                  bgColor: colors.warningBg,
-                  icon: Icons.star_half_rounded,
-                ),
-                _buildLegendItem(
-                  context,
-                  code: 'HD-A',
-                  label: 'Half Day Absent',
-                  color: colors.error,
-                  bgColor: colors.errorBg,
-                  icon: Icons.hourglass_bottom_rounded,
-                ),
-                _buildLegendItem(
-                  context,
-                  code: '-',
+                  code: '—',
                   label: 'Not Entered',
                   color: colors.notEntered,
                   bgColor: colors.notEnteredBg,
@@ -205,7 +195,9 @@ class AttendanceLegend extends StatelessWidget {
                 color: colors.glassSurfaceSubtle,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: colors.isDark ? colors.glassBorderStrong : const Color(0xFFE2E8F0),
+                  color: colors.isDark
+                      ? colors.glassBorderStrong
+                      : const Color(0xFFE2E8F0),
                   width: 0.9,
                 ),
               ),
