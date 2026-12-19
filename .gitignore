@@ -31,7 +31,8 @@ mobile/android/key.properties
 *.sqlite-wal
 *.db-shm
 *.db-wal
-# Allow placeholder keepfiles
+# Backup snapshots (keep placeholder keepfiles only)
+/backups/**
 !/backups/.gitkeep
 !/backups/README.md
 
@@ -102,6 +103,7 @@ window_dump.xml
 !tools/README.md
 !tools/.gitkeep
 tools/*.bin
+tools/ngrok.exe
 
 # ── IDE ───────────────────────────────────────────────────
 .idea/
