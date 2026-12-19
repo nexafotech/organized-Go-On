@@ -247,6 +247,8 @@ class ClassAttendanceItem {
   final String statusLabel;
   final String? lastUpdatedTime;
   final List<ClassAttendanceStudentItem> students;
+  final int studentsTotal;
+  final bool studentsTruncated;
 
   ClassAttendanceItem({
     required this.classId,
@@ -264,12 +266,42 @@ class ClassAttendanceItem {
     required this.statusLabel,
     this.lastUpdatedTime,
     required this.students,
-  });
+    int? studentsTotal,
+    this.studentsTruncated = false,
+  }) : studentsTotal = studentsTotal ?? students.length;
+
+  ClassAttendanceItem copyWith({
+    List<ClassAttendanceStudentItem>? students,
+    int? studentsTotal,
+    bool? studentsTruncated,
+  }) {
+    final nextStudents = students ?? this.students;
+    return ClassAttendanceItem(
+      classId: classId,
+      className: className,
+      year: year,
+      semester: semester,
+      department: department,
+      totalEnrolled: totalEnrolled,
+      sessionsTodayCount: sessionsTodayCount,
+      completedSessionsCount: completedSessionsCount,
+      presentCount: presentCount,
+      absentCount: absentCount,
+      unmarkedCount: unmarkedCount,
+      attendancePercentage: attendancePercentage,
+      statusLabel: statusLabel,
+      lastUpdatedTime: lastUpdatedTime,
+      students: nextStudents,
+      studentsTotal: studentsTotal ?? nextStudents.length,
+      studentsTruncated: studentsTruncated ?? this.studentsTruncated,
+    );
+  }
 
   factory ClassAttendanceItem.fromJson(Map<String, dynamic> json) {
     final stus = (json['students'] as List? ?? [])
         .map((e) => ClassAttendanceStudentItem.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final total = json['students_total'] as int? ?? stus.length;
     return ClassAttendanceItem(
       classId: json['class_id'] as int? ?? 0,
       className: json['class_name'] as String? ?? 'Class Section',
@@ -286,6 +318,8 @@ class ClassAttendanceItem {
       statusLabel: json['status_label'] as String? ?? 'No sessions today',
       lastUpdatedTime: json['last_updated_time'] as String?,
       students: stus,
+      studentsTotal: total,
+      studentsTruncated: json['students_truncated'] as bool? ?? (stus.length < total),
     );
   }
 }
@@ -367,6 +401,32 @@ class PrincipalAttendanceSummary {
     this.shortageThreshold = 75.0,
     required this.missingSessions,
   });
+
+  PrincipalAttendanceSummary copyWith({
+    List<DepartmentAttendanceGroup>? departmentGroups,
+    List<ClassAttendanceItem>? classes,
+    List<ShortageStudentItem>? shortageStudents,
+    int? shortageTotalCount,
+  }) {
+    return PrincipalAttendanceSummary(
+      date: date,
+      totalMarkedRecords: totalMarkedRecords,
+      presentCount: presentCount,
+      lateCount: lateCount,
+      absentCount: absentCount,
+      excusedCount: excusedCount,
+      attendanceRate: attendanceRate,
+      totalEnrolled: totalEnrolled,
+      totalScheduledSessions: totalScheduledSessions,
+      completedSessions: completedSessions,
+      departmentGroups: departmentGroups ?? this.departmentGroups,
+      classes: classes ?? this.classes,
+      shortageStudents: shortageStudents ?? this.shortageStudents,
+      shortageTotalCount: shortageTotalCount ?? this.shortageTotalCount,
+      shortageThreshold: shortageThreshold,
+      missingSessions: missingSessions,
+    );
+  }
 
   factory PrincipalAttendanceSummary.fromJson(Map<String, dynamic> json) {
     final s = Map<String, dynamic>.from(json['summary'] as Map? ?? {});

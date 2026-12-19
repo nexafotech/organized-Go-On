@@ -112,7 +112,7 @@ class PrincipalService extends ChangeNotifier {
   }
 
   // 3. Attendance & Academic Monitoring
-    Future<PrincipalAttendanceSummary?> fetchAttendanceMonitoring({
+  Future<PrincipalAttendanceSummary?> fetchAttendanceMonitoring({
     String? date,
     String? department,
     String? year,
@@ -133,6 +133,8 @@ class PrincipalService extends ChangeNotifier {
       if (status != null && status.isNotEmpty && status != 'All Statuses') queryParams['status'] = status;
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
       if (threshold != null) queryParams['threshold'] = threshold.toString();
+      // Pass shortage_limit=0 so large-campus overview never hides below-threshold students.
+      queryParams['shortage_limit'] = '0';
 
       final uri = Uri.parse('/api/v1/principal/attendance').replace(
         queryParameters: queryParams.isNotEmpty ? queryParams : null,
@@ -149,6 +151,69 @@ class PrincipalService extends ChangeNotifier {
       _errorMessage = e.toString();
       notifyListeners();
       return null;
+    }
+  }
+
+  /// Fetch full untruncated student roster for a specific class card when
+  /// overview capped per-class student logs on large campuses.
+  Future<bool> fetchFullClassAttendanceStudents({
+    required int classId,
+    String? date,
+    String? status,
+    String? search,
+  }) async {
+    final current = _attendanceSummary;
+    if (current == null) return false;
+    try {
+      final queryParams = <String, String>{
+        'class_id': classId.toString(),
+        'student_limit': '0',
+        'shortage_limit': '1',
+      };
+      if (date != null && date.isNotEmpty) queryParams['date_str'] = date;
+      if (status != null && status.isNotEmpty && status != 'All Statuses') queryParams['status'] = status;
+      if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
+
+      final uri = Uri.parse('/api/v1/principal/attendance').replace(queryParameters: queryParams);
+      final res = await _apiClient.get(uri.toString());
+      if (res is! Map) return false;
+      final scoped = PrincipalAttendanceSummary.fromJson(Map<String, dynamic>.from(res));
+      final updatedClass = scoped.classes.where((c) => c.classId == classId).firstOrNull;
+      if (updatedClass == null) return false;
+
+      ClassAttendanceItem replaceItem(ClassAttendanceItem old) {
+        if (old.classId != classId) return old;
+        return old.copyWith(
+          students: updatedClass.students,
+          studentsTotal: updatedClass.studentsTotal,
+          studentsTruncated: false,
+        );
+      }
+
+      final nextClasses = current.classes.map(replaceItem).toList();
+      final nextGroups = current.departmentGroups
+          .map((g) => DepartmentAttendanceGroup(
+                department: g.department,
+                hodName: g.hodName,
+                totalEnrolled: g.totalEnrolled,
+                sessionsCount: g.sessionsCount,
+                presentCount: g.presentCount,
+                absentCount: g.absentCount,
+                unmarkedCount: g.unmarkedCount,
+                attendanceRate: g.attendanceRate,
+                classes: g.classes.map(replaceItem).toList(),
+              ))
+          .toList();
+
+      _attendanceSummary = current.copyWith(
+        classes: nextClasses,
+        departmentGroups: nextGroups,
+      );
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
     }
   }
 

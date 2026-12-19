@@ -40,6 +40,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Security (B4): never process test automation intent extras in non-debuggable release builds.
+        val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!isDebuggable) return
         if (intent == null) return
         val action = intent.getStringExtra("GOON_ACTION") ?: return
         val map = mutableMapOf<String, Any?>("action" to action)

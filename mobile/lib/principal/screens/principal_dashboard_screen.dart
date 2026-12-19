@@ -70,6 +70,7 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
   final TextEditingController _attendanceSearchController = TextEditingController();
   final Set<int> _expandedClassIds = {};
   final Set<int> _expandedAttendanceLogs = {};
+  final Set<int> _loadingClassRosters = {};
 
   // Module 5: Custom Attendance Report State
   String _customReportScope = 'college'; // 'college', 'department', 'class'
@@ -1603,7 +1604,10 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                   ),
                 ),
                 child: Text(
-                  '${summary?.shortageTotalCount ?? (summary?.shortageStudents.length ?? 0)} ${(summary?.shortageStudents.length ?? 0) == 1 ? "Student" : "Students"}',
+                  () {
+                    final tot = summary?.shortageTotalCount ?? (summary?.shortageStudents.length ?? 0);
+                    return '$tot ${tot == 1 ? "Student" : "Students"}';
+                  }(),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1611,6 +1615,11 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                   ),
                 ),
               ),
+              if (summary != null && summary.shortageStudents.isNotEmpty)
+                Text(
+                  'Showing ${summary.shortageStudents.length} of ${summary.shortageTotalCount}',
+                  style: TextStyle(fontSize: 11, color: colors.textSecondary, fontWeight: FontWeight.w500),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -1945,7 +1954,7 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                 ),
               ),
             )
-          else
+          else ...[
             ...summary!.shortageStudents.map((s) => Card(
               color: colors.surface,
               margin: const EdgeInsets.only(bottom: 8),
@@ -2001,6 +2010,30 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                 ),
               ),
             )),
+            if (summary.shortageStudents.length < summary.shortageTotalCount)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final dateStr = '${_selectedAttendanceDate.year.toString().padLeft(4, '0')}-${_selectedAttendanceDate.month.toString().padLeft(2, '0')}-${_selectedAttendanceDate.day.toString().padLeft(2, '0')}';
+                    service.fetchAttendanceMonitoring(
+                      date: dateStr,
+                      department: _selectedAttendanceDept != 'All Departments' ? _selectedAttendanceDept : null,
+                      year: _selectedAttendanceYear != 'All Years' ? _selectedAttendanceYear : null,
+                      classId: _selectedAttendanceClassId,
+                      status: _selectedAttendanceStatus != 'All Statuses' ? _selectedAttendanceStatus : null,
+                      search: _attendanceSearchController.text.trim().isNotEmpty ? _attendanceSearchController.text.trim() : null,
+                      threshold: _selectedShortageThreshold,
+                    );
+                  },
+                  icon: const Icon(Icons.unfold_more, size: 16),
+                  label: Text(
+                    'Showing ${summary.shortageStudents.length} of ${summary.shortageTotalCount} — Load all ${summary.shortageTotalCount} shortage students',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: colors.link),
+                  ),
+                ),
+              ),
+          ],
           const SizedBox(height: 24),
 
           // ── DEPARTMENT / CLASS ATTENDANCE BREAKDOWN ──
@@ -2233,7 +2266,14 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text('Student Attendance Log (${c.students.length})', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: colors.textPrimary)),
+                                        Expanded(
+                                          child: Text(
+                                            c.studentsTruncated && !_expandedAttendanceLogs.contains(c.classId)
+                                                ? 'Student Attendance Log (${c.studentsTotal} total · showing ${c.students.length < 15 ? c.students.length : 15})'
+                                                : 'Student Attendance Log (${c.studentsTotal})',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: colors.textPrimary),
+                                          ),
+                                        ),
                                         if (c.lastUpdatedTime != null)
                                           Text('Updated: ${c.lastUpdatedTime}', style: TextStyle(fontSize: 10, color: colors.textSecondary)),
                                       ],
@@ -2279,24 +2319,48 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                                            ),
                                          );
                                        }),
-                                       if (c.students.length > 15)
+                                       if (c.studentsTotal > 15)
                                          Align(
                                            alignment: Alignment.centerLeft,
                                            child: TextButton(
                                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                             onPressed: () {
-                                               setState(() {
-                                                 if (_expandedAttendanceLogs.contains(c.classId)) {
-                                                   _expandedAttendanceLogs.remove(c.classId);
-                                                 } else {
-                                                   _expandedAttendanceLogs.add(c.classId);
-                                                 }
-                                               });
-                                             },
+                                             onPressed: _loadingClassRosters.contains(c.classId)
+                                                 ? null
+                                                 : () async {
+                                                     if (_expandedAttendanceLogs.contains(c.classId)) {
+                                                       setState(() {
+                                                         _expandedAttendanceLogs.remove(c.classId);
+                                                       });
+                                                       return;
+                                                     }
+                                                     if (c.studentsTruncated) {
+                                                       setState(() {
+                                                         _loadingClassRosters.add(c.classId);
+                                                       });
+                                                       final dateStr = '${_selectedAttendanceDate.year.toString().padLeft(4, '0')}-${_selectedAttendanceDate.month.toString().padLeft(2, '0')}-${_selectedAttendanceDate.day.toString().padLeft(2, '0')}';
+                                                       await service.fetchFullClassAttendanceStudents(
+                                                         classId: c.classId,
+                                                         date: dateStr,
+                                                         status: _selectedAttendanceStatus != 'All Statuses' ? _selectedAttendanceStatus : null,
+                                                         search: _attendanceSearchController.text.trim().isNotEmpty ? _attendanceSearchController.text.trim() : null,
+                                                       );
+                                                       if (!mounted) return;
+                                                       setState(() {
+                                                         _loadingClassRosters.remove(c.classId);
+                                                         _expandedAttendanceLogs.add(c.classId);
+                                                       });
+                                                     } else {
+                                                       setState(() {
+                                                         _expandedAttendanceLogs.add(c.classId);
+                                                       });
+                                                     }
+                                                   },
                                              child: Text(
-                                               _expandedAttendanceLogs.contains(c.classId)
-                                                   ? 'Show fewer logs'
-                                                   : 'Show all ${c.students.length} student logs (+${c.students.length - 15} more)',
+                                               _loadingClassRosters.contains(c.classId)
+                                                   ? 'Loading all ${c.studentsTotal} student logs...'
+                                                   : (_expandedAttendanceLogs.contains(c.classId)
+                                                       ? 'Show fewer logs'
+                                                       : 'Show all ${c.studentsTotal} student logs (+${c.studentsTotal - 15} more)'),
                                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.link),
                                              ),
                                            ),

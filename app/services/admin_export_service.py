@@ -1989,7 +1989,7 @@ def render_admin_pdf(payload: AdminExportPayload) -> bytes:
         alignments = t.alignments or ["left"] * num_cols
 
         total_table_rows = len(t.rows)
-        rows_to_render = t.rows[:500] if total_table_rows > 500 else t.rows
+        rows_to_render = t.rows
 
         if not t.rows:
             empty_p = Paragraph("<i>No records found matching the specified criteria.</i>", td_style_center)
@@ -2028,23 +2028,6 @@ def render_admin_pdf(payload: AdminExportPayload) -> bytes:
 
         rl_table.setStyle(TableStyle(t_style))
         story.append(rl_table)
-        if total_table_rows > 500:
-            notice_style = ParagraphStyle(
-                "PDFTruncNotice",
-                parent=styles["Normal"],
-                fontName="Helvetica-Oblique",
-                fontSize=8,
-                leading=10,
-                textColor=_COLOR_MUTED,
-                alignment=TA_CENTER,
-                spaceBefore=4,
-                spaceAfter=4
-            )
-            story.append(Paragraph(
-                f"Showing first 500 of {total_table_rows:,} records in official PDF report. "
-                "For full dataset, download Excel (.xlsx) or apply date/department filters.",
-                notice_style
-            ))
         story.append(Spacer(1, 10))
 
     doc.build(story, canvasmaker=_NumberedCanvas)

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,9 +23,12 @@ class AutomationService {
 
   static BuildContext? get context => _navKey?.currentContext;
 
+  /// Security (B4): test automation intents are permitted only in debug builds.
+  static bool get isAutomationEnabled => kDebugMode && !kIsWeb;
+
   static void init(GlobalKey<NavigatorState> navKey) {
     _navKey = navKey;
-    if (kIsWeb) return;
+    if (!isAutomationEnabled) return;
     _channel.setMethodCallHandler(_handleNativeCall);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -50,6 +53,7 @@ class AutomationService {
   }
 
   static Future<void> handleAction(Map<String, dynamic> data) async {
+    if (!isAutomationEnabled) return;
     final action = data['action']?.toString();
     debugPrint('[AutomationService] Received action: $action');
     final ctx = context;
