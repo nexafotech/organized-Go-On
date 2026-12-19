@@ -23,10 +23,26 @@ def _parse_req_names(req_path: Path) -> set[str]:
 
 
 def test_requirements_txt_includes_production_face_deps():
-    """Catalyst pip installs requirements.txt; it must provide numpy, pillow, cv2, and onnxruntime."""
+    """Catalyst pip installs requirements.txt; it must provide numpy, pillow, cv2, onnxruntime & prod web deps."""
     reqs = _parse_req_names(ROOT / "requirements.txt")
-    for expected in ("numpy", "pillow", "opencv-python-headless", "onnxruntime"):
+    for expected in (
+        "numpy",
+        "pillow",
+        "opencv-python-headless",
+        "onnxruntime",
+        "gunicorn",
+        "pywebpush",
+        "py-vapid",
+        "cryptography",
+        "python-dotenv",
+        "aiofiles",
+        "pytz",
+        "tzdata",
+    ):
         assert expected in reqs, f"{expected} missing from requirements.txt"
+
+    prod_raw = (ROOT / "requirements-prod.txt").read_text(encoding="utf-8")
+    assert "-r requirements.txt" in prod_raw, "requirements-prod.txt must inherit requirements.txt with zero divergence"
 
 
 def test_catalyst_manifests_and_ignore_keep_bundle_compact():
