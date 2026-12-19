@@ -211,7 +211,7 @@ async def add_security_headers(request: Request, call_next):
         "style-src 'self' 'unsafe-inline' https:; "
         "img-src 'self' data: blob: https:; "
         "font-src 'self' data: https:; "
-        "connect-src 'self' https: wss:; "
+        "connect-src 'self' blob: https: wss:; "
         "object-src 'none'; "
         "base-uri 'self'; "
         "form-action 'self'; "

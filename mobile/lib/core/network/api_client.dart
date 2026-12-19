@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../config/api_config.dart';
@@ -47,6 +47,15 @@ class ApiException implements Exception {
 class ApiClient {
   /// Global fallback handler when any service client receives a fatal 401 expiry/revocation.
   static Function()? globalOnUnauthorized;
+
+  /// Callback invoked when an active session loses credentials (e.g. cleared Web cookie)
+  /// without disturbing unit-test mocks that only wire [onUnauthorized].
+  static Function()? globalOnSessionInvalidated;
+
+  /// Test-only switch so VM unit tests can exercise Web HttpOnly-cookie behavior
+  /// (`!kIsWeb` missing-Bearer bypass in [_getHeaders]).
+  @visibleForTesting
+  static bool simulateWebCookieAuth = false;
 
   /// Maps an [ApiException] or generic error into distinct user-facing states
   /// so HTTP 503 / 401 / 500 are never collapsed into "Unable to Connect".
@@ -217,7 +226,7 @@ class ApiClient {
       final token = await _secureStorage.getAccessToken();
       if (token != null && token.isNotEmpty) {
         headers['Authorization'] = 'Bearer $token';
-      } else if (!kIsWeb) {
+      } else if (!(kIsWeb || simulateWebCookieAuth)) {
         throw ApiException(
             0, 'Authentication credentials not loaded. Please try again.');
       }
@@ -261,6 +270,8 @@ class ApiClient {
       if (shouldTriggerUnauthorized) {
         final handler = onUnauthorized ?? globalOnUnauthorized;
         handler?.call();
+      } else if (!isAuthRequest) {
+        globalOnSessionInvalidated?.call();
       }
       throw ApiException(401, errorMsg);
     }

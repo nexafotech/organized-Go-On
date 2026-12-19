@@ -13,6 +13,7 @@ class StudentService extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   bool _isNetworkError = false;
+  int? _lastStatusCode;
 
   StudentService({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
@@ -24,6 +25,7 @@ class StudentService extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isNetworkError => _isNetworkError;
+  int? get lastStatusCode => _lastStatusCode;
 
   void setMockData({
     StudentSummaryModel? summary,
@@ -45,6 +47,7 @@ class StudentService extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _isNetworkError = false;
+    _lastStatusCode = null;
     notifyListeners();
 
     try {
@@ -53,9 +56,14 @@ class StudentService extends ChangeNotifier {
       _isLoading = false;
       _errorMessage = null;
       _isNetworkError = false;
+      _lastStatusCode = 200;
       notifyListeners();
     } on ApiException catch (e) {
       _isLoading = false;
+      _lastStatusCode = e.statusCode;
+      if (e.statusCode == 401) {
+        _summary = null;
+      }
       _isNetworkError = e.statusCode == 0 || e.statusCode >= 500;
       _errorMessage = e.message;
       notifyListeners();
@@ -320,6 +328,9 @@ class StudentService extends ChangeNotifier {
       await fetchStudentSummary();
     } catch (e) {
       debugPrint('[StudentService] fetchStudentSummary error: $e');
+    }
+    if (_lastStatusCode == 401) {
+      return;
     }
     try {
       await fetchSubjects();

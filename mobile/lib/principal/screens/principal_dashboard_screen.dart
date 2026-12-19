@@ -967,8 +967,8 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
                     runSpacing: 6,
                     children: [
                       _buildDeptStatChip(Icons.badge_outlined, '${d.facultyCount} Faculty', colors),
-                      _buildDeptStatChip(Icons.groups_outlined, '${d.studentCount} Students', colors),
-                      _buildDeptStatChip(Icons.school_outlined, '${d.classCount} Classes', colors),
+                      _buildDeptStatChip(Icons.groups_outlined, '${d.studentCount} ${d.studentCount == 1 ? 'Student' : 'Students'}', colors),
+                      _buildDeptStatChip(Icons.school_outlined, '${d.classCount} ${d.classCount == 1 ? 'Class' : 'Classes'}', colors),
                     ],
                   ),
                 ),

@@ -75,5 +75,7 @@ def test_sec_004_security_headers_present():
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert r.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert r.headers.get("Permissions-Policy")
-    assert r.headers.get("Content-Security-Policy")
-    assert "object-src 'none'" in r.headers.get("Content-Security-Policy", "")
+    csp = r.headers.get("Content-Security-Policy", "")
+    assert csp
+    assert "object-src 'none'" in csp
+    assert "connect-src 'self' blob:" in csp

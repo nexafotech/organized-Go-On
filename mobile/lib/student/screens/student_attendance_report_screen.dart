@@ -714,7 +714,12 @@ class _StudentAttendanceReportScreenState
                   ),
                 ),
                 const SizedBox(width: 12),
-                _buildPercentagePill(sub.percentage, theme, colors),
+                _buildPercentagePill(
+                  sub.percentage,
+                  theme,
+                  colors,
+                  total: sub.total,
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -835,12 +840,16 @@ class _StudentAttendanceReportScreenState
   Widget _buildPercentagePill(
     double percentage,
     SubjectColorTheme theme,
-    AppColors colors,
-  ) {
+    AppColors colors, {
+    int total = 1,
+  }) {
     final String statusLabel;
     final Color statusColor;
 
-    if (percentage >= 85.0) {
+    if (total == 0) {
+      statusLabel = 'No Sessions';
+      statusColor = colors.textMuted;
+    } else if (percentage >= 85.0) {
       statusLabel = 'Safe';
       statusColor = colors.present;
     } else if (percentage >= 75.0) {
@@ -878,7 +887,7 @@ class _StudentAttendanceReportScreenState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${percentage.toStringAsFixed(1)}%',
+            total == 0 ? 'N/A' : '${percentage.toStringAsFixed(1)}%',
             style: TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.w900,

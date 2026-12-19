@@ -7,8 +7,10 @@ import '../models/user_model.dart';
 import 'notification_service.dart';
 
 class AuthService extends ChangeNotifier {
+  @visibleForTesting
+  static bool simulateWebForTest = false;
+
   static void Function()? onSessionExpiredNavigate;
-  static bool _isHandlingUnauthorized = false;
 
   final ApiClient _apiClient;
   final SecureStorageService _secureStorage;
@@ -19,6 +21,8 @@ class AuthService extends ChangeNotifier {
   bool _sessionExpired = false;
   bool _isNetworkError = false;
   int? _lastStatusCode;
+  bool _isLoggingOut = false;
+  bool _isHandlingUnauthorized = false;
 
   AuthService({
     ApiClient? apiClient,
@@ -27,6 +31,7 @@ class AuthService extends ChangeNotifier {
         _apiClient = apiClient ?? ApiClient() {
     _apiClient.onUnauthorized = _handleUnauthorized;
     ApiClient.globalOnUnauthorized = _handleUnauthorized;
+    ApiClient.globalOnSessionInvalidated = _handleSessionInvalidatedIfActive;
   }
 
   UserModel? get currentUser => _currentUser;
@@ -70,6 +75,12 @@ class AuthService extends ChangeNotifier {
     if (_sessionExpired) {
       _sessionExpired = false;
       notifyListeners();
+    }
+  }
+
+  void _handleSessionInvalidatedIfActive() {
+    if (!_isLoggingOut && _currentUser != null) {
+      _handleUnauthorized();
     }
   }
 
@@ -137,9 +148,10 @@ class AuthService extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
+    String? token;
     try {
-      final token = await _secureStorage.getAccessToken();
-      if (!kIsWeb && (token == null || token.isEmpty)) {
+      token = await _secureStorage.getAccessToken();
+      if (!(kIsWeb || simulateWebForTest) && (token == null || token.isEmpty)) {
         _isLoading = false;
         notifyListeners();
         return null;
@@ -166,17 +178,31 @@ class AuthService extends ChangeNotifier {
       _lastStatusCode = e.statusCode;
       _isNetworkError = e.statusCode == 0;
       if (e.statusCode == 401 || e.statusCode == 403) {
+        UserModel? cachedBeforeClear;
+        try {
+          cachedBeforeClear = await AppPreferencesService().getCachedUser();
+        } catch (_) {}
         _currentUser = null;
         await _secureStorage.clearSession();
         try {
           await AppPreferencesService().clearCachedUser();
         } catch (_) {}
-        _sessionExpired = true;
-        _errorMessage = e.statusCode == 401
-            ? 'Your session has expired. Please sign in again.'
-            : _formatErrorMessage(e,
-                defaultMessage:
-                    'Your account is disabled. Please contact Admin.');
+        final bool hadPriorSession =
+            (token != null && token.isNotEmpty) || cachedBeforeClear != null;
+        final String msgLower = e.message.toLowerCase();
+        final bool missingCredsOnly = msgLower.contains('not provided') ||
+            msgLower.contains('not authenticated');
+        if (e.statusCode == 401 && !hadPriorSession && missingCredsOnly) {
+          _sessionExpired = false;
+          _errorMessage = null;
+        } else {
+          _sessionExpired = true;
+          _errorMessage = e.statusCode == 401
+              ? 'Your session has expired. Please sign in again.'
+              : _formatErrorMessage(e,
+                  defaultMessage:
+                      'Your account is disabled. Please contact Admin.');
+        }
         notifyListeners();
         return null;
       }
@@ -678,18 +704,23 @@ class AuthService extends ChangeNotifier {
 
   /// Logout
   Future<void> logout() async {
+    _isLoggingOut = true;
     try {
-      NotificationService().stopInAppPolling();
-      await NotificationService().unregisterTokenFromBackend(_apiClient);
-    } catch (_) {}
+      try {
+        NotificationService().stopInAppPolling();
+        await NotificationService().unregisterTokenFromBackend(_apiClient);
+      } catch (_) {}
 
-    try {
-      if (_currentUser?.isStudent == true) {
-        await _apiClient.post(ApiConfig.authStudentLogout);
-      } else {
-        await _apiClient.post(ApiConfig.authFacultyLogout);
-      }
-    } catch (_) {}
+      try {
+        if (_currentUser?.isStudent == true) {
+          await _apiClient.post(ApiConfig.authStudentLogout);
+        } else {
+          await _apiClient.post(ApiConfig.authFacultyLogout);
+        }
+      } catch (_) {}
+    } finally {
+      _isLoggingOut = false;
+    }
 
     await _secureStorage.clearSession();
     try {

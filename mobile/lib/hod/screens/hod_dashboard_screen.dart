@@ -3958,13 +3958,21 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
 
       statusIcon = Icons.swap_horiz_rounded;
 
-    } else if (tc.status == 'COMPLETED') {
+    } else if (tc.status == 'COMPLETED' && tc.attendanceMarked) {
 
       statusColor = Colors.green;
 
       statusLabel = 'Completed';
 
       statusIcon = Icons.check_circle_rounded;
+
+    } else if (tc.status == 'COMPLETED' && !tc.attendanceMarked) {
+
+      statusColor = colors.warning;
+
+      statusLabel = 'Pending Attendance';
+
+      statusIcon = Icons.pending_actions_rounded;
 
     } else if (tc.status == 'IN_PROGRESS') {
 
