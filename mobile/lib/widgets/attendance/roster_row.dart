@@ -120,8 +120,10 @@ class AttendanceRow extends StatelessWidget {
     final colors = context.colors;
     final typography = context.typography;
 
-    final isPresent = currentStatus.toUpperCase() == 'PRESENT' || currentStatus.toUpperCase() == 'P';
-    final isAbsent = currentStatus.toUpperCase() == 'ABSENT' || currentStatus.toUpperCase() == 'A';
+    final isPresent = currentStatus.toUpperCase() == 'PRESENT' ||
+        currentStatus.toUpperCase() == 'P';
+    final isAbsent = currentStatus.toUpperCase() == 'ABSENT' ||
+        currentStatus.toUpperCase() == 'A';
     final isOd = currentStatus.toUpperCase() == 'OD';
 
     return Container(

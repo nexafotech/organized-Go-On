@@ -12,7 +12,9 @@ void main() {
   }
 
   group('Phase 2 Shared Components Tests', () {
-    testWidgets('AppHeader and AppScaffold render title, subtitle and role chip', (tester) async {
+    testWidgets(
+        'AppHeader and AppScaffold render title, subtitle and role chip',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -33,7 +35,8 @@ void main() {
       expect(find.text('Scaffold Content'), findsOneWidget);
     });
 
-    testWidgets('HeroCard renders title, subtitle, and responds to taps', (tester) async {
+    testWidgets('HeroCard renders title, subtitle, and responds to taps',
+        (tester) async {
       bool tapped = false;
       await tester.pumpWidget(
         wrapWithTheme(
@@ -54,7 +57,8 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('GlassCard, SectionHeader, and StatCard render accurately', (tester) async {
+    testWidgets('GlassCard, SectionHeader, and StatCard render accurately',
+        (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
           Column(
@@ -86,7 +90,8 @@ void main() {
       expect(find.text('Card Content'), findsOneWidget);
     });
 
-    testWidgets('AttendanceGauge renders percentage and status text', (tester) async {
+    testWidgets('AttendanceGauge renders percentage and status text',
+        (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
           const AttendanceGauge(
@@ -101,14 +106,17 @@ void main() {
       expect(find.text('On track'), findsOneWidget);
     });
 
-    testWidgets('AttendanceStatusChip renders codes, labels, and icons correctly', (tester) async {
+    testWidgets(
+        'AttendanceStatusChip renders codes, labels, and icons correctly',
+        (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
           Column(
             children: const [
               AttendanceStatusChip(status: 'PRESENT', showLabel: true),
               AttendanceStatusChip(status: 'ABSENT', showLabel: false),
-              AttendanceStatusChip(status: 'OD', odReason: 'Symposium', showLabel: true),
+              AttendanceStatusChip(
+                  status: 'OD', odReason: 'Symposium', showLabel: true),
               AttendanceStatusChip(status: 'LUNCH', showLabel: true),
               AttendanceStatusChip(status: 'BREAK', showLabel: true),
             ],
@@ -123,7 +131,9 @@ void main() {
       expect(find.text('SHORT BREAK'), findsOneWidget);
     });
 
-    testWidgets('PeriodCard renders period info and distinct lunch/break states', (tester) async {
+    testWidgets(
+        'PeriodCard renders period info and distinct lunch/break states',
+        (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
           Column(
@@ -153,7 +163,9 @@ void main() {
       expect(find.text('LUNCH BREAK (Strictly Excluded)'), findsNothing);
     });
 
-    testWidgets('StudentRow and AttendanceRow render and handle marking interactions', (tester) async {
+    testWidgets(
+        'StudentRow and AttendanceRow render and handle marking interactions',
+        (tester) async {
       String selectedStatus = 'PRESENT';
 
       await tester.pumpWidget(
@@ -192,7 +204,9 @@ void main() {
       expect(selectedStatus, equals('ABSENT'));
     });
 
-    testWidgets('ReportMatrix primitives render header, data cells, and lunch separator', (tester) async {
+    testWidgets(
+        'ReportMatrix primitives render header, data cells, and lunch separator',
+        (tester) async {
       await tester.pumpWidget(
         wrapWithTheme(
           MatrixRowContainer(
@@ -217,7 +231,8 @@ void main() {
       expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
     });
 
-    testWidgets('SearchField and AppFilterChip handle text entry and selection', (tester) async {
+    testWidgets('SearchField and AppFilterChip handle text entry and selection',
+        (tester) async {
       String query = '';
       bool filterSelected = false;
 
@@ -258,7 +273,9 @@ void main() {
       expect(filterSelected, isTrue);
     });
 
-    testWidgets('PrimaryButton and SecondaryButton render and trigger callbacks', (tester) async {
+    testWidgets(
+        'PrimaryButton and SecondaryButton render and trigger callbacks',
+        (tester) async {
       bool primaryPressed = false;
       bool secondaryPressed = false;
 
@@ -290,7 +307,8 @@ void main() {
       expect(secondaryPressed, isTrue);
     });
 
-    testWidgets('FloatingNavigation renders 4 tabs and handles tab switching', (tester) async {
+    testWidgets('FloatingNavigation renders 4 tabs and handles tab switching',
+        (tester) async {
       int activeTab = 0;
 
       await tester.pumpWidget(
@@ -301,10 +319,22 @@ void main() {
                 currentIndex: activeTab,
                 onTap: (idx) => setState(() => activeTab = idx),
                 items: const [
-                  FloatingNavItem(icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard_rounded, label: 'Dashboard'),
-                  FloatingNavItem(icon: Icons.calendar_today_outlined, activeIcon: Icons.calendar_today_rounded, label: 'Attendance'),
-                  FloatingNavItem(icon: Icons.schedule_outlined, activeIcon: Icons.schedule_rounded, label: 'Timetable'),
-                  FloatingNavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
+                  FloatingNavItem(
+                      icon: Icons.dashboard_outlined,
+                      activeIcon: Icons.dashboard_rounded,
+                      label: 'Dashboard'),
+                  FloatingNavItem(
+                      icon: Icons.calendar_today_outlined,
+                      activeIcon: Icons.calendar_today_rounded,
+                      label: 'Attendance'),
+                  FloatingNavItem(
+                      icon: Icons.schedule_outlined,
+                      activeIcon: Icons.schedule_rounded,
+                      label: 'Timetable'),
+                  FloatingNavItem(
+                      icon: Icons.person_outline_rounded,
+                      activeIcon: Icons.person_rounded,
+                      label: 'Profile'),
                 ],
               );
             },
@@ -322,7 +352,9 @@ void main() {
       expect(activeTab, equals(2));
     });
 
-    testWidgets('StateViews (Loading, Empty, Error, Success) render appropriately', (tester) async {
+    testWidgets(
+        'StateViews (Loading, Empty, Error, Success) render appropriately',
+        (tester) async {
       bool retried = false;
 
       await tester.pumpWidget(

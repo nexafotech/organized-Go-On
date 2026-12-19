@@ -36,14 +36,18 @@ class MockAuthServiceForProfile extends ChangeNotifier implements AuthService {
   @override
   void clearSessionExpired() {}
   @override
-  Future<UserModel?> loginStudent(String identifier, String password) async => _currentUser;
+  Future<UserModel?> loginStudent(String identifier, String password) async =>
+      _currentUser;
   @override
-  Future<UserModel?> loginFaculty(String usernameOrEmail, String password) async => _currentUser;
+  Future<UserModel?> loginFaculty(
+          String usernameOrEmail, String password) async =>
+      _currentUser;
   @override
   Future<UserModel?> restoreSession() async => _currentUser;
 
   @override
-  Future<bool> changePassword({required String currentPassword, required String newPassword}) async {
+  Future<bool> changePassword(
+      {required String currentPassword, required String newPassword}) async {
     changePasswordCalled = true;
     lastCurrentPassword = currentPassword;
     lastNewPassword = newPassword;
@@ -58,13 +62,15 @@ class MockAuthServiceForProfile extends ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<Map<String, dynamic>> validateIdentifier(String identifier, {String role = 'FACULTY'}) async =>
+  Future<Map<String, dynamic>> validateIdentifier(String identifier,
+          {String role = 'FACULTY'}) async =>
       {'valid': true, 'role': role, 'message': null, 'is_network_error': false};
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockStudentServiceForProfile extends ChangeNotifier implements StudentService {
+class MockStudentServiceForProfile extends ChangeNotifier
+    implements StudentService {
   StudentSummaryModel? _summary;
   List<SubjectAttendanceModel> _subjects = [];
   List<TimetableItemModel> _timetable = [];
@@ -72,7 +78,8 @@ class MockStudentServiceForProfile extends ChangeNotifier implements StudentServ
   bool _isLoading = false;
   String? _errorMessage;
 
-  MockStudentServiceForProfile({StudentSummaryModel? summary}) : _summary = summary;
+  MockStudentServiceForProfile({StudentSummaryModel? summary})
+      : _summary = summary;
 
   @override
   StudentSummaryModel? get summary => _summary;
@@ -96,7 +103,8 @@ class MockStudentServiceForProfile extends ChangeNotifier implements StudentServ
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {}
 
@@ -136,7 +144,8 @@ class MockStudentServiceForProfile extends ChangeNotifier implements StudentServ
 
 void main() {
   group('Student Profile Tests', () {
-    testWidgets('Renders all student profile information correctly', (tester) async {
+    testWidgets('Renders all student profile information correctly',
+        (tester) async {
       final summary = StudentSummaryModel(
         studentId: 10,
         fullName: 'Jane Doe',
@@ -185,7 +194,9 @@ void main() {
       expect(find.text('Sign Out'), findsOneWidget);
     });
 
-    testWidgets('Tapping Edit Profile Details button opens EditProfileSheet with prefilled details and allows editing', (tester) async {
+    testWidgets(
+        'Tapping Edit Profile Details button opens EditProfileSheet with prefilled details and allows editing',
+        (tester) async {
       final summary = StudentSummaryModel(
         studentId: 10,
         fullName: 'Jane Doe',
@@ -254,7 +265,8 @@ void main() {
       expect(mockStudent.updatedFullName, 'Jane Smith');
     });
 
-    testWidgets('Opens confirmation dialog when Sign Out button is tapped', (tester) async {
+    testWidgets('Opens confirmation dialog when Sign Out button is tapped',
+        (tester) async {
       final summary = StudentSummaryModel(
         studentId: 10,
         fullName: 'Jane Doe',
@@ -305,7 +317,8 @@ void main() {
   });
 
   group('Faculty Profile Tests', () {
-    testWidgets('Renders all faculty profile details correctly', (tester) async {
+    testWidgets('Renders all faculty profile details correctly',
+        (tester) async {
       final user = UserModel(
         id: 5,
         username: 'FAC_CS_101',
@@ -326,7 +339,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Dr. Alan Turing'), findsNWidgets(2)); // Header + Details tile
+      expect(find.text('Dr. Alan Turing'),
+          findsNWidgets(2)); // Header + Details tile
       expect(find.text('Identifier: FAC_CS_101'), findsOneWidget);
       expect(find.text('FAC_CS_101'), findsOneWidget);
       expect(find.text('faculty.cs@college.edu'), findsOneWidget);
@@ -338,7 +352,9 @@ void main() {
   });
 
   group('Change Password Dialog Tests', () {
-    testWidgets('Validates required fields, min length, same password, and mismatch', (tester) async {
+    testWidgets(
+        'Validates required fields, min length, same password, and mismatch',
+        (tester) async {
       final mockAuth = MockAuthServiceForProfile();
 
       await tester.pumpWidget(
@@ -365,7 +381,8 @@ void main() {
       await tester.tap(find.text('Update Password'));
       await tester.pump();
 
-      expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+      expect(
+          find.text('Password must be at least 8 characters'), findsOneWidget);
 
       // 3. New password same as current password
       await tester.enterText(find.byType(TextFormField).at(0), 'secret123');
@@ -374,7 +391,8 @@ void main() {
       await tester.tap(find.text('Update Password'));
       await tester.pump();
 
-      expect(find.text('New password cannot be same as current password'), findsOneWidget);
+      expect(find.text('New password cannot be same as current password'),
+          findsOneWidget);
 
       // 4. Password mismatch
       await tester.enterText(find.byType(TextFormField).at(0), 'secret123');
@@ -399,7 +417,8 @@ void main() {
       expect(mockAuth.lastNewPassword, 'newsecret123');
     });
 
-    testWidgets('Renders mandatory mode correctly without close button', (tester) async {
+    testWidgets('Renders mandatory mode correctly without close button',
+        (tester) async {
       final mockAuth = MockAuthServiceForProfile();
 
       await tester.pumpWidget(

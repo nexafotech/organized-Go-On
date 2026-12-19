@@ -16,6 +16,11 @@ class AvailablePeriodItem {
   final bool canMark;
   final String? lockReason;
   final int? sessionId;
+  final bool isSubstituteDuty;
+  final String? originalFacultyName;
+  final String? substituteFacultyName;
+  final bool isSubstitutedOut;
+  final int? substitutionId;
 
   AvailablePeriodItem({
     required this.timetableEntryId,
@@ -35,6 +40,11 @@ class AvailablePeriodItem {
     required this.canMark,
     this.lockReason,
     this.sessionId,
+    this.isSubstituteDuty = false,
+    this.originalFacultyName,
+    this.substituteFacultyName,
+    this.isSubstitutedOut = false,
+    this.substitutionId,
   });
 
   factory AvailablePeriodItem.fromJson(Map<String, dynamic> json) {
@@ -56,6 +66,11 @@ class AvailablePeriodItem {
       canMark: json['can_mark'] as bool? ?? false,
       lockReason: json['lock_reason'] as String?,
       sessionId: json['session_id'] as int?,
+      isSubstituteDuty: json['is_substitute_duty'] as bool? ?? false,
+      originalFacultyName: json['original_faculty_name'] as String?,
+      substituteFacultyName: json['substitute_faculty_name'] as String?,
+      isSubstitutedOut: json['is_substituted_out'] as bool? ?? false,
+      substitutionId: json['substitution_id'] as int?,
     );
   }
 }
@@ -87,10 +102,12 @@ class AvailablePeriodsResponse {
       yesterdayDay: json['yesterday_day'] as String? ?? '',
       currentTime: json['current_time'] as String? ?? '',
       todayPeriods: (json['today_periods'] as List? ?? [])
-          .map((i) => AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
           .toList(),
       yesterdayPeriods: (json['yesterday_periods'] as List? ?? [])
-          .map((i) => AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }
@@ -149,6 +166,11 @@ class FacultyAttendanceRosterResponse {
   final int? sessionId;
   final bool alreadyMarked;
   final List<StudentRosterItem> roster;
+  final bool isSubstituteDuty;
+  final String? originalFacultyName;
+  final String? substituteFacultyName;
+  final bool isSubstitutedOut;
+  final int? substitutionId;
 
   FacultyAttendanceRosterResponse({
     required this.timetableEntryId,
@@ -170,6 +192,11 @@ class FacultyAttendanceRosterResponse {
     this.sessionId,
     required this.alreadyMarked,
     required this.roster,
+    this.isSubstituteDuty = false,
+    this.originalFacultyName,
+    this.substituteFacultyName,
+    this.isSubstitutedOut = false,
+    this.substitutionId,
   });
 
   factory FacultyAttendanceRosterResponse.fromJson(Map<String, dynamic> json) {
@@ -187,21 +214,24 @@ class FacultyAttendanceRosterResponse {
       classId: json['class_id'] as int? ?? 0,
       className: json['class_name'] as String? ?? '',
       facultyName: json['faculty_name'] as String? ?? '',
-      status: json['status'] as String? ?? '',
+      status: json['status'] as String? ?? 'LOCKED',
       canMark: json['can_mark'] as bool? ?? false,
       lockReason: json['lock_reason'] as String?,
       sessionId: json['session_id'] as int?,
       alreadyMarked: json['already_marked'] as bool? ?? false,
-      roster: (json['roster'] as List? ?? [])
-          .map((i) => StudentRosterItem.fromJson(Map<String, dynamic>.from(i as Map)))
-          .toList(),
+      roster: (json['roster'] as List<dynamic>?)
+              ?.map((item) =>
+                  StudentRosterItem.fromJson(Map<String, dynamic>.from(item as Map)))
+              .toList() ??
+          [],
+      isSubstituteDuty: json['is_substitute_duty'] as bool? ?? false,
+      originalFacultyName: json['original_faculty_name'] as String?,
+      substituteFacultyName: json['substitute_faculty_name'] as String?,
+      isSubstitutedOut: json['is_substituted_out'] as bool? ?? false,
+      substitutionId: json['substitution_id'] as int?,
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────
-// Class Advisor Models
-// ─────────────────────────────────────────────────────────────
 
 class AdvisedClassInfo {
   final int id;
@@ -236,7 +266,8 @@ class LunchBreakInfo {
     this.startTime = '12:50',
     this.endTime = '13:40',
     this.label = 'Lunch Break (12:50 PM - 01:40 PM)',
-    this.note = 'Institutional break — strictly excluded from attendance marking and calculations.',
+    this.note =
+        'Institutional break — strictly excluded from attendance marking and calculations.',
   });
 
   factory LunchBreakInfo.fromJson(Map<String, dynamic> json) {
@@ -308,7 +339,8 @@ class ClassAdvisorPeriodItem {
       className: json['class_name'] as String? ?? '',
       date: json['date'] as String? ?? '',
       dayOfWeek: json['day_of_week'] as String? ?? '',
-      subjectFacultyName: json['subject_faculty_name'] as String? ?? 'Unassigned',
+      subjectFacultyName:
+          json['subject_faculty_name'] as String? ?? 'Unassigned',
       status: json['status'] as String? ?? 'LOCKED',
       canMark: json['can_mark'] as bool? ?? false,
       lockReason: json['lock_reason'] as String?,
@@ -343,11 +375,13 @@ class ClassAdvisorAvailablePeriodsResponse {
     required this.lunchBreak,
   });
 
-  factory ClassAdvisorAvailablePeriodsResponse.fromJson(Map<String, dynamic> json) {
+  factory ClassAdvisorAvailablePeriodsResponse.fromJson(
+      Map<String, dynamic> json) {
     return ClassAdvisorAvailablePeriodsResponse(
       isClassAdvisor: json['is_class_advisor'] as bool? ?? false,
       advisedClass: json['advised_class'] != null
-          ? AdvisedClassInfo.fromJson(Map<String, dynamic>.from(json['advised_class'] as Map))
+          ? AdvisedClassInfo.fromJson(
+              Map<String, dynamic>.from(json['advised_class'] as Map))
           : null,
       todayDate: json['today_date'] as String? ?? '',
       todayDay: json['today_day'] as String? ?? '',
@@ -355,13 +389,16 @@ class ClassAdvisorAvailablePeriodsResponse {
       yesterdayDay: json['yesterday_day'] as String? ?? '',
       currentTime: json['current_time'] as String? ?? '',
       todayPeriods: (json['today_periods'] as List? ?? [])
-          .map((i) => ClassAdvisorPeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => ClassAdvisorPeriodItem.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
       yesterdayPeriods: (json['yesterday_periods'] as List? ?? [])
-          .map((i) => ClassAdvisorPeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => ClassAdvisorPeriodItem.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
       lunchBreak: json['lunch_break'] != null
-          ? LunchBreakInfo.fromJson(Map<String, dynamic>.from(json['lunch_break'] as Map))
+          ? LunchBreakInfo.fromJson(
+              Map<String, dynamic>.from(json['lunch_break'] as Map))
           : LunchBreakInfo(),
     );
   }
@@ -410,7 +447,8 @@ class ClassAdvisorAttendanceRosterResponse {
     required this.roster,
   });
 
-  factory ClassAdvisorAttendanceRosterResponse.fromJson(Map<String, dynamic> json) {
+  factory ClassAdvisorAttendanceRosterResponse.fromJson(
+      Map<String, dynamic> json) {
     return ClassAdvisorAttendanceRosterResponse(
       timetableEntryId: json['timetable_entry_id'] as int? ?? 0,
       date: json['date'] as String? ?? '',
@@ -424,14 +462,16 @@ class ClassAdvisorAttendanceRosterResponse {
       subjectName: json['subject_name'] as String? ?? '',
       classId: json['class_id'] as int? ?? 0,
       className: json['class_name'] as String? ?? '',
-      subjectFacultyName: json['subject_faculty_name'] as String? ?? 'Unassigned',
+      subjectFacultyName:
+          json['subject_faculty_name'] as String? ?? 'Unassigned',
       status: json['status'] as String? ?? '',
       canMark: json['can_mark'] as bool? ?? false,
       sessionId: json['session_id'] as int?,
       alreadyMarked: json['already_marked'] as bool? ?? false,
       lastUpdatedAt: json['last_updated_at'] as String?,
       roster: (json['roster'] as List? ?? [])
-          .map((i) => StudentRosterItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              StudentRosterItem.fromJson(Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }
@@ -513,9 +553,11 @@ class ClassDailySummaryResponse {
       odCount: json['od_count'] as int? ?? 0,
       notEnteredCount: json['not_entered_count'] as int? ?? 0,
       partialCount: json['partial_count'] as int? ?? 0,
-      lunchInterval: json['lunch_interval'] as String? ?? '12:50 PM - 01:40 PM (Not Counted)',
+      lunchInterval: json['lunch_interval'] as String? ??
+          '12:50 PM - 01:40 PM (Not Counted)',
       students: (json['students'] as List? ?? [])
-          .map((i) => ClassDailyStudentSummary.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => ClassDailyStudentSummary.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }
@@ -540,7 +582,8 @@ class ClassAdvisorAttendanceSubmitResponse {
     this.dailySummary,
   });
 
-  factory ClassAdvisorAttendanceSubmitResponse.fromJson(Map<String, dynamic> json) {
+  factory ClassAdvisorAttendanceSubmitResponse.fromJson(
+      Map<String, dynamic> json) {
     return ClassAdvisorAttendanceSubmitResponse(
       message: json['message'] as String? ?? '',
       sessionId: json['session_id'] as int? ?? 0,
@@ -549,7 +592,8 @@ class ClassAdvisorAttendanceSubmitResponse {
       recordsCount: json['records_count'] as int? ?? 0,
       status: json['status'] as String? ?? '',
       dailySummary: json['daily_summary'] != null
-          ? ClassDailySummaryResponse.fromJson(Map<String, dynamic>.from(json['daily_summary'] as Map))
+          ? ClassDailySummaryResponse.fromJson(
+              Map<String, dynamic>.from(json['daily_summary'] as Map))
           : null,
     );
   }
@@ -578,7 +622,8 @@ class FacultyPeriodsForDateResponse {
       dayOfWeek: json['day_of_week'] as String? ?? '',
       isToday: json['is_today'] as bool? ?? false,
       periods: (json['periods'] as List? ?? [])
-          .map((i) => AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              AvailablePeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }
@@ -603,20 +648,24 @@ class ClassAdvisorPeriodsForDateResponse {
     required this.lunchBreak,
   });
 
-  factory ClassAdvisorPeriodsForDateResponse.fromJson(Map<String, dynamic> json) {
+  factory ClassAdvisorPeriodsForDateResponse.fromJson(
+      Map<String, dynamic> json) {
     return ClassAdvisorPeriodsForDateResponse(
       isClassAdvisor: json['is_class_advisor'] as bool? ?? false,
       advisedClass: json['advised_class'] != null
-          ? AdvisedClassInfo.fromJson(Map<String, dynamic>.from(json['advised_class'] as Map))
+          ? AdvisedClassInfo.fromJson(
+              Map<String, dynamic>.from(json['advised_class'] as Map))
           : null,
       date: json['date'] as String? ?? '',
       dayOfWeek: json['day_of_week'] as String? ?? '',
       isToday: json['is_today'] as bool? ?? false,
       periods: (json['periods'] as List? ?? [])
-          .map((i) => ClassAdvisorPeriodItem.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => ClassAdvisorPeriodItem.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
       lunchBreak: json['lunch_break'] != null
-          ? LunchBreakInfo.fromJson(Map<String, dynamic>.from(json['lunch_break'] as Map))
+          ? LunchBreakInfo.fromJson(
+              Map<String, dynamic>.from(json['lunch_break'] as Map))
           : LunchBreakInfo(),
     );
   }
@@ -649,7 +698,9 @@ class BatchRecognizedStudent {
       bestDistance: (json['best_distance'] as num?)?.toDouble() ?? 0.0,
       bestConfidence: (json['best_confidence'] as num?)?.toDouble() ?? 0.0,
       recognizedInPhotosCount: json['recognized_in_photos_count'] as int? ?? 1,
-      sourcePhotos: (json['source_photos'] as List? ?? []).map((e) => e.toString()).toList(),
+      sourcePhotos: (json['source_photos'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 }
@@ -707,11 +758,104 @@ class BatchRecognitionResultModel {
       totalFacesDetected: json['total_faces_detected'] as int? ?? 0,
       uniqueRecognizedCount: json['unique_recognized_count'] as int? ?? 0,
       recognizedStudents: (json['recognized_students'] as List? ?? [])
-          .map((i) => BatchRecognizedStudent.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => BatchRecognizedStudent.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
       photoSummaries: (json['photo_summaries'] as List? ?? [])
-          .map((i) => BatchPhotoSummary.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) =>
+              BatchPhotoSummary.fromJson(Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }
+
+  /// Merges multiple single-photo or chunked batch recognition responses into
+  /// one unified deduplicated batch result matching the backend merge algorithm.
+  static BatchRecognitionResultModel merge(
+      List<BatchRecognitionResultModel> parts) {
+    int totalPhotos = 0;
+    int photosProcessed = 0;
+    int photosFailed = 0;
+    int totalFacesDetected = 0;
+    final List<BatchPhotoSummary> photoSummaries = [];
+    final Map<int, _MergedStudentAccumulator> merged = {};
+
+    for (final part in parts) {
+      totalPhotos += part.totalPhotos;
+      photosProcessed += part.photosProcessed;
+      photosFailed += part.photosFailed;
+      totalFacesDetected += part.totalFacesDetected;
+      photoSummaries.addAll(part.photoSummaries);
+
+      for (final student in part.recognizedStudents) {
+        final existing = merged[student.studentId];
+        if (existing == null) {
+          merged[student.studentId] = _MergedStudentAccumulator(
+            studentId: student.studentId,
+            rollNumber: student.rollNumber,
+            name: student.name,
+            bestDistance: student.bestDistance,
+            bestConfidence: student.bestConfidence,
+            recognizedInPhotosCount: student.recognizedInPhotosCount,
+            sourcePhotos: [...student.sourcePhotos],
+          );
+        } else {
+          existing.recognizedInPhotosCount += student.recognizedInPhotosCount;
+          for (final src in student.sourcePhotos) {
+            if (!existing.sourcePhotos.contains(src)) {
+              existing.sourcePhotos.add(src);
+            }
+          }
+          if (student.bestDistance < existing.bestDistance) {
+            existing.bestDistance = student.bestDistance;
+          }
+          if (student.bestConfidence > existing.bestConfidence) {
+            existing.bestConfidence = student.bestConfidence;
+          }
+        }
+      }
+    }
+
+    final recognizedStudents = merged.values
+        .map((acc) => BatchRecognizedStudent(
+              studentId: acc.studentId,
+              rollNumber: acc.rollNumber,
+              name: acc.name,
+              bestDistance: acc.bestDistance,
+              bestConfidence: acc.bestConfidence,
+              recognizedInPhotosCount: acc.recognizedInPhotosCount,
+              sourcePhotos: acc.sourcePhotos,
+            ))
+        .toList()
+      ..sort((a, b) => a.rollNumber.compareTo(b.rollNumber));
+
+    return BatchRecognitionResultModel(
+      totalPhotos: totalPhotos,
+      photosProcessed: photosProcessed,
+      photosFailed: photosFailed,
+      totalFacesDetected: totalFacesDetected,
+      uniqueRecognizedCount: recognizedStudents.length,
+      recognizedStudents: recognizedStudents,
+      photoSummaries: photoSummaries,
+    );
+  }
+}
+
+class _MergedStudentAccumulator {
+  final int studentId;
+  final String rollNumber;
+  final String name;
+  double bestDistance;
+  double bestConfidence;
+  int recognizedInPhotosCount;
+  final List<String> sourcePhotos;
+
+  _MergedStudentAccumulator({
+    required this.studentId,
+    required this.rollNumber,
+    required this.name,
+    required this.bestDistance,
+    required this.bestConfidence,
+    required this.recognizedInPhotosCount,
+    required this.sourcePhotos,
+  });
 }

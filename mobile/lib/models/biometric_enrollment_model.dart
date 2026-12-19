@@ -66,6 +66,7 @@ class PoseValidationResultModel {
   final String? lighting;
   final double? brightness;
   final double? blurScore;
+  final Map<String, dynamic>? targetRange;
 
   const PoseValidationResultModel({
     required this.valid,
@@ -80,6 +81,7 @@ class PoseValidationResultModel {
     this.lighting,
     this.brightness,
     this.blurScore,
+    this.targetRange,
   });
 
   factory PoseValidationResultModel.fromJson(Map<String, dynamic> json) {
@@ -107,6 +109,9 @@ class PoseValidationResultModel {
       lighting: json['lighting']?.toString(),
       brightness: (json['brightness'] as num?)?.toDouble(),
       blurScore: (json['blur_score'] as num?)?.toDouble(),
+      targetRange: json['target_range'] is Map<String, dynamic>
+          ? json['target_range'] as Map<String, dynamic>
+          : null,
     );
   }
 

@@ -4,7 +4,7 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../models/user_model.dart';
-import '../../models/student_model.dart';
+import '../../models/faculty_avatar_model.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/avatar/user_avatar_widget.dart';
 import '../../widgets/avatar/avatar_picker_sheet.dart';
@@ -32,7 +32,8 @@ class FacultyEditProfileSheet extends StatefulWidget {
         context: context,
         builder: (ctx) => Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: FacultyEditProfileSheet(user: user),
         ),
       );
@@ -46,7 +47,8 @@ class FacultyEditProfileSheet extends StatefulWidget {
   }
 
   @override
-  State<FacultyEditProfileSheet> createState() => _FacultyEditProfileSheetState();
+  State<FacultyEditProfileSheet> createState() =>
+      _FacultyEditProfileSheetState();
 }
 
 class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
@@ -82,6 +84,9 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
       context: context,
       currentAvatarId: _currentAvatarId,
       userSeed: widget.user.username,
+      isFaculty: true,
+      title: 'Choose Faculty Avatar',
+      subtitle: 'Select an illustrated character for your faculty profile',
     );
     if (chosen != null && mounted) {
       setState(() {
@@ -122,19 +127,22 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 20),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
                     'Profile details updated successfully!',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, color: Colors.white),
                   ),
                 ),
               ],
             ),
             backgroundColor: const Color(0xFF0B7A55),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             margin: const EdgeInsets.all(16),
             duration: const Duration(seconds: 3),
           ),
@@ -149,7 +157,9 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorMessage = e is ApiException ? e.message : 'Failed to update profile. Please try again.';
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'Failed to update profile. Please try again.';
       });
     }
   }
@@ -162,17 +172,26 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final maxHeight = MediaQuery.of(context).size.height * 0.90;
 
-    final avatarItem = AvatarItemModel.findById(_currentAvatarId);
+    final effectiveAvatarId = _currentAvatarId.isNotEmpty
+        ? _currentAvatarId
+        : FacultyAvatarItemModel.resolveAsset(null,
+                fallbackSeed: widget.user.username)
+            .split('/')
+            .last
+            .replaceAll('.png', '');
+    final avatarItem = FacultyAvatarItemModel.findById(effectiveAvatarId);
 
     final advisorDisplay = widget.user.isClassAdvisor
         ? 'Class Advisor (${widget.user.advisedClassName ?? 'Assigned Class'})'
         : 'Standard Teaching Faculty';
 
-    final departmentDisplay = (widget.user.department != null && widget.user.department!.trim().isNotEmpty)
+    final departmentDisplay = (widget.user.department != null &&
+            widget.user.department!.trim().isNotEmpty)
         ? widget.user.department!
         : 'Not assigned';
 
-    final employeeIdDisplay = (widget.user.employeeId != null && widget.user.employeeId!.trim().isNotEmpty)
+    final employeeIdDisplay = (widget.user.employeeId != null &&
+            widget.user.employeeId!.trim().isNotEmpty)
         ? widget.user.employeeId!
         : widget.user.username;
 
@@ -181,9 +200,11 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
         maxWidth: 640,
         maxHeight: maxHeight,
       ),
-      margin: isDesktop ? EdgeInsets.zero : EdgeInsets.only(bottom: bottomInset),
+      margin:
+          isDesktop ? EdgeInsets.zero : EdgeInsets.only(bottom: bottomInset),
       decoration: BoxDecoration(
-        color: colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
+        color:
+            colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
         borderRadius: isDesktop
             ? BorderRadius.circular(28)
             : const BorderRadius.vertical(top: Radius.circular(28)),
@@ -193,7 +214,9 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0x242B1A13),
+            color: colors.isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0x242B1A13),
             blurRadius: 28,
             offset: const Offset(0, -6),
           ),
@@ -232,7 +255,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                           color: colors.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.manage_accounts_rounded, color: colors.primary, size: 22),
+                        child: Icon(Icons.manage_accounts_rounded,
+                            color: colors.primary, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -264,7 +288,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: colors.textSecondary, size: 22),
+                  icon: Icon(Icons.close_rounded,
+                      color: colors.textSecondary, size: 22),
                   tooltip: 'Close',
                 ),
               ],
@@ -303,6 +328,7 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                                   avatarId: _currentAvatarId,
                                   fallbackSeed: widget.user.username,
                                   radius: 36,
+                                  isFaculty: true,
                                   showEditBadge: false,
                                 ),
                                 Positioned(
@@ -313,7 +339,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                                     decoration: BoxDecoration(
                                       color: colors.primary,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: colors.surface, width: 2),
+                                      border: Border.all(
+                                          color: colors.surface, width: 2),
                                     ),
                                     child: Icon(
                                       Icons.palette_rounded,
@@ -350,15 +377,25 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: colors.primary,
-                                    side: BorderSide(color: colors.primary.withValues(alpha: 0.45)),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    side: BorderSide(
+                                        color: colors.primary
+                                            .withValues(alpha: 0.45)),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(16)),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 9),
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: _handleChooseAvatar,
-                                  icon: const Icon(Icons.palette_outlined, size: 14),
-                                  label: const Text('Change Avatar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                  icon: const Icon(Icons.palette_outlined,
+                                      size: 14),
+                                  label: const Text('Change Avatar',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700)),
                                 ),
                               ],
                             ),
@@ -372,7 +409,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                     // Section: Editable Personal Information
                     Row(
                       children: [
-                        Icon(Icons.person_rounded, size: 18, color: colors.primary),
+                        Icon(Icons.person_rounded,
+                            size: 18, color: colors.primary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -424,7 +462,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                       validator: (val) {
                         if (val != null && val.trim().isNotEmpty) {
                           final email = val.trim();
-                          final emailRegExp = RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$');
+                          final emailRegExp =
+                              RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$');
                           if (!emailRegExp.hasMatch(email)) {
                             return 'Please enter a valid email address';
                           }
@@ -445,7 +484,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                       typography: typography,
                       validator: (val) {
                         if (val != null && val.trim().isNotEmpty) {
-                          final clean = val.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
+                          final clean =
+                              val.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
                           if (clean.length < 7 || clean.length > 15) {
                             return 'Please enter a valid phone number (7 to 15 digits)';
                           }
@@ -471,7 +511,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.lock_outline_rounded, size: 16, color: colors.textSecondary),
+                              Icon(Icons.lock_outline_rounded,
+                                  size: 16, color: colors.textSecondary),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -484,7 +525,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: colors.surface,
                                   borderRadius: BorderRadius.circular(6),
@@ -543,15 +585,18 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                     if (_errorMessage != null) ...[
                       const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
                           color: colors.error.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+                          border: Border.all(
+                              color: colors.error.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline_rounded, color: colors.error, size: 18),
+                            Icon(Icons.error_outline_rounded,
+                                color: colors.error, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -580,10 +625,14 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
                               foregroundColor: colors.textPrimary,
                               side: BorderSide(color: colors.border),
                               padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
                             ),
-                            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                            onPressed: _isSaving
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            child: const Text('Cancel',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -641,7 +690,8 @@ class _FacultyEditProfileSheetState extends State<FacultyEditProfileSheet> {
             hintText: hint,
             hintStyle: typography.bodyMedium.copyWith(color: colors.textMuted),
             prefixIcon: Icon(icon, size: 20, color: colors.textSecondary),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(color: colors.border),

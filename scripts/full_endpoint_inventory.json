@@ -1,0 +1,72 @@
+{
+  "total_endpoints": 8,
+  "modules": {
+    "openapi.json": 1,
+    "root": 4,
+    "oauth2-redirect": 1,
+    "live": 1,
+    "ready": 1
+  },
+  "endpoints": [
+    {
+      "path": "/api/v1/openapi.json",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "openapi"
+    },
+    {
+      "path": "/docs",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "swagger_ui_html"
+    },
+    {
+      "path": "/docs/oauth2-redirect",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "swagger_ui_redirect"
+    },
+    {
+      "path": "/redoc",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "redoc_html"
+    },
+    {
+      "path": "/openapi.json",
+      "methods": [
+        "GET"
+      ],
+      "name": "root_openapi_alias"
+    },
+    {
+      "path": "/health",
+      "methods": [
+        "GET"
+      ],
+      "name": "health_check"
+    },
+    {
+      "path": "/health/live",
+      "methods": [
+        "GET"
+      ],
+      "name": "liveness_check"
+    },
+    {
+      "path": "/health/ready",
+      "methods": [
+        "GET"
+      ],
+      "name": "readiness_check"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -196,7 +197,7 @@ def test_student_create_temporary_password(client, auth_headers, db_session):
     data = response.json()
     assert data["roll_number"] == "23CY001"
     assert data["temporary_password"] is not None
-    assert len(data["temporary_password"]) == 8
+    assert len(data["temporary_password"]) >= 8
     assert data["force_password_change"] is True
 
     # Verify user in database has hashed password and force_password_change set

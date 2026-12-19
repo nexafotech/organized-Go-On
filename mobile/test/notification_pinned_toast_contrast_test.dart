@@ -11,7 +11,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Pinned Notification Warning Toast Contrast & Behavior Tests', () {
-    testWidgets('Attempting to delete pinned notification displays high-contrast toast in LIGHT theme',
+    testWidgets(
+        'Attempting to delete pinned notification displays high-contrast toast in LIGHT theme',
         (WidgetTester tester) async {
       // Configure Samsung Galaxy S24 dimensions (360x800 logical viewport)
       tester.view.physicalSize = const Size(1080, 2340);
@@ -64,7 +65,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       // 1. Verify warning text is displayed
-      final messageFinder = find.text('Pinned notifications cannot be deleted. Unpin first.');
+      final messageFinder =
+          find.text('Pinned notifications cannot be deleted. Unpin first.');
       expect(messageFinder, findsOneWidget);
 
       // 2. Verify SnackBar has explicit high-contrast background: #171417
@@ -90,7 +92,8 @@ void main() {
       expect(service.notifications.first.isPinned, true);
     });
 
-    testWidgets('Attempting to delete pinned notification displays high-contrast toast in DARK theme',
+    testWidgets(
+        'Attempting to delete pinned notification displays high-contrast toast in DARK theme',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
@@ -143,7 +146,8 @@ void main() {
       final SnackBar snackBar = tester.widget(snackBarFinder);
       expect(snackBar.backgroundColor, const Color(0xFF171417));
 
-      final messageFinder = find.text('Pinned notifications cannot be deleted. Unpin first.');
+      final messageFinder =
+          find.text('Pinned notifications cannot be deleted. Unpin first.');
       expect(messageFinder, findsOneWidget);
       final Text messageWidget = tester.widget(messageFinder);
       expect(messageWidget.style?.color, const Color(0xFFFFFFFF));
@@ -154,7 +158,8 @@ void main() {
       expect(iconWidget.color, const Color(0xFFF59E0B));
     });
 
-    testWidgets('Popup menu delete option on pinned notification triggers warning toast',
+    testWidgets(
+        'Popup menu delete option on pinned notification triggers warning toast',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -202,12 +207,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       // NotificationToast must be displayed
-      expect(find.text('Pinned notifications cannot be deleted. Unpin first.'), findsOneWidget);
+      expect(find.text('Pinned notifications cannot be deleted. Unpin first.'),
+          findsOneWidget);
       final SnackBar snackBar = tester.widget(find.byType(SnackBar));
       expect(snackBar.backgroundColor, const Color(0xFF171417));
     });
 
-    testWidgets('Bulk-delete icon when all notifications are pinned shows high-contrast warning toast',
+    testWidgets(
+        'Bulk-delete icon when all notifications are pinned shows high-contrast warning toast',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -248,7 +255,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       // Verify the warning toast appears with correct high-contrast colors
-      final messageFinder = find.text('All active notifications are pinned. Unpin notifications first to delete them.');
+      final messageFinder = find.text(
+          'All active notifications are pinned. Unpin notifications first to delete them.');
       expect(messageFinder, findsOneWidget);
 
       final SnackBar snackBar = tester.widget(find.byType(SnackBar));
@@ -304,10 +312,13 @@ void main() {
       // Card is dismissed because it is unpinned
       expect(find.text('Unpinned Notification Item'), findsNothing);
       // Warning toast is NOT shown
-      expect(find.text('Pinned notifications cannot be deleted. Unpin first.'), findsNothing);
+      expect(find.text('Pinned notifications cannot be deleted. Unpin first.'),
+          findsNothing);
     });
 
-    test('NotificationToast unit test for type configurations and color contracts', () {
+    test(
+        'NotificationToast unit test for type configurations and color contracts',
+        () {
       expect(NotificationToast.toastBg, const Color(0xFF171417));
       expect(NotificationToast.toastText, const Color(0xFFFFFFFF));
       expect(NotificationToast.warningGold, const Color(0xFFF59E0B));

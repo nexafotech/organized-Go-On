@@ -9,7 +9,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Notification Model & Service Logic Tests', () {
-    test('NotificationItem parsing and copyWith with pin and delete support', () {
+    test('NotificationItem parsing and copyWith with pin and delete support',
+        () {
       final json = {
         'id': 101,
         'user_id': 42,
@@ -40,7 +41,9 @@ void main() {
       expect(copied.id, 101);
     });
 
-    test('NotificationService sorts pinned notifications deterministically to top', () {
+    test(
+        'NotificationService sorts pinned notifications deterministically to top',
+        () {
       final service = NotificationService();
       final now = DateTime.now();
 
@@ -106,7 +109,9 @@ void main() {
       expect(service.notifications[2].id, 1);
     });
 
-    test('removeNotificationLocally immediately removes item and decreases unread count', () {
+    test(
+        'removeNotificationLocally immediately removes item and decreases unread count',
+        () {
       final service = NotificationService();
       final item = NotificationItem(
         id: 99,
@@ -130,7 +135,8 @@ void main() {
   });
 
   group('Dismissible Widget Tree Resilience Test', () {
-    testWidgets('Swipe left dismisses card without "Dismissed Dismissible is still part of tree" error',
+    testWidgets(
+        'Swipe left dismisses card without "Dismissed Dismissible is still part of tree" error',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -192,7 +198,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Swipe right triggers pin action and keeps card in tree cleanly',
+    testWidgets(
+        'Swipe right triggers pin action and keeps card in tree cleanly',
         (WidgetTester tester) async {
       final service = NotificationService();
       final now = DateTime.now();
@@ -269,7 +276,9 @@ void main() {
       expect(service.notifications.first.isPinned, true);
     });
 
-    testWidgets('Pinned notification with HIGH priority and ANNOUNCEMENT does not overflow at 360dp', (WidgetTester tester) async {
+    testWidgets(
+        'Pinned notification with HIGH priority and ANNOUNCEMENT does not overflow at 360dp',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -337,7 +346,9 @@ void main() {
       expect(NotificationService.channelGeneral.id, 'GO_ON_GENERAL');
     });
 
-    test('Deduplication prevents multiple notifications with same ID in system tray', () async {
+    test(
+        'Deduplication prevents multiple notifications with same ID in system tray',
+        () async {
       final service = NotificationService();
       final item = NotificationItem(
         id: 777,

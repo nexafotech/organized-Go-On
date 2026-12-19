@@ -11,6 +11,7 @@ from app.models.user import UserRole
 router = APIRouter(tags=["Admin Web Panel"])
 
 @router.get("/admin", response_class=HTMLResponse)
+@router.get("/admin/", response_class=HTMLResponse)
 def admin_panel_page(request: Request):
     template_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", "admin_panel.html")
     if os.path.exists(template_path):

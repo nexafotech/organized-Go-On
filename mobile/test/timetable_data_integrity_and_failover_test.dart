@@ -12,14 +12,17 @@ import 'package:attendance_marker_mobile/faculty/screens/faculty_class_advisor_s
 class MockStudentService extends ChangeNotifier implements StudentService {
   List<TimetableItemModel> _timetable = [];
   bool _isLoading = false;
+  bool _isNetworkError = false;
   String? _errorMessage;
 
   MockStudentService({
     List<TimetableItemModel>? timetable,
     bool isLoading = false,
+    bool isNetworkError = false,
     String? errorMessage,
   })  : _timetable = timetable ?? [],
         _isLoading = isLoading,
+        _isNetworkError = isNetworkError,
         _errorMessage = errorMessage;
 
   @override
@@ -33,6 +36,8 @@ class MockStudentService extends ChangeNotifier implements StudentService {
   @override
   bool get isLoading => _isLoading;
   @override
+  bool get isNetworkError => _isNetworkError;
+  @override
   String? get errorMessage => _errorMessage;
 
   @override
@@ -44,7 +49,8 @@ class MockStudentService extends ChangeNotifier implements StudentService {
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {}
   @override
@@ -104,10 +110,12 @@ class MockFacultyService extends ChangeNotifier implements FacultyService {
   @override
   Future<void> loadDashboardData() async {}
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return ClassAdvisorAvailablePeriodsResponse(
       isClassAdvisor: true,
-      advisedClass: _advisedClass ?? AdvisedClassInfo(id: 4, name: 'II Year CSE Cyber Security - Class 1'),
+      advisedClass: _advisedClass ??
+          AdvisedClassInfo(id: 4, name: 'II Year CSE Cyber Security - Class 1'),
       todayDate: '2026-10-19',
       todayDay: 'MONDAY',
       yesterdayDate: '2026-10-18',
@@ -118,11 +126,14 @@ class MockFacultyService extends ChangeNotifier implements FacultyService {
       lunchBreak: LunchBreakInfo(),
     );
   }
+
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     return ClassAdvisorPeriodsForDateResponse(
       isClassAdvisor: true,
-      advisedClass: _advisedClass ?? AdvisedClassInfo(id: 4, name: 'II Year CSE Cyber Security - Class 1'),
+      advisedClass: _advisedClass ??
+          AdvisedClassInfo(id: 4, name: 'II Year CSE Cyber Security - Class 1'),
       date: date,
       dayOfWeek: 'MONDAY',
       isToday: false,
@@ -130,24 +141,29 @@ class MockFacultyService extends ChangeNotifier implements FacultyService {
       lunchBreak: LunchBreakInfo(),
     );
   }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   group('Master Timetable Data Integrity & Consistency Tests', () {
-    testWidgets('1. Student Timetable displays sessions and does not show false empty on populated days', (tester) async {
-      final sampleItems = List.generate(7, (i) => TimetableItemModel(
-        dayOfWeek: 'Monday',
-        periodNumber: i + 1,
-        periodName: 'Period ${i + 1}',
-        startTime: '09:10',
-        endTime: '10:00',
-        subjectCode: 'CS30${i + 1}',
-        subjectName: 'Subject ${i + 1}',
-        facultyName: 'Dr. Test Faculty',
-        roomNo: 'Lab 1',
-      ));
+    testWidgets(
+        '1. Student Timetable displays sessions and does not show false empty on populated days',
+        (tester) async {
+      final sampleItems = List.generate(
+          7,
+          (i) => TimetableItemModel(
+                dayOfWeek: 'Monday',
+                periodNumber: i + 1,
+                periodName: 'Period ${i + 1}',
+                startTime: '09:10',
+                endTime: '10:00',
+                subjectCode: 'CS30${i + 1}',
+                subjectName: 'Subject ${i + 1}',
+                facultyName: 'Dr. Test Faculty',
+                roomNo: 'Lab 1',
+              ));
 
       final mockStudent = MockStudentService(timetable: sampleItems);
 
@@ -170,10 +186,14 @@ void main() {
       expect(find.text('Subject 1'), findsWidgets);
     });
 
-    testWidgets('2. Student Timetable shows truthful error state with retry on network failure', (tester) async {
+    testWidgets(
+        '2. Student Timetable shows truthful error state with retry on network failure',
+        (tester) async {
       final mockStudent = MockStudentService(
         timetable: [],
-        errorMessage: 'Unable to reach the server. Check your connection or server address.',
+        isNetworkError: true,
+        errorMessage:
+            "We're temporarily unable to connect. Please try again shortly.",
       );
 
       await tester.pumpWidget(
@@ -186,12 +206,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Timetable Unavailable'), findsOneWidget);
-      expect(find.text('Unable to reach the server. Check your connection or server address.'), findsOneWidget);
+      expect(find.text('Unable to Connect'), findsOneWidget);
+      expect(
+          find.text(
+              "We're temporarily unable to connect. Please try again shortly."),
+          findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Server Settings'), findsNothing);
+      expect(find.text('Connection Details'), findsNothing);
+      expect(find.text('Show technical details'), findsNothing);
     });
 
-    testWidgets('3. Faculty Class Advisor Screen shows loading spinner while fetching', (tester) async {
+    testWidgets(
+        '3. Faculty Class Advisor Screen shows loading spinner while fetching',
+        (tester) async {
       final mockFaculty = MockFacultyService(
         isLoading: true,
         classAdvisorSchedule: [],
@@ -208,10 +236,15 @@ void main() {
 
       // Verify that while loading and schedule empty, spinner is shown
       expect(find.byType(CircularProgressIndicator), findsWidgets);
-      expect(find.text('Unable to load timetable for II Year CSE Cyber Security - Class 1'), findsNothing);
+      expect(
+          find.text(
+              'Unable to load timetable for II Year CSE Cyber Security - Class 1'),
+          findsNothing);
     });
 
-    testWidgets('4. Faculty Class Advisor Screen shows truthful error and Refresh Timetable button on error', (tester) async {
+    testWidgets(
+        '4. Faculty Class Advisor Screen shows truthful error and Refresh Timetable button on error',
+        (tester) async {
       final mockFaculty = MockFacultyService(
         isLoading: false,
         errorMessage: 'Connection lost to server',
@@ -236,9 +269,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Timetable Unavailable'), findsOneWidget);
-      expect(find.text('Connection lost to server'), findsOneWidget);
-      expect(find.text('Refresh Timetable'), findsOneWidget);
+      expect(find.text('Unable to Connect'), findsOneWidget);
+      expect(
+          find.text(
+              "We're temporarily unable to connect. Please try again shortly."),
+          findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Server Settings'), findsNothing);
+      expect(find.text('Connection Details'), findsNothing);
     });
   });
 }

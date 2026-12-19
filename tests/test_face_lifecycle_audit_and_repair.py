@@ -618,7 +618,7 @@ def test_attendance_unauthorized_faculty_rejected(test_seed):
     req_body = {"confirmed_candidates": [{"student_id": test_seed["s1_id"], "status": "PRESENT"}]}
     res = client.post(f"/api/v1/faculty/sessions/{sess_id}/confirm-recognition", headers=intruder_headers, json=req_body)
     assert res.status_code == 403
-    assert "Access denied" in res.json()["detail"]
+    assert "not authorized" in res.json()["detail"].lower()
 
 
 def test_attendance_student_not_in_class_rejected(test_seed):

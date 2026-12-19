@@ -60,7 +60,8 @@ class MockFaculty extends ChangeNotifier implements FacultyService {
 }
 
 void main() {
-  testWidgets('FacultyDashboardScreen renders on 1024x489 viewport', (tester) async {
+  testWidgets('FacultyDashboardScreen renders on 1024x489 viewport',
+      (tester) async {
     await tester.binding.setSurfaceSize(const Size(1024, 489));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 

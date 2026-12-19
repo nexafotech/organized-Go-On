@@ -34,7 +34,8 @@ void main() {
       expect(model.lastEnrollmentAt, '2026-10-05T10:00:00');
     });
 
-    test('AdminStudentBioModel parses JSON correctly for unenrolled student', () {
+    test('AdminStudentBioModel parses JSON correctly for unenrolled student',
+        () {
       final json = {
         'student_id': 2,
         'roll_number': '721025149002',
@@ -134,11 +135,13 @@ void main() {
       expect(dataset.photos.length, 2);
       expect(dataset.photos[0].embeddingId, 101);
       expect(dataset.photos[0].filename, 'photo_001.jpg');
-      expect(dataset.photos[0].imagePath, 'data/student_faces/721025149046/photo_001.jpg');
+      expect(dataset.photos[0].imagePath,
+          'data/student_faces/721025149046/photo_001.jpg');
       expect(dataset.photos[0].qualityScore, 0.95);
     });
 
-    test('MultiPhotoEnrollResponseModel parses batch upload response correctly', () {
+    test('MultiPhotoEnrollResponseModel parses batch upload response correctly',
+        () {
       final json = {
         'student_id': 10,
         'roll_number': '721025149046',
@@ -205,7 +208,8 @@ void main() {
   });
 
   group('AdminStudentFaceScreen Widget Tests', () {
-    testWidgets('Renders Admin Face Management header and search bar', (WidgetTester tester) async {
+    testWidgets('Renders Admin Face Management header and search bar',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -229,7 +233,8 @@ void main() {
 
       // Verify search input
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Search student name or roll number...'), findsOneWidget);
+      expect(
+          find.text('Search student name or roll number...'), findsOneWidget);
 
       // Verify filter chips
       expect(find.text('All Students'), findsOneWidget);

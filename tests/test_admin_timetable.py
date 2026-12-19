@@ -1,4 +1,5 @@
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -174,7 +175,7 @@ def test_admin_timetable_crud_workflow(client, auth_headers, db_session):
     }
     col_res = client.post("/api/v1/admin/timetable", json=dup_payload, headers=auth_headers["admin"])
     assert col_res.status_code == 400
-    assert "already occupied" in col_res.json()["detail"].lower()
+    assert "already occupied" in col_res.json()["detail"].lower() or "already has a scheduled class" in col_res.json()["detail"].lower()
 
     # 3. Update Timetable Entry
     entry_id = first_entry["id"]

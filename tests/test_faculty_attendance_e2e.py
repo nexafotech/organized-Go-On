@@ -38,6 +38,11 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# Precomputed hashes for performance (avoids 450+ bcrypt operations per test suite)
+_SHARED_FACULTY_HASH = get_password_hash("faculty123")
+_SHARED_STUDENT_HASH = get_password_hash("student123")
+_SHARED_TEMP_HASH = get_password_hash("temp123")
+
 
 @pytest.fixture(scope="function")
 def db_session():
@@ -76,7 +81,7 @@ def db_session():
         id=10,
         username="fac01",
         email="fac01@college.edu",
-        hashed_password=get_password_hash("faculty123"),
+        hashed_password=_SHARED_FACULTY_HASH,
         role=UserRole.FACULTY,
         is_active=True,
     )
@@ -88,7 +93,7 @@ def db_session():
         id=11,
         username="fac02",
         email="fac02@college.edu",
-        hashed_password=get_password_hash("faculty123"),
+        hashed_password=_SHARED_FACULTY_HASH,
         role=UserRole.FACULTY,
         is_active=True,
     )
@@ -100,7 +105,7 @@ def db_session():
         id=12,
         username="fac_locked",
         email="fac_locked@college.edu",
-        hashed_password=get_password_hash("faculty123"),
+        hashed_password=_SHARED_FACULTY_HASH,
         role=UserRole.FACULTY,
         is_active=True,
         locked_until=datetime.now(timezone.utc) + timedelta(minutes=30),
@@ -109,7 +114,7 @@ def db_session():
         id=13,
         username="fac_disabled",
         email="fac_disabled@college.edu",
-        hashed_password=get_password_hash("faculty123"),
+        hashed_password=_SHARED_FACULTY_HASH,
         role=UserRole.FACULTY,
         is_active=False,
     )
@@ -133,7 +138,7 @@ def db_session():
         username="721025149002",
         login_identifier="721025149002",
         email="721025149002@student.college.edu",
-        hashed_password=get_password_hash("student123"),
+        hashed_password=_SHARED_STUDENT_HASH,
         role=UserRole.STUDENT,
         is_active=True,
     )
@@ -159,7 +164,7 @@ def db_session():
             username=roll,
             login_identifier=roll,
             email=f"{roll}@student.college.edu",
-            hashed_password=get_password_hash("temp123"),
+            hashed_password=_SHARED_TEMP_HASH,
             role=UserRole.STUDENT,
             is_active=True,
         )

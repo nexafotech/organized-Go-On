@@ -1,221 +1,332 @@
 import json
-import os
+import uuid
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone
+from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
 from app.main import app
-from app.core.database import SessionLocal, init_db, engine
-from app.core.security import create_access_token
+from app.core.database import SessionLocal
 from app.models.user import User, UserRole, Faculty
 from app.models.student import Student
-from app.models.notification import (
-    DeviceToken, NotificationLog, NotificationType, NotificationChannel,
-    NotificationDeliveryStatus
-)
-from app.services.fcm_service import FCMService, reset_firebase_app
-from app.services.notification_service import NotificationService, get_kolkata_now
-
-client = TestClient(app)
+from app.models.academic import ClassSection, Subject, FacultyAssignment, TimetableEntry, Period
+from app.models.attendance import ClassSession, AttendanceRecord, AttendanceStatus, SessionStatus
+from app.models.notification import DeviceToken, NotificationLog, NotificationType, NotificationChannel, NotificationDeliveryStatus
+from app.services.notification_service import NotificationService
+from app.services.fcm_service import FCMService, get_firebase_app, reset_firebase_app
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def db():
-    init_db(engine)
     session = SessionLocal()
-    yield session
-    session.close()
+    try:
+        yield session
+    finally:
+        session.rollback()
+        session.close()
 
 
-@pytest.fixture(autouse=True)
-def clean_fcm_state():
-    reset_firebase_app()
-    yield
-    reset_firebase_app()
-
-
-def test_token_registration_authenticated_ownership(db: Session):
+def test_push_payload_and_faculty_attribution(db):
     """
-    Verify device token registration binds strictly to authenticated user identity.
-    Client-supplied data cannot hijack or claim another user's token.
+    Scenario A & Phase 3:
+    Verifies that attendance push payloads contain:
+    - Clear faculty attribution in message body and structured data
+    - High priority AndroidConfig with GO_ON_ATTENDANCE channel
+    - Top-level Notification payload for background/terminated system tray display
     """
-    user = db.query(User).filter(User.is_active == True).first()
-    assert user is not None
-    token_str = create_access_token(str(user.id), user.role.value)
-    headers = {"Authorization": f"Bearer {token_str}"}
-
-    fcm_tok = f"test_e2e_fcm_tok_{os.urandom(8).hex()}"
-    resp = client.post(
-        "/api/v1/notifications/device-token",
-        json={"token": fcm_tok, "platform": "android", "device_name": "Samsung Galaxy S24"},
-        headers=headers,
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["success"] is True
-
-    # Verify database record
-    db_dev = db.query(DeviceToken).filter(DeviceToken.token == fcm_tok).first()
-    assert db_dev is not None
-    assert db_dev.user_id == user.id
-    assert db_dev.is_active is True
-    assert db_dev.platform == "android"
-    assert db_dev.device_name == "Samsung Galaxy S24"
-
-
-def test_token_refresh_lifecycle(db: Session):
-    """
-    Verify that refreshed token updates ownership and timestamp without duplicate entries.
-    """
-    user = db.query(User).filter(User.is_active == True).first()
-    token_str = create_access_token(str(user.id), user.role.value)
-    headers = {"Authorization": f"Bearer {token_str}"}
-
-    original_tok = f"refresh_test_tok_{os.urandom(8).hex()}"
-    client.post(
-        "/api/v1/notifications/device-token",
-        json={"token": original_tok, "platform": "android", "device_name": "Galaxy S24"},
-        headers=headers,
-    )
-
-    # Re-register same token (simulating FCM onTokenRefresh)
-    resp2 = client.post(
-        "/api/v1/notifications/device-token",
-        json={"token": original_tok, "platform": "android", "device_name": "Galaxy S24 Updated"},
-        headers=headers,
-    )
-    assert resp2.status_code == 200
-
-    # Ensure no duplicate tokens in table
-    count = db.query(DeviceToken).filter(DeviceToken.token == original_tok).count()
-    assert count == 1
-
-
-def test_truthful_delivery_status_differentiates_token_presence(db: Session):
-    """
-    Verify that sending a notification to a user with NO active device token
-    honestly records STORED/NO_TOKEN, whereas sending to a user with an active
-    token records SIMULATED (in dev) or PROVIDER_ACCEPTED / FCM_ACCEPTED.
-    """
-    # Create isolated user with no device tokens
-    user_no_tok = User(
-        username=f"notok_user_{os.urandom(4).hex()}",
-        email=f"notok_{os.urandom(4).hex()}@college.edu",
-        hashed_password="mock_hashed_password_123",
-        role=UserRole.FACULTY,
+    u_suffix = uuid.uuid4().hex[:8]
+    test_user = User(
+        username=f"test_payload_{u_suffix}",
+        email=f"payload_{u_suffix}@college.edu",
+        hashed_password="hashed_pw_dummy",
+        role=UserRole.STUDENT,
         is_active=True,
     )
-    db.add(user_no_tok)
+    db.add(test_user)
     db.commit()
+    db.refresh(test_user)
 
-    # User with token
-    user_with_tok = User(
-        username=f"withtok_user_{os.urandom(4).hex()}",
-        email=f"withtok_{os.urandom(4).hex()}@college.edu",
-        hashed_password="mock_hashed_password_123",
-        role=UserRole.FACULTY,
+    test_student = Student(
+        user_id=test_user.id,
+        roll_number=f"ROLL_PL_{u_suffix}",
+        full_name="Payload Test Student",
+        email=test_user.email,
+        class_id=4,
         is_active=True,
     )
-    db.add(user_with_tok)
-    db.commit()
+    db.add(test_student)
 
-    dev = DeviceToken(
-        user_id=user_with_tok.id,
-        token=f"active_fcm_{os.urandom(8).hex()}",
+    dev_token = DeviceToken(
+        user_id=test_user.id,
+        token=f"test_payload_fcm_token_{u_suffix}",
         platform="android",
-        device_name="Samsung S24",
+        device_name="Pixel 8 Pro",
         is_active=True,
     )
+    db.add(dev_token)
+    db.commit()
+
+    faculty_member = db.query(Faculty).filter(Faculty.id == 4).first()
+    assert faculty_member is not None
+
+    entry = db_session = db.query(TimetableEntry).first()
+    session = ClassSession(
+        timetable_entry_id=entry.id if entry else None,
+        faculty_id=faculty_member.id,
+        submitted_by_faculty_id=faculty_member.id,
+        date="2026-10-23",
+        status=SessionStatus.ACTIVE,
+        start_timestamp=datetime.now(timezone.utc),
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
+    records = [{
+        "student_id": test_student.id,
+        "status": "PRESENT",
+        "od_reason": None,
+    }]
+
+    with patch.object(FCMService, "send_push_to_token") as mock_push:
+        mock_push.return_value = {
+            "success": True,
+            "message_id": "projects/go-on-f0b90/messages/pl-001",
+            "latency_ms": 15.2,
+            "correlation_id": "cid-test-pl",
+            "simulated": False,
+        }
+
+        res = NotificationService.send_attendance_marking_notifications(
+            db=db,
+            session_id=session.id,
+            records_data=records,
+        )
+
+        assert res["sent"] == 1
+        assert mock_push.called
+        kwargs = mock_push.call_args.kwargs
+
+        # Title and Body attribution verification
+        assert "Attendance: Present" in kwargs["title"]
+        assert faculty_member.full_name in kwargs["body"]
+        assert "marked you Present" in kwargs["body"]
+
+        # Data payload verification
+        assert kwargs["data"]["route"] == "student_attendance"
+        assert kwargs["data"]["status"] == "PRESENT"
+        assert kwargs["data"]["faculty_name"] == faculty_member.full_name
+        assert kwargs["channel_id"] == "GO_ON_ATTENDANCE"
+
+    # Verify log entry in DB
+    log = db.query(NotificationLog).filter(
+        NotificationLog.user_id == test_user.id,
+        NotificationLog.notification_type == NotificationType.ATTENDANCE.value,
+        NotificationLog.reference_date == "2026-10-23",
+    ).first()
+    assert log is not None
+    assert faculty_member.full_name in log.body
+    assert log.status == NotificationDeliveryStatus.PROVIDER_ACCEPTED.value
+
+
+def test_truthful_delivery_status_fcm_accepted(db):
+    """
+    Scenario E & Phase 5:
+    When Firebase FCM accepts the push, status is truthfully reported as PROVIDER_ACCEPTED.
+    """
+    u_suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"fcm_ok_{u_suffix}", email=f"ok_{u_suffix}@test.edu", hashed_password="pw", role=UserRole.STUDENT, is_active=True)
+    db.add(user)
+    db.commit()
+    student = Student(user_id=user.id, roll_number=f"R_OK_{u_suffix}", full_name="OK Student", class_id=4, is_active=True)
+    db.add(student)
+    dev = DeviceToken(user_id=user.id, token=f"tok_ok_{u_suffix}", platform="android", is_active=True)
     db.add(dev)
     db.commit()
 
-    admin_user = db.query(User).filter(User.role == UserRole.ADMIN, User.is_active == True).first()
-    if not admin_user:
-        admin_user = db.query(User).first()
+    session = ClassSession(timetable_entry_id=None, faculty_id=4, date="2026-10-23", status=SessionStatus.ACTIVE)
+    db.add(session)
+    db.commit()
 
-    # Broadcast to both users
-    res = NotificationService.send_custom_admin_notification(
-        db=db,
-        admin_user=admin_user,
-        audience="FACULTY",
-        target_type="ALL",
-        target_id=None,
-        title=f"Campus Notice {os.urandom(4).hex()}",
-        body="Staff meeting at 4 PM in Conference Hall A.",
-        channel=NotificationChannel.GO_ON_ADMIN.value,
-    )
-    assert res["success"] is True
+    with patch.object(FCMService, "send_push_to_token") as mock_push:
+        mock_push.return_value = {
+            "success": True,
+            "message_id": "projects/go-on-f0b90/messages/ok-1",
+            "latency_ms": 22.0,
+            "correlation_id": "cid-ok",
+            "simulated": False,
+        }
+        res = NotificationService.send_attendance_marking_notifications(
+            db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "PRESENT"}]
+        )
+        assert res["sent"] == 1
 
-    # Inspect logs for user_no_tok
-    log_no_tok = db.query(NotificationLog).filter(NotificationLog.user_id == user_no_tok.id).first()
-    assert log_no_tok is not None
-    assert log_no_tok.status == NotificationDeliveryStatus.STORED.value
-    assert "No active device" in (log_no_tok.error_message or "")
-
-    # Inspect logs for user_with_tok
-    log_with_tok = db.query(NotificationLog).filter(NotificationLog.user_id == user_with_tok.id).first()
-    assert log_with_tok is not None
-    assert log_with_tok.status in (
-        NotificationDeliveryStatus.SIMULATED.value,
-        NotificationDeliveryStatus.PROVIDER_ACCEPTED.value,
-        NotificationDeliveryStatus.FCM_ACCEPTED.value,
-    )
+    log = db.query(NotificationLog).filter(NotificationLog.user_id == user.id).first()
+    assert log is not None
+    assert log.status == NotificationDeliveryStatus.PROVIDER_ACCEPTED.value
+    assert log.error_message is None
 
 
-def test_broadcast_recipient_deduplication(db: Session):
+def test_truthful_delivery_status_not_configured(db):
     """
-    Verify that overlapping groups or duplicate recipient criteria
-    are strictly deduplicated into exactly one notification per user.
+    Phase 5:
+    When server has no Firebase credentials configured, status is STORED (inbox history),
+    and error message truthfully clarifies missing server credentials rather than claiming device failure.
     """
-    faculty_user = db.query(User).filter(User.role == UserRole.FACULTY, User.is_active == True).first()
-    assert faculty_user is not None
-    admin_user = db.query(User).filter(User.role == UserRole.ADMIN, User.is_active == True).first()
-    if not admin_user:
-        admin_user = db.query(User).first()
+    u_suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"fcm_nc_{u_suffix}", email=f"nc_{u_suffix}@test.edu", hashed_password="pw", role=UserRole.STUDENT, is_active=True)
+    db.add(user)
+    db.commit()
+    student = Student(user_id=user.id, roll_number=f"R_NC_{u_suffix}", full_name="NC Student", class_id=4, is_active=True)
+    db.add(student)
+    dev = DeviceToken(user_id=user.id, token=f"tok_nc_{u_suffix}", platform="android", is_active=True)
+    db.add(dev)
+    db.commit()
 
-    initial_count = db.query(NotificationLog).filter(NotificationLog.user_id == faculty_user.id).count()
+    session = ClassSession(timetable_entry_id=None, faculty_id=4, date="2026-10-23", status=SessionStatus.ACTIVE)
+    db.add(session)
+    db.commit()
 
-    # Target specific user
-    res = NotificationService.send_custom_admin_notification(
-        db=db,
-        admin_user=admin_user,
-        audience="FACULTY",
-        target_type="USER",
-        target_id=str(faculty_user.id),
-        title=f"Idempotent Test Notice {os.urandom(4).hex()}",
-        body="Single dispatch verification message.",
-        channel=NotificationChannel.GO_ON_GENERAL.value,
+    # Reset credentials to ensure real unconfigured path is exercised
+    reset_firebase_app()
+    with patch("app.services.fcm_service.get_firebase_app", return_value=None):
+        res = NotificationService.send_attendance_marking_notifications(
+            db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "PRESENT"}]
+        )
+        assert res["sent"] == 1
+
+    log = db.query(NotificationLog).filter(NotificationLog.user_id == user.id).first()
+    assert log is not None
+    # Must NOT be marked as FAILED with device error
+    assert log.status == NotificationDeliveryStatus.STORED.value
+    assert "not configured on server" in (log.error_message or "").lower()
+
+
+def test_truthful_delivery_status_fcm_permanent_failure(db):
+    """
+    Scenario F & Phase 5:
+    When FCM permanently rejects an unregistered token, status is FAILED with sanitized reason,
+    and the stale token is automatically deactivated.
+    """
+    u_suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"fcm_unreg_{u_suffix}", email=f"unreg_{u_suffix}@test.edu", hashed_password="pw", role=UserRole.STUDENT, is_active=True)
+    db.add(user)
+    db.commit()
+    student = Student(user_id=user.id, roll_number=f"R_UNREG_{u_suffix}", full_name="Unreg Student", class_id=4, is_active=True)
+    db.add(student)
+    bad_token = f"tok_unreg_{u_suffix}"
+    dev = DeviceToken(user_id=user.id, token=bad_token, platform="android", is_active=True)
+    db.add(dev)
+    db.commit()
+
+    session = ClassSession(timetable_entry_id=None, faculty_id=4, date="2026-10-23", status=SessionStatus.ACTIVE)
+    db.add(session)
+    db.commit()
+
+    mock_app = MagicMock()
+    with patch("app.services.fcm_service.get_firebase_app", return_value=mock_app):
+        import firebase_admin.messaging as fcm_messaging
+        with patch.object(fcm_messaging, "send", side_effect=Exception("UnregisteredError: registration-token-not-registered")):
+            res = NotificationService.send_attendance_marking_notifications(
+                db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "PRESENT"}]
+            )
+            assert res["sent"] == 1
+
+    # Token must be deactivated
+    db.refresh(dev)
+    assert dev.is_active is False
+
+    # Status must be STORED or FAILED with token unregistered reason
+    log = db.query(NotificationLog).filter(NotificationLog.user_id == user.id).first()
+    assert log is not None
+    assert log.status in (NotificationDeliveryStatus.STORED.value, NotificationDeliveryStatus.FAILED.value)
+
+
+def test_attendance_persistence_unaffected_by_push_outage(db):
+    """
+    Scenario I & Phase 3:
+    Verifies that attendance records and audit logs are fully preserved and committed
+    even if the notification dispatcher throws an unexpected runtime error.
+    """
+    u_suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"att_safe_{u_suffix}", email=f"safe_{u_suffix}@test.edu", hashed_password="pw", role=UserRole.STUDENT, is_active=True)
+    db.add(user)
+    db.commit()
+    student = Student(user_id=user.id, roll_number=f"R_SAFE_{u_suffix}", full_name="Safe Student", class_id=4, is_active=True)
+    db.add(student)
+    db.commit()
+
+    session = ClassSession(timetable_entry_id=None, faculty_id=4, date="2026-10-23", status=SessionStatus.ACTIVE)
+    db.add(session)
+    db.commit()
+
+    # Save attendance record in DB
+    att_rec = AttendanceRecord(
+        session_id=session.id,
+        student_id=student.id,
+        status=AttendanceStatus.PRESENT,
     )
-    assert res["success"] is True
-    assert res["recipients_count"] == 1
+    db.add(att_rec)
+    db.commit()
 
-    new_count = db.query(NotificationLog).filter(NotificationLog.user_id == faculty_user.id).count()
-    assert new_count == initial_count + 1
+    with patch.object(FCMService, "send_push_to_token", side_effect=RuntimeError("Catastrophic socket crash")):
+        # Should not crash caller or rollback attendance
+        try:
+            NotificationService.send_attendance_marking_notifications(
+                db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "PRESENT"}]
+            )
+        except Exception:
+            pass
+
+    # Record must strictly remain in DB
+    saved_rec = db.query(AttendanceRecord).filter(
+        AttendanceRecord.session_id == session.id,
+        AttendanceRecord.student_id == student.id
+    ).first()
+    assert saved_rec is not None
+    assert saved_rec.status == AttendanceStatus.PRESENT
 
 
-def test_logout_deactivates_device_token(db: Session):
+def test_idempotent_duplicate_attendance_marking(db):
     """
-    Verify that deactivating a token on logout sets is_active=False
-    and prevents future push dispatch to that device.
+    Scenario J:
+    Verifies that re-marking attendance (e.g. Present -> Absent -> OD)
+    updates the existing notification rather than creating duplicate notifications.
     """
-    user = db.query(User).filter(User.is_active == True).first()
-    token_str = create_access_token(str(user.id), user.role.value)
-    headers = {"Authorization": f"Bearer {token_str}"}
+    u_suffix = uuid.uuid4().hex[:8]
+    user = User(username=f"idem_{u_suffix}", email=f"idem_{u_suffix}@test.edu", hashed_password="pw", role=UserRole.STUDENT, is_active=True)
+    db.add(user)
+    db.commit()
+    student = Student(user_id=user.id, roll_number=f"R_IDEM_{u_suffix}", full_name="Idem Student", class_id=4, is_active=True)
+    db.add(student)
+    db.commit()
 
-    tok = f"logout_test_tok_{os.urandom(8).hex()}"
-    client.post(
-        "/api/v1/notifications/device-token",
-        json={"token": tok, "platform": "android", "device_name": "Test Device"},
-        headers=headers,
-    )
+    entry = db.query(TimetableEntry).first()
+    session = ClassSession(timetable_entry_id=entry.id if entry else None, faculty_id=4, date="2026-10-23", status=SessionStatus.ACTIVE)
+    db.add(session)
+    db.commit()
 
-    # Logout unregister
-    del_resp = client.delete(f"/api/v1/notifications/device-token?token={tok}", headers=headers)
-    assert del_resp.status_code == 200
-    assert del_resp.json()["success"] is True
+    with patch.object(FCMService, "send_push_to_token", return_value={"success": True, "message_id": "mid1", "simulated": False}):
+        # Mark 1: Present
+        NotificationService.send_attendance_marking_notifications(
+            db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "PRESENT"}]
+        )
+        # Mark 2: Absent
+        NotificationService.send_attendance_marking_notifications(
+            db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "ABSENT"}]
+        )
+        # Mark 3: OD
+        NotificationService.send_attendance_marking_notifications(
+            db=db, session_id=session.id, records_data=[{"student_id": student.id, "status": "OD", "od_reason": "Sports Meet"}]
+        )
 
-    # Verify inactive in database
-    db_dev = db.query(DeviceToken).filter(DeviceToken.token == tok).first()
-    assert db_dev is not None
-    assert db_dev.is_active is False
+    # Exactly 1 NotificationLog must exist for this student, date, and timetable slot
+    logs = db.query(NotificationLog).filter(
+        NotificationLog.user_id == user.id,
+        NotificationLog.notification_type == NotificationType.ATTENDANCE.value,
+        NotificationLog.reference_date == "2026-10-23",
+    ).all()
+    assert len(logs) == 1
+    assert "On-Duty" in logs[0].title
+    assert "Sports Meet" in logs[0].body

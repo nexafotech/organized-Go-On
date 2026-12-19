@@ -2,10 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:attendance_marker_mobile/auth/screens/login_screen.dart';
-import 'package:attendance_marker_mobile/core/config/api_config.dart';
+import 'package:attendance_marker_mobile/student/screens/student_dashboard_screen.dart';
+import 'package:attendance_marker_mobile/faculty/screens/faculty_dashboard_screen.dart';
+import 'package:attendance_marker_mobile/admin/screens/admin_student_face_screen.dart';
 import 'package:attendance_marker_mobile/services/auth_service.dart';
+import 'package:attendance_marker_mobile/services/student_service.dart';
+import 'package:attendance_marker_mobile/services/faculty_service.dart';
+import 'package:attendance_marker_mobile/services/admin_service.dart';
+import 'package:attendance_marker_mobile/services/biometric_enrollment_service.dart';
+import 'package:attendance_marker_mobile/services/notification_service.dart';
+import 'package:attendance_marker_mobile/core/theme/theme_service.dart';
 import 'package:attendance_marker_mobile/models/user_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:attendance_marker_mobile/core/theme/app_theme.dart';
 
 class MockAuthService extends ChangeNotifier implements AuthService {
   bool _isLoading = false;
@@ -23,6 +32,9 @@ class MockAuthService extends ChangeNotifier implements AuthService {
   UserModel? get currentUser => _currentUser;
   @override
   bool get isAuthenticated => _currentUser != null;
+  @override
+  bool get isNetworkError =>
+      _errorMessage != null && _errorMessage!.contains('reach');
 
   void setLoading(bool val) {
     _isLoading = val;
@@ -52,14 +64,15 @@ class MockAuthService extends ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<UserModel?> loginStudent(String identifier, String password) async {
+  Future<UserModel?> login(String identifier, String password) async {
     if (identifier == 'FAIL') {
       _errorMessage = 'Incorrect login ID or password.';
       notifyListeners();
       throw Exception('Login failed');
     }
     if (identifier == 'LOCKED') {
-      _errorMessage = 'Your account is temporarily locked. Please try again later or contact Admin.';
+      _errorMessage =
+          'Your account is temporarily locked. Please try again later or contact Admin.';
       notifyListeners();
       throw Exception('Account locked');
     }
@@ -69,46 +82,61 @@ class MockAuthService extends ChangeNotifier implements AuthService {
       throw Exception('Account disabled');
     }
     if (identifier == 'NETWORK') {
-      _errorMessage = 'Unable to reach the server. Check your connection or server address.';
+      _errorMessage =
+          "We're temporarily unable to connect. Please try again shortly.";
       notifyListeners();
       throw Exception('Network error');
     }
-    _currentUser = UserModel(
-      id: 1,
-      username: identifier,
-      email: 'student@college.edu',
-      role: 'STUDENT',
-      isActive: true,
-      fullName: 'Test Student',
-    );
+    if (identifier.toLowerCase().startsWith('fac') ||
+        identifier.toLowerCase().contains('faculty')) {
+      _currentUser = UserModel(
+        id: 2,
+        username: identifier,
+        email: 'faculty@college.edu',
+        role: 'FACULTY',
+        isActive: true,
+        fullName: 'Test Faculty',
+      );
+    } else if (identifier.toLowerCase().contains('admin')) {
+      _currentUser = UserModel(
+        id: 3,
+        username: identifier,
+        email: 'admin@college.edu',
+        role: 'ADMIN',
+        isActive: true,
+        fullName: 'Test Admin',
+      );
+    } else {
+      _currentUser = UserModel(
+        id: 1,
+        username: identifier,
+        email: 'student@college.edu',
+        role: 'STUDENT',
+        isActive: true,
+        fullName: 'Test Student',
+      );
+    }
     notifyListeners();
     return _currentUser;
   }
 
   @override
-  Future<UserModel?> loginFaculty(String usernameOrEmail, String password) async {
-    if (usernameOrEmail == 'FAIL') {
-      _errorMessage = 'Incorrect login ID or password.';
-      notifyListeners();
-      throw Exception('Login failed');
-    }
-    _currentUser = UserModel(
-      id: 2,
-      username: usernameOrEmail,
-      email: 'faculty@college.edu',
-      role: 'FACULTY',
-      isActive: true,
-      fullName: 'Test Faculty',
-    );
-    notifyListeners();
-    return _currentUser;
-  }
+  Future<UserModel?> loginStudent(String identifier, String password) async =>
+      login(identifier, password);
+
+  @override
+  Future<UserModel?> loginFaculty(
+          String usernameOrEmail, String password) async =>
+      login(usernameOrEmail, password);
 
   @override
   Future<UserModel?> restoreSession() async => _currentUser;
 
   @override
-  Future<bool> changePassword({required String currentPassword, required String newPassword}) async => true;
+  Future<bool> changePassword(
+          {required String currentPassword,
+          required String newPassword}) async =>
+      true;
 
   @override
   Future<void> logout() async {
@@ -118,19 +146,14 @@ class MockAuthService extends ChangeNotifier implements AuthService {
   }
 
   @override
-  Future<Map<String, dynamic>> validateIdentifier(String identifier, {String role = 'FACULTY'}) async {
-    final clean = identifier.trim();
-    if (clean.isEmpty) {
-      return {'valid': false, 'role': role, 'message': 'Identifier cannot be empty', 'is_network_error': false};
-    }
-    if (clean == 'NETWORK_ERR') {
-      return {'valid': false, 'role': role, 'message': 'Unable to verify username. Check your connection.', 'is_network_error': true};
-    }
-    if (clean.toLowerCase().startsWith('fac')) {
-      return {'valid': true, 'role': 'FACULTY', 'message': '✓ Faculty account recognized', 'is_network_error': false};
-    }
-    return {'valid': false, 'role': role, 'message': 'Invalid faculty username', 'is_network_error': false};
-  }
+  Future<Map<String, dynamic>> validateIdentifier(String identifier,
+          {String role = 'FACULTY'}) async =>
+      {
+        'valid': true,
+        'role': role,
+        'message': 'Account recognized',
+        'is_network_error': false,
+      };
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -142,8 +165,30 @@ void main() {
   });
 
   Widget createTestWidget(MockAuthService mockAuth) {
-    return ChangeNotifierProvider<AuthService>.value(
-      value: mockAuth,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeService>(
+          create: (_) => ThemeService(initialThemeMode: ThemeMode.light),
+        ),
+        ChangeNotifierProvider<AuthService>.value(
+          value: mockAuth,
+        ),
+        ChangeNotifierProvider<StudentService>(
+          create: (_) => StudentService(),
+        ),
+        ChangeNotifierProvider<FacultyService>(
+          create: (_) => FacultyService(),
+        ),
+        ChangeNotifierProvider<BiometricEnrollmentService>(
+          create: (_) => BiometricEnrollmentService(),
+        ),
+        ChangeNotifierProvider<AdminService>(
+          create: (_) => AdminService(),
+        ),
+        ChangeNotifierProvider<NotificationService>.value(
+          value: NotificationService(),
+        ),
+      ],
       child: const MaterialApp(
         home: LoginScreen(),
       ),
@@ -151,29 +196,39 @@ void main() {
   }
 
   group('Login UX Tests', () {
-    testWidgets('Renders Student and Faculty tabs with correct initial fields', (tester) async {
+    testWidgets(
+        'Renders single unified form without Student/Faculty selection tabs',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
-      expect(find.text('STUDENT'), findsOneWidget);
-      expect(find.text('FACULTY'), findsOneWidget);
-      expect(find.text('Register Number / Student ID'), findsOneWidget);
-      expect(find.text('Student Sign In'), findsOneWidget);
+      // Student and Faculty tabs must NOT be present
+      expect(find.text('STUDENT'), findsNothing);
+      expect(find.text('FACULTY'), findsNothing);
+
+      // Single neutral shared fields must be present
+      expect(
+          find.text('Register Number / Student ID / Username'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Keep me signed in'), findsOneWidget);
     });
 
-    testWidgets('Student form shows validation error on empty submit', (tester) async {
+    testWidgets('Single form shows validation error on empty submit',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
-      // Tap Student Sign In with empty fields
-      await tester.tap(find.text('Student Sign In'));
+      // Tap Sign In with empty fields
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
 
-      expect(find.text('Enter your register number'), findsOneWidget);
-      expect(find.text('Enter your password'), findsOneWidget);
+      expect(
+          find.text('Enter your register number or username'), findsOneWidget);
+      expect(find.text('Please enter your password'), findsOneWidget);
     });
 
-    testWidgets('Password visibility toggle toggles obscureText', (tester) async {
+    testWidgets('Password visibility toggle toggles obscureText',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
@@ -182,6 +237,12 @@ void main() {
       EditableText editable = tester.widget(passField);
       expect(editable.obscureText, true);
 
+      expect(find.byTooltip('Show password'), findsOneWidget);
+      expect(tester.getSize(find.byKey(const Key('login_submit_button'))).height,
+          greaterThanOrEqualTo(kMinInteractiveDimension));
+      expect(tester.getSize(find.byKey(const Key('keep_me_signed_in_checkbox'))).height,
+          greaterThanOrEqualTo(kMinInteractiveDimension));
+
       // Tap visibility toggle icon
       await tester.tap(find.byIcon(Icons.visibility));
       await tester.pump();
@@ -189,6 +250,7 @@ void main() {
       editable = tester.widget(passField);
       expect(editable.obscureText, false);
 
+      expect(find.byTooltip('Hide password'), findsOneWidget);
       // Tap again to hide
       await tester.tap(find.byIcon(Icons.visibility_off));
       await tester.pump();
@@ -197,66 +259,87 @@ void main() {
       expect(editable.obscureText, true);
     });
 
-    testWidgets('Switches to Faculty tab and validates Faculty form fields', (tester) async {
+    testWidgets('Keep me signed in checkbox toggles value', (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
-      // Tap FACULTY tab
-      await tester.tap(find.text('FACULTY'));
+      final checkboxFinder =
+          find.byKey(const Key('keep_me_signed_in_checkbox'));
+      expect(checkboxFinder, findsOneWidget);
+
+      Checkbox cb = tester.widget(checkboxFinder);
+      expect(cb.value, true);
+
+      // Tap to toggle off
+      await tester.tap(checkboxFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Username / Employee ID / Email'), findsOneWidget);
-      expect(find.text('Faculty Sign In'), findsOneWidget);
+      cb = tester.widget(checkboxFinder);
+      expect(cb.value, false);
 
-      // Tap Faculty Sign In with empty fields
-      await tester.tap(find.text('Faculty Sign In'));
-      await tester.pump();
+      // Tap to toggle on
+      await tester.tap(checkboxFinder);
+      await tester.pumpAndSettle();
 
-      expect(find.text('Enter faculty identifier'), findsOneWidget);
-      expect(find.text('Enter your password'), findsOneWidget);
+      cb = tester.widget(checkboxFinder);
+      expect(cb.value, true);
     });
 
-    testWidgets('Displays session expired banner when sessionExpired is true', (tester) async {
+    testWidgets('Displays session expired banner when sessionExpired is true',
+        (tester) async {
       final mockAuth = MockAuthService();
       mockAuth.setSessionExpired(true);
 
       await tester.pumpWidget(createTestWidget(mockAuth));
       await tester.pump();
 
-      expect(find.text('Your session has expired. Please sign in again.'), findsOneWidget);
+      expect(find.text('Your session has expired. Please sign in again.'),
+          findsOneWidget);
     });
 
-    testWidgets('Displays distinct error banners for 401, locked, disabled, and network failure', (tester) async {
+    testWidgets(
+        'Displays distinct error banners for 401, locked, disabled, and network failure',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
       // 1. Wrong credentials
       await tester.enterText(find.byType(TextFormField).first, 'FAIL');
       await tester.enterText(find.byType(TextFormField).last, 'wrongpass');
-      await tester.tap(find.text('Student Sign In'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
       expect(find.text('Incorrect login ID or password.'), findsOneWidget);
 
       // 2. Locked account
       await tester.enterText(find.byType(TextFormField).first, 'LOCKED');
       await tester.enterText(find.byType(TextFormField).last, 'wrongpass');
-      await tester.tap(find.text('Student Sign In'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
-      expect(find.text('Your account is temporarily locked. Please try again later or contact Admin.'), findsOneWidget);
+      expect(
+          find.text(
+              'Your account is temporarily locked. Please try again later or contact Admin.'),
+          findsOneWidget);
 
       // 3. Disabled account
       await tester.enterText(find.byType(TextFormField).first, 'DISABLED');
       await tester.enterText(find.byType(TextFormField).last, 'wrongpass');
-      await tester.tap(find.text('Student Sign In'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
-      expect(find.text('Your account is disabled. Please contact Admin.'), findsOneWidget);
+      expect(find.text('Your account is disabled. Please contact Admin.'),
+          findsOneWidget);
 
-      // 4. Network error
+      // 4. Network error - shows clean inline unavailable message without leaving login page
       await tester.enterText(find.byType(TextFormField).first, 'NETWORK');
       await tester.enterText(find.byType(TextFormField).last, 'wrongpass');
-      await tester.tap(find.text('Student Sign In'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
-      expect(find.text('Unable to reach the server. Check your connection or server address.'), findsOneWidget);
+      expect(
+          find.text(
+              "We're temporarily unable to connect. Please try again shortly."),
+          findsOneWidget);
+      expect(find.text('Server Settings'), findsNothing);
+      expect(find.text('Connection Details'), findsNothing);
+      expect(find.text('Show technical details'), findsNothing);
     });
 
     testWidgets('Disables login button during loading state', (tester) async {
@@ -267,163 +350,69 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    });
-
-    testWidgets('Tapping server status pill opens Server Settings dialog immediately and can cancel', (tester) async {
-      final mockAuth = MockAuthService();
-      await tester.pumpWidget(createTestWidget(mockAuth));
-
-      expect(find.text('Server Connected'), findsOneWidget);
-      await tester.tap(find.text('Server Connected'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Server Settings'), findsOneWidget);
-      expect(find.text('Server Base URL'), findsOneWidget);
-      expect(find.text('Test Connection'), findsOneWidget);
-      expect(find.text('Reset Default'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
-      expect(find.text('Save'), findsOneWidget);
-
-      // Tap Cancel to dismiss
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Server Settings'), findsNothing);
-    });
-
-    testWidgets('Server Settings dialog resets to default URL and saves', (tester) async {
-      final mockAuth = MockAuthService();
-      await tester.pumpWidget(createTestWidget(mockAuth));
-
-      // Open via Server Connected pill
-      await tester.tap(find.text('Server Connected'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Server Settings'), findsOneWidget);
-
-      // Tap Reset Default
-      await tester.tap(find.text('Reset Default'));
-      await tester.pumpAndSettle();
-
-      // Tap Save
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Server Settings'), findsNothing);
-      expect(ApiConfig.baseUrl, ApiConfig.defaultUrl);
-    });
-
-    testWidgets('Faculty tab: live debounced validation recognizes valid faculty ID', (tester) async {
-      final mockAuth = MockAuthService();
-      await tester.pumpWidget(createTestWidget(mockAuth));
-
-      // Switch to Faculty tab
-      await tester.tap(find.text('FACULTY'));
-      await tester.pumpAndSettle();
-
-      // Enter valid faculty identifier
-      final idField = find.byType(TextFormField).first;
-      await tester.enterText(idField, 'FAC01');
-      await tester.pump();
-
-      // Checking status is immediately displayed
-      expect(find.text('Checking...'), findsOneWidget);
-
-      // Advance debounce timer (500ms)
-      await tester.pump(const Duration(milliseconds: 550));
-      await tester.pumpAndSettle();
-
-      // Valid recognized status
-      expect(find.text('✓ Faculty account recognized'), findsOneWidget);
-
-      // Password field and button are enabled
-      final passField = find.byType(TextFormField).last;
-      final FormField passWidget = tester.widget(passField);
-      expect(passWidget.enabled, isTrue);
-
-      final button = find.widgetWithText(ElevatedButton, 'Faculty Sign In');
-      final ElevatedButton btnWidget = tester.widget(button);
-      expect(btnWidget.onPressed, isNotNull);
-    });
-
-    testWidgets('Faculty tab: live validation rejects student ID, shows red error, blocks password & sign-in', (tester) async {
-      final mockAuth = MockAuthService();
-      await tester.pumpWidget(createTestWidget(mockAuth));
-
-      // Switch to Faculty tab
-      await tester.tap(find.text('FACULTY'));
-      await tester.pumpAndSettle();
-
-      // Enter student register number
-      final idField = find.byType(TextFormField).first;
-      await tester.enterText(idField, '721025149001');
-      await tester.pump();
-
-      expect(find.text('Checking...'), findsOneWidget);
-
-      // Advance debounce timer (500ms)
-      await tester.pump(const Duration(milliseconds: 550));
-      await tester.pumpAndSettle();
-
-      // Invalid status shown
-      expect(find.text('Invalid faculty username'), findsOneWidget);
-
-      // Password field is disabled
-      final passField = find.byType(TextFormField).last;
-      final FormField passWidget = tester.widget(passField);
-      expect(passWidget.enabled, isFalse);
-
-      // Sign In button is disabled
-      final button = find.widgetWithText(ElevatedButton, 'Faculty Sign In');
-      final ElevatedButton btnWidget = tester.widget(button);
+      final btn = find.byKey(const Key('login_submit_button'));
+      final ElevatedButton btnWidget = tester.widget(btn);
       expect(btnWidget.onPressed, isNull);
     });
 
-    testWidgets('Faculty tab: live validation shows warning yellow on network error', (tester) async {
+    testWidgets(
+        'Server Connected status pill is removed for a clean automated login interface',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
-      // Switch to Faculty tab
-      await tester.tap(find.text('FACULTY'));
-      await tester.pumpAndSettle();
-
-      // Enter triggering network error
-      final idField = find.byType(TextFormField).first;
-      await tester.enterText(idField, 'NETWORK_ERR');
-      await tester.pump();
-
-      await tester.pump(const Duration(milliseconds: 550));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Unable to verify username. Check your connection.'), findsOneWidget);
+      expect(find.text('Server Connected'), findsNothing);
+      expect(find.byIcon(Icons.wifi_rounded), findsNothing);
     });
 
-    testWidgets('Faculty tab: clearing input resets validation state to empty', (tester) async {
+    testWidgets(
+        'Automatic role detection navigates to StudentDashboardScreen for student',
+        (tester) async {
       final mockAuth = MockAuthService();
       await tester.pumpWidget(createTestWidget(mockAuth));
 
-      // Switch to Faculty tab
-      await tester.tap(find.text('FACULTY'));
-      await tester.pumpAndSettle();
-
-      // Enter text
-      final idField = find.byType(TextFormField).first;
-      await tester.enterText(idField, 'FAC01');
-      await tester.pump(const Duration(milliseconds: 550));
-      await tester.pumpAndSettle();
-
-      expect(find.text('✓ Faculty account recognized'), findsOneWidget);
-
-      // Clear text
-      await tester.enterText(idField, '');
+      await tester.enterText(find.byType(TextFormField).first, '23CY001');
+      await tester.enterText(find.byType(TextFormField).last, 'pass123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('✓ Faculty account recognized'), findsNothing);
-      expect(find.text('Checking...'), findsNothing);
-      expect(find.text('Invalid faculty username'), findsNothing);
+      expect(find.byType(StudentDashboardScreen), findsOneWidget);
     });
 
-    testWidgets('Login shows official Go-On branding at target phone sizes without overflow', (tester) async {
+    testWidgets(
+        'Automatic role detection navigates to FacultyDashboardScreen for faculty',
+        (tester) async {
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(createTestWidget(mockAuth));
+
+      await tester.enterText(find.byType(TextFormField).first, 'FAC01');
+      await tester.enterText(find.byType(TextFormField).last, 'pass123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(FacultyDashboardScreen), findsOneWidget);
+    });
+
+    testWidgets(
+        'Automatic role detection navigates to AdminStudentFaceScreen for admin',
+        (tester) async {
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(createTestWidget(mockAuth));
+
+      await tester.enterText(find.byType(TextFormField).first, 'admin');
+      await tester.enterText(find.byType(TextFormField).last, 'pass123');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(AdminStudentFaceScreen), findsOneWidget);
+    });
+
+    testWidgets(
+        'Login shows official Go-On branding at target phone sizes without overflow',
+        (tester) async {
       final semantics = tester.ensureSemantics();
       try {
         addTearDown(tester.view.reset);
@@ -431,14 +420,21 @@ void main() {
 
         for (final scale in [1.0, 2.0]) {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
-          for (final size in const [Size(320, 640), Size(360, 800), Size(390, 844), Size(430, 932)]) {
+          for (final size in const [
+            Size(320, 640),
+            Size(360, 800),
+            Size(390, 844),
+            Size(430, 932)
+          ]) {
             tester.view.physicalSize = size;
             tester.view.devicePixelRatio = 1.0;
             await tester.pumpWidget(createTestWidget(MockAuthService()));
             await tester.pumpAndSettle();
 
-            expect(find.text('Go-On'), findsOneWidget, reason: '$size @ $scale');
-            expect(find.bySemanticsLabel('Go-On logo'), findsOneWidget, reason: '$size @ $scale');
+            expect(find.text('Go-On'), findsOneWidget,
+                reason: '$size @ $scale');
+            expect(find.bySemanticsLabel('Go-On logo'), findsOneWidget,
+                reason: '$size @ $scale');
             expect(find.text('AI Face Attendance'), findsNothing);
             final exc = tester.takeException();
             expect(exc, isNull, reason: 'overflow at $size @ $scale');
@@ -447,6 +443,106 @@ void main() {
       } finally {
         semantics.dispose();
       }
+    });
+
+    testWidgets('Renders welcome heading and supporting text', (tester) async {
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(createTestWidget(mockAuth));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Welcome to Go-On'), findsOneWidget);
+      expect(
+        find.text('Your campus, attendance and timetable — all in one place.'),
+        findsOneWidget,
+      );
+      expect(find.text('Accounts are provisioned by college administration.'),
+          findsOneWidget);
+      expect(
+          find.text('Need assistance? Contact College Admin'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Tapping Need assistance? Contact College Admin opens support dialog and dismisses',
+        (tester) async {
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(createTestWidget(mockAuth));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Need assistance? Contact College Admin'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('College Account Support'), findsOneWidget);
+      expect(find.text('Student Accounts'), findsOneWidget);
+      expect(find.text('Faculty & Staff Accounts'), findsOneWidget);
+      expect(find.text('Understood'), findsOneWidget);
+
+      await tester.tap(find.text('Understood'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('College Account Support'), findsNothing);
+    });
+
+    testWidgets(
+        'Renders desktop two-column layout on wide screen (1024x768) without overflow',
+        (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(createTestWidget(mockAuth));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Welcome to Go-On'), findsOneWidget);
+      expect(find.text('STUDENT'), findsNothing);
+      expect(find.text('FACULTY'), findsNothing);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(
+          find.text('Register Number / Student ID / Username'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Renders properly in dark theme without exceptions',
+        (tester) async {
+      final mockAuth = MockAuthService();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ThemeService>(
+              create: (_) => ThemeService(initialThemeMode: ThemeMode.dark),
+            ),
+            ChangeNotifierProvider<AuthService>.value(
+              value: mockAuth,
+            ),
+            ChangeNotifierProvider<StudentService>(
+              create: (_) => StudentService(),
+            ),
+            ChangeNotifierProvider<FacultyService>(
+              create: (_) => FacultyService(),
+            ),
+            ChangeNotifierProvider<BiometricEnrollmentService>(
+              create: (_) => BiometricEnrollmentService(),
+            ),
+            ChangeNotifierProvider<AdminService>(
+              create: (_) => AdminService(),
+            ),
+            ChangeNotifierProvider<NotificationService>.value(
+              value: NotificationService(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: [AppColors.dark, AppTypography.standard],
+            ),
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Welcome to Go-On'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

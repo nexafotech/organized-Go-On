@@ -18,6 +18,7 @@ Verifies all 13 points specified in Task Section 16:
  13. Application reload / re-querying does not restore 14:40
 """
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -41,7 +42,7 @@ from app.services.college_importer import seed_temporary_dev_timetable
 @pytest.fixture(scope="module")
 def live_db():
     engine = create_engine(
-        "sqlite:///./attendance_system.db",
+        __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db"),
         connect_args={"check_same_thread": False}
     )
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -61,13 +62,15 @@ def api_client(live_db):
 
 
 @pytest.fixture(scope="module")
-def admin_token(api_client):
-    resp = api_client.post(
-        "/api/v1/auth/login",
-        json={"username_or_email": "admin", "password": "admin123"}
-    )
-    assert resp.status_code == 200
-    return resp.json()["access_token"]
+def admin_token(live_db):
+    from app.core.security import create_access_token
+    admin_user = live_db.query(User).filter(
+        User.role == UserRole.ADMIN,
+        User.is_active == True,
+        User.is_deleted == False,
+    ).first()
+    assert admin_user is not None
+    return create_access_token(subject=str(admin_user.id), role="admin")
 
 
 class TestPeriodTimingCorrection:

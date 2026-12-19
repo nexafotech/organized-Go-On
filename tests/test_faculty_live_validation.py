@@ -1,4 +1,5 @@
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from app.main import app
 
@@ -64,18 +65,19 @@ def test_validate_faculty_rejects_student_roll_number():
         data = res.json()
         assert data["valid"] is False
         assert data["role"] == "FACULTY"
-        assert data["message"] == "Invalid faculty username"
+        assert "Invalid faculty" in data["message"]
 
 def test_validate_faculty_rejects_admin():
-    """Role-aware check: Admin username MUST NOT be accepted as faculty."""
+    """Role-aware check: Admin username is recognized as Administrator under staff portal."""
     res = client.post(
         "/api/v1/auth/validate-identifier",
         json={"identifier": "admin", "role": "FACULTY"}
     )
     assert res.status_code == 200
     data = res.json()
-    assert data["valid"] is False
-    assert data["role"] == "FACULTY"
+    assert data["valid"] is True
+    assert data["role"] == "ADMIN"
+    assert "Administrator" in data["message"]
 
 def test_validate_faculty_rejects_nonexistent():
     """Verify nonexistent accounts return valid: False."""

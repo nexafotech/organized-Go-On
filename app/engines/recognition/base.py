@@ -7,6 +7,8 @@ import numpy as np
 class RecognitionConfig:
     distance_threshold: float = 0.45       # High confidence match distance limit
     uncertain_threshold: float = 0.60      # Maximum match distance limit for uncertain match
+    cosine_high_confidence_threshold: float = 0.50  # Minimum ArcFace cosine similarity for high confidence
+    cosine_uncertain_threshold: float = 0.35        # Minimum ArcFace cosine similarity for uncertain review
     min_face_size: int = 20                # Minimum pixel width/height for detected face
     max_upload_size_mb: int = 10           # Max upload file size in megabytes
     detection_model: str = "hog"           # "hog" or "cnn"
@@ -38,6 +40,11 @@ class BaseRecognitionEngine(ABC):
     def engine_name(self) -> str:
         """Identifier for the recognition engine (e.g. 'dlib', 'scrfd_arcface')."""
         return "dlib"
+
+    @property
+    def is_available(self) -> bool:
+        """Whether the underlying inference models/runtime are loaded and ready."""
+        return True
 
     @property
     def embedding_dimension(self) -> int:

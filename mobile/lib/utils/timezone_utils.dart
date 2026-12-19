@@ -1,4 +1,4 @@
-/// Authoritative Timezone and Relative Time Utilities for go-On Mobile.
+/// Authoritative Timezone and Relative Time Utilities for Go-On Mobile.
 /// Strictly implements the Asia/Kolkata (IST, UTC+05:30) timezone policy.
 library;
 
@@ -29,7 +29,7 @@ class TimezoneUtils {
   /// Prevents the critical bug where naive ISO-8601 strings without timezone indicators
   /// (e.g. '2026-10-15T07:55:28.304365') are wrongly parsed as device-local time by Dart.
   /// Any string lacking timezone designators ('Z' or '+/-HH:MM') is explicitly
-  /// treated as UTC because all go-On backend timestamps are stored in UTC.
+  /// treated as UTC because all Go-On backend timestamps are stored in UTC.
   static DateTime parseUtc(dynamic raw) {
     if (raw == null) return DateTime.now().toUtc();
     if (raw is DateTime) return raw.toUtc();
@@ -44,7 +44,8 @@ class TimezoneUtils {
       if (tIndex != -1) {
         final timePart = normalized.substring(tIndex);
         // Check if there is an explicit negative timezone offset after the time part (e.g., -05:00)
-        final hasTzOffset = timePart.contains('+') || (timePart.lastIndexOf('-') > 0);
+        final hasTzOffset =
+            timePart.contains('+') || (timePart.lastIndexOf('-') > 0);
         if (!hasTzOffset) {
           normalized = '${normalized}Z';
         }
@@ -182,7 +183,13 @@ class TimezoneUtils {
   static String istWeekdayName() {
     final now = DateTime.now().toUtc().add(kolkataOffset);
     const days = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     return days[now.weekday - 1];
   }
@@ -201,7 +208,13 @@ class TimezoneUtils {
   /// Returns the uppercase weekday name for any DateTime (e.g. 'MONDAY', 'SUNDAY').
   static String weekdayNameFor(DateTime dt) {
     const days = [
-      'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
     ];
     return days[dt.weekday - 1];
   }

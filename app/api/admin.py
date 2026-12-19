@@ -1,12 +1,13 @@
 import os
+import shutil
 import secrets
 import string
 import uuid
 import json
-from typing import List, Optional
+from typing import List, Optional, Any, Dict, Union
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Response, Body
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.config import settings
 from app.core.database import get_db
@@ -17,6 +18,20 @@ from app.models.academic import ClassSection, Subject, Period, FacultyAssignment
 from app.models.student import Student
 from app.models.attendance import ClassSession, AttendanceRecord, FaceEmbedding
 from app.models.audit import AuditLog
+from app.models.notification import NotificationLog, DeviceToken
+from app.models.hod import SupportTicket, TicketMessage, FacultySubstitution
+from app.models.principal import PrincipalApprovalRequest, CollegeAnnouncement, PrincipalPreference
+from app.services.account_deletion_service import (
+    get_user_deletion_diagnostics,
+    safe_delete_user_account,
+    remove_user_account,
+    deactivate_user_account,
+    reactivate_user_account,
+    clear_student_photos_dir,
+)
+from app.services.recognition_index import recognition_index
+from app.services.sync_bus import sync_bus
+from app.services.availability_validator import validate_timetable_slot, ConflictDetail
 from app.schemas.user import (
     FacultyCreate, FacultyUpdate, FacultyOut, FacultyAdminUpdate,
     PasswordResetRequest, PasswordResetResponse,
@@ -29,6 +44,7 @@ from app.schemas.student import (
 )
 from app.schemas.academic import (
     ClassSectionCreate, ClassSectionUpdate, ClassSectionOut, ClassAdvisorAssignRequest,
+    ClassAdvisorsOverviewOut, ClassAdvisorOverviewItem,
     SubjectCreate, SubjectUpdate, SubjectOut,
     PeriodCreate, PeriodOut,
     FacultyAssignmentCreate, FacultyAssignmentUpdate, FacultyAssignmentOut,
@@ -67,16 +83,20 @@ def _is_dev_faculty_account(emp_id: Optional[str], username: Optional[str] = Non
 
 
 
-def _generate_temporary_password(length: int = 8) -> str:
-    """Generates a cryptographically secure random temporary password of exactly `length` chars (default 8).
+def _generate_temporary_password(length: int = 10) -> str:
+    """Generates a cryptographically secure random temporary password of `length` chars (default 10).
     Guarantees at least 1 uppercase, 1 lowercase, 1 digit, and 1 safe symbol.
+    Excludes visually ambiguous characters (0, O, 1, I, l) and dead-key characters (^, ~) to prevent human transcription errors.
     """
-    safe_symbols = "!@#$%^&*"
-    chars = string.ascii_letters + string.digits + safe_symbols
+    upper = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # No I, O
+    lower = "abcdefghijkmnpqrstuvwxyz"  # No l, o
+    digits = "23456789"                # No 0, 1
+    safe_symbols = "!@#$%*&"           # Safe symbols, no dead keys like ^
+    chars = upper + lower + digits + safe_symbols
     pwd = [
-        secrets.choice(string.ascii_uppercase),
-        secrets.choice(string.ascii_lowercase),
-        secrets.choice(string.digits),
+        secrets.choice(upper),
+        secrets.choice(lower),
+        secrets.choice(digits),
         secrets.choice(safe_symbols)
     ]
     if length > 4:
@@ -99,8 +119,8 @@ def _add_audit(db: Session, actor_user_id: int, action: str, details: str, targe
 @router.get("/capacity-stats", response_model=CapacityStatsOut)
 def get_capacity_stats(db: Session = Depends(get_db)):
     """Returns real-time capacity statistics for Students and Faculty."""
-    student_count = db.query(Student).count()
-    faculty_count = db.query(Faculty).count()
+    student_count = db.query(Student).filter(Student.is_deleted == False).count()
+    faculty_count = db.query(Faculty).filter(Faculty.is_deleted == False).count()
     return CapacityStatsOut(
         students=CapacityItem(
             current=student_count,
@@ -131,13 +151,14 @@ def list_faculty(
 ):
     query = db.query(Faculty).join(User, Faculty.user_id == User.id).options(
         joinedload(Faculty.user)
-    )
+    ).filter(Faculty.is_deleted == False, User.is_deleted == False)
     
     if search:
         s = f"%{search.strip()}%"
         query = query.filter(
             (Faculty.full_name.ilike(s)) |
             (Faculty.employee_id.ilike(s)) |
+            (Faculty.phone.ilike(s)) |
             (User.username.ilike(s)) |
             (User.email.ilike(s))
         )
@@ -149,6 +170,7 @@ def list_faculty(
     total_count = query.count()
     if response:
         response.headers["X-Total-Count"] = str(total_count)
+    query = query.order_by(Faculty.id.asc())
     if skip > 0:
         query = query.offset(skip)
     if limit is not None:
@@ -186,8 +208,17 @@ def create_faculty(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
-    # 1. Capacity check: MAX_FACULTY = 15
-    current_faculty_count = db.query(Faculty).count()
+    # Auto-generate server-side employee_id if missing or requested
+    from app.services.college_importer import generate_next_faculty_id
+    if not data.employee_id or data.employee_id.strip() in ("", "AUTO", "auto"):
+        data.employee_id = generate_next_faculty_id(db, department=data.department)
+    if not data.username or data.username.strip() in ("", "AUTO", "auto"):
+        data.username = data.employee_id.lower()
+    if not data.email:
+        data.email = f"{data.username}@college.edu"
+
+    # 1. Capacity check: MAX_FACULTY
+    current_faculty_count = db.query(Faculty).filter(Faculty.is_deleted == False).count()
     if current_faculty_count >= settings.MAX_FACULTY:
         raise HTTPException(
             status_code=400,
@@ -224,12 +255,13 @@ def create_faculty(
     db.add(user)
     db.flush()
 
+    phone_val = data.phone.strip() if data.phone and isinstance(data.phone, str) and data.phone.strip() else None
     faculty = Faculty(
         user_id=user.id,
         employee_id=data.employee_id,
         full_name=data.full_name,
         department=data.department,
-        phone=data.phone,
+        phone=phone_val,
     )
     db.add(faculty)
     db.flush()
@@ -238,6 +270,7 @@ def create_faculty(
                f"Created faculty: {data.full_name} (employee_id={data.employee_id}, username={data.username})")
     db.commit()
     db.refresh(faculty)
+    sync_bus.publish(entity="faculty", action="CREATE", entity_id=faculty.id, department=faculty.department)
 
     is_dev = _is_dev_faculty_account(faculty.employee_id, user.username)
     return FacultyOut(
@@ -309,7 +342,10 @@ def update_faculty(
         changes.append(f"department: {faculty.department} -> {data.department}")
         faculty.department = data.department
     if data.phone is not None:
-        faculty.phone = data.phone
+        new_phone = data.phone.strip() if isinstance(data.phone, str) and data.phone.strip() else None
+        if new_phone != faculty.phone:
+            changes.append(f"phone: {faculty.phone} -> {new_phone}")
+            faculty.phone = new_phone
 
     # 5. Role
     if data.role and data.role != user.role.value:
@@ -320,13 +356,18 @@ def update_faculty(
             raise HTTPException(status_code=400, detail=f"Invalid role '{data.role}'")
 
     # 6. Password reset / update
-    pw_to_set = data.new_password or data.password
-    if pw_to_set:
-        user.hashed_password = get_password_hash(pw_to_set)
-        user.session_token = None
-        user.failed_login_attempts = 0
-        user.locked_until = None
-        changes.append("password_reset")
+    pw_to_set = (data.new_password or data.password or "").strip()
+    if pw_to_set and pw_to_set not in ["null", "undefined"]:
+        # Safe credential preservation: NEVER modify HOD or PRINCIPAL passwords via generic faculty update.
+        # Executive passwords must only be updated via dedicated administrative reset endpoints or user password change.
+        if user.role in [UserRole.PRINCIPAL, UserRole.HOD]:
+            pass
+        else:
+            user.hashed_password = get_password_hash(pw_to_set)
+            user.session_token = None
+            user.failed_login_attempts = 0
+            user.locked_until = None
+            changes.append("password_reset")
 
     # 7. Force password change
     if data.force_password_change is not None and data.force_password_change != user.force_password_change:
@@ -350,6 +391,7 @@ def update_faculty(
     db.commit()
     db.refresh(faculty)
     db.refresh(user)
+    sync_bus.publish(entity="faculty", action="UPDATE", entity_id=faculty.id, department=faculty.department)
 
     locked_until = normalize_utc_datetime(user.locked_until)
     is_locked = bool(
@@ -386,10 +428,16 @@ def disable_faculty(
     if not user:
         raise HTTPException(status_code=404, detail="Faculty user account not found")
 
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot deactivate your own active session account.")
+
     user.is_active = False
-    user.session_token = None
+    user.session_token = "REVOKED"
+    db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete(synchronize_session=False)
+
     _add_audit(db, current_user.id, "DISABLE_FACULTY", f"Disabled faculty: {faculty.full_name} (ID {faculty_id})")
     db.commit()
+    sync_bus.publish(entity="faculty", action="DISABLE", entity_id=faculty.id, department=faculty.department)
     return {"message": f"Faculty {faculty.full_name} disabled successfully", "faculty_id": faculty_id, "is_active": False}
 
 
@@ -407,8 +455,10 @@ def enable_faculty(
         raise HTTPException(status_code=404, detail="Faculty user account not found")
 
     user.is_active = True
+    user.session_token = None
     _add_audit(db, current_user.id, "ENABLE_FACULTY", f"Enabled faculty: {faculty.full_name} (ID {faculty_id})")
     db.commit()
+    sync_bus.publish(entity="faculty", action="ENABLE", entity_id=faculty.id, department=faculty.department)
     return {"message": f"Faculty {faculty.full_name} enabled successfully", "faculty_id": faculty_id, "is_active": True}
 
 
@@ -425,12 +475,20 @@ def toggle_faculty_active(
     if not user:
         raise HTTPException(status_code=404, detail="Faculty user account not found")
 
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot deactivate your own active session account.")
+
     user.is_active = not user.is_active
     if not user.is_active:
+        user.session_token = "REVOKED"
+        db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete(synchronize_session=False)
+    else:
         user.session_token = None
+
     action = "ENABLE_FACULTY" if user.is_active else "DISABLE_FACULTY"
     _add_audit(db, current_user.id, action, f"Faculty ID {faculty_id} ({faculty.full_name}) active status set to {user.is_active}")
     db.commit()
+    sync_bus.publish(entity="faculty", action="UPDATE", entity_id=faculty.id, department=faculty.department)
     return {"message": f"Faculty {'enabled' if user.is_active else 'disabled'} successfully", "faculty_id": faculty_id, "is_active": user.is_active}
 
 
@@ -471,7 +529,11 @@ def reset_faculty_password(
     return PasswordResetResponse(
         message="Faculty password reset successfully",
         temporary_password=temp_pw_returned,
-        force_password_change=force_pw
+        force_password_change=force_pw,
+        user_id=user.id,
+        username=user.username,
+        login_identifier=faculty.employee_id or user.username,
+        full_name=faculty.full_name
     )
 
 
@@ -525,6 +587,60 @@ def toggle_faculty_lock(
     return {"message": f"Faculty account {action_msg}", "faculty_id": faculty_id}
 
 
+@router.get("/faculty/{faculty_id}/deletion-check")
+def check_faculty_deletion(
+    faculty_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    faculty = db.query(Faculty).filter(Faculty.id == faculty_id).first()
+    if not faculty:
+        raise HTTPException(status_code=404, detail="Faculty not found")
+
+    user = faculty.user or db.query(User).filter(User.id == faculty.user_id).first()
+    if user:
+        return get_user_deletion_diagnostics(db, user, current_user)
+
+    dependencies = []
+    sess_count = db.query(ClassSession).filter(ClassSession.faculty_id == faculty_id).count()
+    if sess_count > 0:
+        dependencies.append(f"{sess_count} class session reference(s)")
+    as_count = db.query(FacultyAssignment).filter(FacultyAssignment.faculty_id == faculty_id).count()
+    if as_count > 0:
+        dependencies.append(f"{as_count} active course assignment(s)")
+    adv_count = db.query(ClassSection).filter(ClassSection.class_advisor_id == faculty_id).count()
+    if adv_count > 0:
+        dependencies.append(f"assigned as class advisor to {adv_count} class section(s)")
+    sub_count = db.query(FacultySubstitution).filter(
+        or_(FacultySubstitution.absent_faculty_id == faculty_id, FacultySubstitution.substitute_faculty_id == faculty_id)
+    ).count()
+    if sub_count > 0:
+        dependencies.append(f"{sub_count} substitution record(s)")
+
+    can_delete = len(dependencies) == 0
+    return {
+        "user_id": None,
+        "faculty_id": faculty.id,
+        "username": None,
+        "email": None,
+        "full_name": faculty.full_name,
+        "identifier": faculty.employee_id,
+        "department": faculty.department,
+        "role": "FACULTY",
+        "is_active": True,
+        "is_self": False,
+        "is_last_admin": False,
+        "can_delete": can_delete,
+        "can_deactivate": False,
+        "can_reactivate": False,
+        "action_type": "SAFE_DELETE" if can_delete else "DEACTIVATE_REQUIRED",
+        "dependencies": dependencies,
+        "reason": f"Cannot permanently delete faculty '{faculty.full_name}' because active institutional records exist: {', '.join(dependencies)}. Deactivate the account instead to preserve academic records." if dependencies else "Safe to delete (no dependencies)",
+        "recommended_action": "DELETE" if can_delete else "DEACTIVATE",
+        "retention_policy": "Preserve academic class session logs and course allocations."
+    }
+
+
 @router.delete("/faculty/{faculty_id}")
 def delete_faculty(
     faculty_id: int,
@@ -535,35 +651,24 @@ def delete_faculty(
     if not faculty:
         raise HTTPException(status_code=404, detail="Faculty not found")
 
-    # Referential integrity check
-    sess_count = db.query(ClassSession).filter(ClassSession.faculty_id == faculty_id).count()
-    if sess_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete faculty '{faculty.full_name}' because they are referenced by {sess_count} class session(s). Deactivate the account instead to preserve academic records."
-        )
-
-    as_count = db.query(FacultyAssignment).filter(FacultyAssignment.faculty_id == faculty_id).count()
-    if as_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete faculty '{faculty.full_name}' because they have {as_count} active course assignment(s). Reassign or remove their course assignments first."
-        )
-
-    user = db.query(User).filter(User.id == faculty.user_id).first()
-    _add_audit(db, current_user.id, "DELETE_FACULTY",
-               f"Deleted faculty: {faculty.full_name} (ID {faculty_id}, Employee ID {faculty.employee_id})",
-               target=faculty.employee_id)
+    user = faculty.user or db.query(User).filter(User.id == faculty.user_id).first()
     if user:
-        db.delete(user)
-    else:
-        db.delete(faculty)
+        return remove_user_account(db, user, current_user)
+
+    now_utc = datetime.now(timezone.utc)
+    db.query(ClassSection).filter(ClassSection.class_advisor_id == faculty.id).update({"class_advisor_id": None})
+    db.query(FacultyAssignment).filter(FacultyAssignment.faculty_id == faculty.id).update({"faculty_id": None})
+    faculty.is_deleted = True
+    faculty.deleted_at = now_utc
+    _add_audit(db, current_user.id, "DELETE_FACULTY", f"Removed faculty profile #{faculty.id} ({faculty.full_name})", target=faculty.employee_id)
+    dept_to_pub = faculty.department
     db.commit()
-    return {"message": "Faculty deleted successfully", "faculty_id": faculty_id}
+    sync_bus.publish(entity="faculty", action="DELETE", entity_id=faculty_id, department=dept_to_pub)
+    return {"message": f"Faculty '{faculty.full_name}' removed successfully.", "faculty_id": faculty.id}
 
 
 # ==========================================
-# STUDENT MANAGEMENT
+# STUDENTS MANAGEMENT
 # ==========================================
 
 @router.get("/students", response_model=List[StudentOut])
@@ -580,14 +685,15 @@ def list_students(
         joinedload(Student.user),
         joinedload(Student.class_section),
         selectinload(Student.face_embeddings)
-    )
+    ).filter(Student.is_deleted == False)
 
     if search:
         s = f"%{search.strip()}%"
         query = query.filter(
             (Student.full_name.ilike(s)) |
             (Student.roll_number.ilike(s)) |
-            (Student.email.ilike(s))
+            (Student.email.ilike(s)) |
+            (Student.phone.ilike(s))
         )
     if class_id is not None:
         query = query.filter(Student.class_id == class_id)
@@ -597,6 +703,7 @@ def list_students(
     total_count = query.count()
     if response:
         response.headers["X-Total-Count"] = str(total_count)
+    query = query.order_by(Student.id.asc())
     if skip > 0:
         query = query.offset(skip)
     if limit is not None:
@@ -652,6 +759,13 @@ def create_student(
     db: Session = Depends(get_db)
 ):
     """Creates a student record with server-side capacity check (MAX_STUDENTS=130)."""
+    # Auto-generate server-side registration number if missing or requested
+    from app.services.college_importer import generate_next_student_registration
+    if not data.roll_number or data.roll_number.strip() in ("", "AUTO", "auto"):
+        data.roll_number = generate_next_student_registration(db, class_id=data.class_id, department=data.department)
+    if not data.email:
+        data.email = f"{data.roll_number}@student.college.edu"
+
     # 1. Capacity check: MAX_STUDENTS = 130
     current_student_count = db.query(Student).count()
     if current_student_count >= settings.MAX_STUDENTS:
@@ -715,11 +829,14 @@ def create_student(
                f"Created student: {data.full_name} (roll={data.roll_number})")
     db.commit()
     db.refresh(student)
+    sync_bus.publish(entity="students", action="CREATE", entity_id=student.id, department=student.department, class_id=student.class_id)
 
     class_name = student.class_section.name if student.class_section else None
     return StudentOut(
         id=student.id,
         roll_number=student.roll_number,
+        username=student.user.username if student.user else None,
+        login_identifier=student.user.login_identifier if student.user else None,
         full_name=student.full_name,
         email=student.email,
         phone=student.phone,
@@ -780,6 +897,8 @@ def update_student(
         user = db.query(User).filter(User.id == student.user_id).first()
 
     changes = []
+    old_roll = student.roll_number
+    old_class_id = student.class_id
 
     # 1. Roll number update with duplicate validation
     if data.roll_number and data.roll_number.strip() != student.roll_number:
@@ -790,10 +909,22 @@ def update_student(
         ).first()
         if existing_st:
             raise HTTPException(status_code=400, detail=f"Roll number '{new_roll}' already exists")
-        changes.append(f"roll_number: {student.roll_number} -> {new_roll}")
+        changes.append(f"roll_number: {old_roll} -> {new_roll}")
         student.roll_number = new_roll
         if user:
             user.login_identifier = new_roll
+        # Rename dataset folder and update FaceEmbedding.image_path references
+        dataset_root = settings.student_face_dataset_path
+        old_dir = os.path.join(dataset_root, old_roll)
+        new_dir = os.path.join(dataset_root, new_roll)
+        if os.path.isdir(old_dir) and not os.path.exists(new_dir):
+            try:
+                shutil.move(old_dir, new_dir)
+            except Exception:
+                pass
+        for emb in db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).all():
+            if emb.image_path and old_roll in emb.image_path:
+                emb.image_path = emb.image_path.replace(f"/{old_roll}/", f"/{new_roll}/")
 
     # 2. Username update with duplicate validation
     if data.username and user and data.username.strip() != user.username:
@@ -833,7 +964,10 @@ def update_student(
         changes.append(f"name: {student.full_name} -> {data.full_name}")
         student.full_name = data.full_name
     if data.phone is not None:
-        student.phone = data.phone
+        cleaned_phone = data.phone.strip() if data.phone and data.phone.strip() else None
+        if cleaned_phone != student.phone:
+            changes.append(f"phone: {student.phone} -> {cleaned_phone}")
+            student.phone = cleaned_phone
     if data.semester is not None and data.semester != student.semester:
         changes.append(f"semester: {student.semester} -> {data.semester}")
         student.semester = data.semester
@@ -873,6 +1007,12 @@ def update_student(
     )
     db.commit()
     db.refresh(student)
+    if old_class_id != student.class_id or old_roll != student.roll_number or data.is_active is not None:
+        if old_class_id is not None:
+            recognition_index.invalidate(old_class_id)
+        if student.class_id is not None and student.class_id != old_class_id:
+            recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="students", action="UPDATE", entity_id=student.id, department=student.department, class_id=student.class_id)
     if user:
         db.refresh(user)
 
@@ -929,11 +1069,16 @@ def disable_student(
     if student.user_id:
         user = db.query(User).filter(User.id == student.user_id).first()
         if user:
+            if user.id == current_user.id:
+                raise HTTPException(status_code=400, detail="Cannot deactivate your own active session account.")
             user.is_active = False
-            user.session_token = None
+            user.session_token = "REVOKED"
+            db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete(synchronize_session=False)
 
     _add_audit(db, current_user.id, "DISABLE_STUDENT", f"Disabled student: {student.full_name} (ID {student_id})")
     db.commit()
+    recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="students", action="DISABLE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {student.full_name} disabled successfully", "student_id": student_id, "is_active": False}
 
 
@@ -952,9 +1097,12 @@ def enable_student(
         user = db.query(User).filter(User.id == student.user_id).first()
         if user:
             user.is_active = True
+            user.session_token = None
 
     _add_audit(db, current_user.id, "ENABLE_STUDENT", f"Enabled student: {student.full_name} (ID {student_id})")
     db.commit()
+    recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="students", action="ENABLE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {student.full_name} enabled successfully", "student_id": student_id, "is_active": True}
 
 
@@ -972,13 +1120,20 @@ def toggle_student_active(
     if student.user_id:
         user = db.query(User).filter(User.id == student.user_id).first()
         if user:
+            if not student.is_active and user.id == current_user.id:
+                raise HTTPException(status_code=400, detail="Cannot deactivate your own active session account.")
             user.is_active = student.is_active
             if not student.is_active:
+                user.session_token = "REVOKED"
+                db.query(DeviceToken).filter(DeviceToken.user_id == user.id).delete(synchronize_session=False)
+            else:
                 user.session_token = None
 
     action = "ENABLE_STUDENT" if student.is_active else "DISABLE_STUDENT"
     _add_audit(db, current_user.id, action, f"Student ID {student_id} ({student.full_name}) active status set to {student.is_active}")
     db.commit()
+    recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="students", action="UPDATE", entity_id=student.id, department=student.department, class_id=student.class_id)
     return {"message": f"Student {'enabled' if student.is_active else 'disabled'} successfully", "student_id": student_id, "is_active": student.is_active}
 
 
@@ -996,33 +1151,58 @@ def reset_student_password(
     if not student.user_id:
         raise HTTPException(status_code=400, detail="Student has no login account. Create account first.")
 
-    user = db.query(User).filter(User.id == student.user_id).first()
+    user = None
+    if student.user_id:
+        user = db.query(User).filter(User.id == student.user_id).first()
+    
+    # Auto-provision or recover linked user if missing or orphaned
     if not user:
-        raise HTTPException(status_code=404, detail="Student user account not found")
+        user = db.query(User).filter(
+            or_(User.username == student.roll_number, User.login_identifier == student.roll_number)
+        ).first()
+        if not user:
+            user = User(
+                username=student.roll_number,
+                email=student.email or f"{student.roll_number.lower()}@student.college.edu",
+                hashed_password=get_password_hash("placeholder"),
+                role=UserRole.STUDENT,
+                login_identifier=student.roll_number,
+                is_active=True
+            )
+            db.add(user)
+            db.flush()
+        student.user_id = user.id
 
     raw_pw = data.new_password
     temp_pw_returned = None
     force_pw = data.force_password_change
 
     if not raw_pw or data.generate_temporary:
-        raw_pw = _generate_temporary_password()
+        raw_pw = _generate_temporary_password(10)
         temp_pw_returned = raw_pw
         force_pw = True
 
     user.hashed_password = get_password_hash(raw_pw)
     user.force_password_change = force_pw
+    user.login_identifier = student.roll_number
+    user.is_active = True
     user.failed_login_attempts = 0
     user.locked_until = None
     user.session_token = None  # Invalidate active sessions
     user.password_changed_at = datetime.now(timezone.utc)
 
     _add_audit(db, current_user.id, "RESET_STUDENT_PASSWORD",
-               f"Password reset for student {student.full_name} (ID {student_id})")
+               f"Password reset for student {student.full_name} (ID {student_id}, Roll {student.roll_number})",
+               target=student.roll_number)
     db.commit()
     return StudentPasswordResetResponse(
         message="Student password reset successfully",
         temporary_password=temp_pw_returned,
-        force_password_change=force_pw
+        force_password_change=force_pw,
+        student_id=student.id,
+        register_number=student.roll_number,
+        login_identifier=user.login_identifier or student.roll_number,
+        full_name=student.full_name
     )
 
 
@@ -1081,6 +1261,49 @@ def toggle_student_lock(
     return {"message": f"Student account {action_msg}", "student_id": student_id}
 
 
+@router.get("/students/{student_id}/deletion-check")
+def check_student_deletion(
+    student_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    user = student.user or db.query(User).filter(User.id == student.user_id).first()
+    if user:
+        return get_user_deletion_diagnostics(db, user, current_user)
+
+    att_count = db.query(AttendanceRecord).filter(AttendanceRecord.student_id == student_id).count()
+    dependencies = []
+    if att_count > 0:
+        dependencies.append(f"{att_count} student attendance record(s)")
+
+    can_delete = len(dependencies) == 0
+    return {
+        "user_id": None,
+        "student_id": student.id,
+        "username": None,
+        "email": None,
+        "full_name": student.full_name,
+        "identifier": student.roll_number,
+        "department": student.department,
+        "role": "STUDENT",
+        "is_active": student.is_active,
+        "is_self": False,
+        "is_last_admin": False,
+        "can_delete": can_delete,
+        "can_deactivate": student.is_active,
+        "can_reactivate": not student.is_active,
+        "action_type": "SAFE_DELETE" if can_delete else "DEACTIVATE_REQUIRED",
+        "dependencies": dependencies,
+        "reason": f"Cannot permanently delete student '{student.full_name}' ({student.roll_number}) because active attendance records exist: {', '.join(dependencies)}. Deactivate the account instead to preserve attendance history." if dependencies else "Safe to delete (no dependencies)",
+        "recommended_action": "DELETE" if can_delete else "DEACTIVATE",
+        "retention_policy": "Preserve academic attendance history."
+    }
+
+
 @router.delete("/students/{student_id}")
 def delete_student(
     student_id: int,
@@ -1091,33 +1314,25 @@ def delete_student(
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
 
-    # Referential integrity check: Attendance records
-    att_count = db.query(AttendanceRecord).filter(AttendanceRecord.student_id == student_id).count()
-    if att_count > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot delete student '{student.full_name}' ({student.roll_number}) because they have {att_count} active attendance record(s). Deactivate the student account instead to preserve academic records."
-        )
-
-    user = None
-    if student.user_id:
-        user = db.query(User).filter(User.id == student.user_id).first()
-
-    _add_audit(db, current_user.id, "DELETE_STUDENT",
-               f"Deleted student: {student.full_name} (ID {student_id}, Roll {student.roll_number})",
-               target=student.roll_number)
-
+    user = student.user or (db.query(User).filter(User.id == student.user_id).first() if student.user_id else None)
     if user:
-        db.delete(user)
-    else:
-        db.delete(student)
-    db.commit()
-    return {"message": "Student deleted successfully", "student_id": student_id}
+        return remove_user_account(db, user, current_user)
 
+    now_utc = datetime.now(timezone.utc)
+    student.is_active = False
+    student.is_deleted = True
+    student.deleted_at = now_utc
+    db.query(FaceEmbedding).filter(FaceEmbedding.student_id == student.id).delete(synchronize_session=False)
+    clear_student_photos_dir(student.roll_number)
+    recognition_index.invalidate(student.class_id)
+    _add_audit(db, current_user.id, "DELETE_STUDENT", f"Removed student profile #{student.id} ({student.full_name})", target=student.roll_number)
+    db.commit()
+    sync_bus.publish(entity="students", action="DELETE", entity_id=student_id)
+    return {"message": f"Student '{student.full_name}' removed successfully.", "student_id": student.id}
 
 
 # ==========================================
-# CLASS/SECTION MANAGEMENT
+# ACADEMIC STRUCTURE MANAGEMENT
 # ==========================================
 
 @router.get("/classes", response_model=List[ClassSectionOut])
@@ -1125,9 +1340,13 @@ def list_classes(db: Session = Depends(get_db)):
     classes = db.query(ClassSection).all()
     result = []
     for cs in classes:
-        cnt = db.query(Student).filter(Student.class_id == cs.id).count()
-        advisor_name = cs.class_advisor.full_name if cs.class_advisor else None
-        advisor_emp_id = cs.class_advisor.employee_id if cs.class_advisor else None
+        cnt = db.query(Student).filter(Student.class_id == cs.id, Student.is_deleted == False).count()
+        adv = cs.class_advisor
+        advisor_name = adv.full_name if adv else None
+        advisor_emp_id = adv.employee_id if adv else None
+        advisor_dept = adv.department if adv else None
+        advisor_phone = adv.phone if adv else None
+        advisor_email = adv.user.email if (adv and adv.user) else None
         result.append(ClassSectionOut(
             id=cs.id,
             name=cs.name,
@@ -1137,8 +1356,140 @@ def list_classes(db: Session = Depends(get_db)):
             class_advisor_id=cs.class_advisor_id,
             class_advisor_name=advisor_name,
             class_advisor_employee_id=advisor_emp_id,
+            class_advisor_department=advisor_dept,
+            class_advisor_phone=advisor_phone,
+            class_advisor_email=advisor_email,
         ))
     return result
+
+@router.get("/classes/{class_id}", response_model=ClassSectionOut)
+def get_class(class_id: int, db: Session = Depends(get_db)):
+    cs = db.query(ClassSection).filter(ClassSection.id == class_id).first()
+    if not cs:
+        raise HTTPException(status_code=404, detail="Class section not found")
+    cnt = db.query(Student).filter(Student.class_id == cs.id, Student.is_deleted == False).count()
+    adv = cs.class_advisor
+    advisor_name = adv.full_name if adv else None
+    advisor_emp_id = adv.employee_id if adv else None
+    advisor_dept = adv.department if adv else None
+    advisor_phone = adv.phone if adv else None
+    advisor_email = adv.user.email if (adv and adv.user) else None
+    return ClassSectionOut(
+        id=cs.id,
+        name=cs.name,
+        grade_level=cs.grade_level,
+        academic_year=cs.academic_year,
+        student_count=cnt,
+        class_advisor_id=cs.class_advisor_id,
+        class_advisor_name=advisor_name,
+        class_advisor_employee_id=advisor_emp_id,
+        class_advisor_department=advisor_dept,
+        class_advisor_phone=advisor_phone,
+        class_advisor_email=advisor_email,
+    )
+
+@router.get("/class-advisors", response_model=ClassAdvisorsOverviewOut)
+def get_class_advisors_overview(
+    search: Optional[str] = Query(None, description="Search class name, advisor name, employee ID, or department"),
+    status: Optional[str] = Query(None, description="Filter by status: ASSIGNED, UNASSIGNED, or ALL"),
+    academic_year: Optional[str] = Query(None, description="Filter by academic year"),
+    grade_level: Optional[str] = Query(None, description="Filter by grade level"),
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """
+    Super Admin endpoint for Institutional Class Advisor management.
+    Returns all classes with their assigned advisors, unassigned alerts,
+    and system-wide metrics (total, assigned, needs advisor, eligible active faculty pool).
+    """
+    all_classes = db.query(ClassSection).options(
+        joinedload(ClassSection.class_advisor).joinedload(Faculty.user)
+    ).order_by(ClassSection.name.asc()).all()
+
+    total_classes = len(all_classes)
+    assigned_count = sum(1 for c in all_classes if c.class_advisor_id is not None)
+    unassigned_count = total_classes - assigned_count
+
+    eligible_faculty_count = db.query(Faculty).join(User, Faculty.user_id == User.id).filter(
+        Faculty.is_deleted == False,
+        User.is_deleted == False,
+        User.is_active == True,
+    ).count()
+
+    distinct_years = sorted(list({c.academic_year for c in all_classes if c.academic_year}))
+    distinct_grades = sorted(list({c.grade_level for c in all_classes if c.grade_level}))
+
+    filtered = all_classes
+    if academic_year:
+        filtered = [c for c in filtered if (c.academic_year or '').strip() == academic_year.strip()]
+    if grade_level:
+        filtered = [c for c in filtered if (c.grade_level or '').strip() == grade_level.strip()]
+    if status and status.upper() in ['ASSIGNED', 'UNASSIGNED']:
+        st = status.upper()
+        if st == 'ASSIGNED':
+            filtered = [c for c in filtered if c.class_advisor_id is not None]
+        else:
+            filtered = [c for c in filtered if c.class_advisor_id is None]
+
+    if search:
+        s = search.lower().strip()
+        def matches(c: ClassSection) -> bool:
+            if s in (c.name or '').lower():
+                return True
+            if c.academic_year and s in c.academic_year.lower():
+                return True
+            if c.grade_level and s in c.grade_level.lower():
+                return True
+            if c.class_advisor:
+                adv = c.class_advisor
+                if s in (adv.full_name or '').lower():
+                    return True
+                if s in (adv.employee_id or '').lower():
+                    return True
+                if adv.department and s in adv.department.lower():
+                    return True
+                if adv.phone and s in adv.phone.lower():
+                    return True
+                if adv.user and adv.user.email and s in adv.user.email.lower():
+                    return True
+            return False
+        filtered = [c for c in filtered if matches(c)]
+
+    student_counts = dict(
+        db.query(Student.class_id, func.count(Student.id))
+        .filter(Student.is_deleted == False)
+        .group_by(Student.class_id)
+        .all()
+    )
+
+    items = []
+    for cs in filtered:
+        cnt = student_counts.get(cs.id, 0)
+        adv = cs.class_advisor
+        items.append(ClassAdvisorOverviewItem(
+            id=cs.id,
+            name=cs.name,
+            grade_level=cs.grade_level,
+            academic_year=cs.academic_year,
+            student_count=cnt,
+            class_advisor_id=cs.class_advisor_id,
+            class_advisor_name=adv.full_name if adv else None,
+            class_advisor_employee_id=adv.employee_id if adv else None,
+            class_advisor_department=adv.department if adv else None,
+            class_advisor_phone=adv.phone if adv else None,
+            class_advisor_email=adv.user.email if (adv and adv.user) else None,
+            status='ASSIGNED' if cs.class_advisor_id else 'UNASSIGNED',
+        ))
+
+    return ClassAdvisorsOverviewOut(
+        total_classes=total_classes,
+        assigned_count=assigned_count,
+        unassigned_count=unassigned_count,
+        eligible_faculty_count=eligible_faculty_count,
+        classes=items,
+        academic_years=distinct_years,
+        grade_levels=distinct_grades,
+    )
 
 @router.post("/classes", response_model=ClassSectionOut, status_code=status.HTTP_201_CREATED)
 def create_class(
@@ -1153,6 +1504,7 @@ def create_class(
     _add_audit(db, current_user.id, "CREATE_CLASS", f"Created class: {data.name}")
     db.commit()
     db.refresh(cs)
+    sync_bus.publish(entity="classes", action="CREATE", entity_id=cs.id)
     return ClassSectionOut(
         id=cs.id,
         name=cs.name,
@@ -1192,8 +1544,9 @@ def assign_class_advisor(
     )
     db.commit()
     db.refresh(cs)
+    sync_bus.publish(entity="class_advisors", action="ASSIGN", class_id=class_id, faculty_id=faculty.id)
 
-    cnt = db.query(Student).filter(Student.class_id == cs.id).count()
+    cnt = db.query(Student).filter(Student.class_id == cs.id, Student.is_deleted == False).count()
     return ClassSectionOut(
         id=cs.id,
         name=cs.name,
@@ -1203,6 +1556,9 @@ def assign_class_advisor(
         class_advisor_id=cs.class_advisor_id,
         class_advisor_name=faculty.full_name,
         class_advisor_employee_id=faculty.employee_id,
+        class_advisor_department=faculty.department,
+        class_advisor_phone=faculty.phone,
+        class_advisor_email=faculty.user.email if faculty.user else None,
     )
 
 @router.delete("/classes/{class_id}/advisor")
@@ -1227,6 +1583,7 @@ def remove_class_advisor(
         target=cs.name
     )
     db.commit()
+    sync_bus.publish(entity="class_advisors", action="REMOVE", class_id=class_id)
     return {"message": f"Class advisor removed from {cs.name} successfully", "class_id": class_id}
 
 @router.delete("/classes/{class_id}")
@@ -1256,6 +1613,7 @@ def delete_class(
     _add_audit(db, current_user.id, "DELETE_CLASS", f"Deleted class: {cs.name} (ID {class_id})", target=cs.name)
     db.delete(cs)
     db.commit()
+    sync_bus.publish(entity="classes", action="DELETE", entity_id=class_id)
     return {"message": "Class deleted successfully", "class_id": class_id}
 
 
@@ -1293,6 +1651,7 @@ def create_subject(
     _add_audit(db, current_user.id, "CREATE_SUBJECT", f"Created subject: {code} - {name}")
     db.commit()
     db.refresh(sub)
+    sync_bus.publish(entity="subjects", action="CREATE", entity_id=sub.id)
     return sub
 
 @router.delete("/subjects/{subject_id}")
@@ -1315,6 +1674,7 @@ def delete_subject(
     _add_audit(db, current_user.id, "DELETE_SUBJECT", f"Deleted subject: {sub.code} ({sub.name})", target=sub.code)
     db.delete(sub)
     db.commit()
+    sync_bus.publish(entity="subjects", action="DELETE", entity_id=subject_id)
     return {"message": "Subject deleted successfully", "subject_id": subject_id}
 
 
@@ -1342,6 +1702,8 @@ def create_period(
     _add_audit(db, current_user.id, "CREATE_PERIOD", f"Created period {data.period_number}: {data.start_time}-{data.end_time}")
     db.commit()
     db.refresh(period)
+    sync_bus.publish(entity="periods", action="CREATE", entity_id=period.id)
+    sync_bus.publish(entity="timetable", action="UPDATE")
     return period
 
 @router.delete("/periods/{period_id}")
@@ -1351,6 +1713,8 @@ def delete_period(period_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Period not found")
     db.delete(p)
     db.commit()
+    sync_bus.publish(entity="periods", action="DELETE", entity_id=period_id)
+    sync_bus.publish(entity="timetable", action="UPDATE")
     return {"message": "Period deleted successfully"}
 
 
@@ -1491,6 +1855,7 @@ def create_assignment(
                    f"Assigned faculty {data.faculty_id} to subject {sub.code} for class {cs.name}")
         db.commit()
         db.refresh(unassigned_existing)
+        sync_bus.publish(entity="timetable", action="ASSIGNMENT_CREATE", entity_id=unassigned_existing.id, class_id=unassigned_existing.class_id)
         assignment = unassigned_existing
     else:
         assignment = FacultyAssignment(
@@ -1506,6 +1871,7 @@ def create_assignment(
                    f"Assigned faculty {data.faculty_id} to subject {sub.code} for class {cs.name}")
         db.commit()
         db.refresh(assignment)
+        sync_bus.publish(entity="timetable", action="ASSIGNMENT_CREATE", entity_id=assignment.id, class_id=assignment.class_id)
 
     auth_names = [f.full_name for f in assignment.all_authorized_faculty]
     auth_ids = [f.id for f in assignment.all_authorized_faculty]
@@ -1581,6 +1947,7 @@ def update_assignment(
                f"Reassigned assignment ID {assignment_id} ({sub.code} in {cs.name}) from '{old_fac}' to '{new_fac}'")
     db.commit()
     db.refresh(a)
+    sync_bus.publish(entity="timetable", action="ASSIGNMENT_UPDATE", entity_id=a.id, class_id=a.class_id)
 
     auth_names = [f.full_name for f in a.all_authorized_faculty]
     auth_ids = [f.id for f in a.all_authorized_faculty]
@@ -1639,6 +2006,7 @@ def delete_assignment(
                f"Deleted assignment ID {assignment_id} ({sub_code} for {cls_name})")
     db.delete(a)
     db.commit()
+    sync_bus.publish(entity="timetable", action="ASSIGNMENT_DELETE", entity_id=assignment_id)
     return {"message": "Assignment deleted successfully"}
 
 
@@ -1672,7 +2040,8 @@ def check_timetable_conflicts(
     period_id: int,
     class_id: int,
     faculty_id: Optional[int] = None,
-    exclude_entry_id: Optional[int] = None
+    exclude_entry_id: Optional[int] = None,
+    check_date: Optional[str] = None
 ) -> None:
     """
     Validates timetable constraints before persisting changes:
@@ -1680,79 +2049,20 @@ def check_timetable_conflicts(
     2. Class slot collision (same class + same day + same or overlapping period)
     3. Faculty double-booking (same faculty + same day + same or overlapping period across any class section)
     """
-    period = db.query(Period).filter(Period.id == period_id).first()
-    if not period:
-        raise HTTPException(status_code=404, detail=f"Period ID {period_id} not found")
-
-    try:
-        start_norm = normalize_time_str(period.start_time)
-        end_norm = normalize_time_str(period.end_time)
-        if start_norm >= end_norm:
-            raise HTTPException(status_code=400, detail=f"Invalid period timing: start_time ({period.start_time}) must be before end_time ({period.end_time})")
-    except HTTPException:
-        raise
-    except Exception:
-        pass
-
-    # 1. Class Slot Conflict: Same Class + Same Day + Same/Overlapping Period
-    class_entries = (
-        db.query(TimetableEntry)
-        .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
-        .join(Period, TimetableEntry.period_id == Period.id)
-        .filter(
-            FacultyAssignment.class_id == class_id,
-            TimetableEntry.day_of_week == day_of_week,
-        )
+    res = validate_timetable_slot(
+        db=db,
+        day_of_week=day_of_week,
+        period_id=period_id,
+        class_id=class_id,
+        faculty_id=faculty_id,
+        exclude_entry_id=exclude_entry_id,
+        check_date=check_date
     )
-    if exclude_entry_id:
-        class_entries = class_entries.filter(TimetableEntry.id != exclude_entry_id)
-
-    for existing in class_entries.all():
-        if existing.period_id == period_id or do_periods_overlap(period, existing.period):
-            cs = existing.assignment.class_section if existing.assignment else None
-            sub = existing.assignment.subject if existing.assignment else None
-            c_name = cs.name if cs else f"Class #{class_id}"
-            s_code = sub.code if sub else "Unknown Subject"
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Class slot conflict: '{c_name}' already has a timetable entry on {day_of_week} "
-                    f"during Period {existing.period.period_number} ({existing.period.start_time}–{existing.period.end_time}) "
-                    f"with subject '{s_code}'. Slot already occupied on {day_of_week} {period.name}."
-                )
-            )
-
-    # 2. Faculty Double-Booking Conflict: Same Faculty + Same Day + Same/Overlapping Period across any class
-    if faculty_id is not None:
-        faculty_entries = (
-            db.query(TimetableEntry)
-            .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
-            .join(Period, TimetableEntry.period_id == Period.id)
-            .filter(
-                FacultyAssignment.faculty_id == faculty_id,
-                TimetableEntry.day_of_week == day_of_week,
-            )
+    if res.has_conflict:
+        raise HTTPException(
+            status_code=400,
+            detail=res.warning_message or "Timetable conflict detected."
         )
-        if exclude_entry_id:
-            faculty_entries = faculty_entries.filter(TimetableEntry.id != exclude_entry_id)
-
-        for existing in faculty_entries.all():
-            if existing.period_id == period_id or do_periods_overlap(period, existing.period):
-                fac = existing.assignment.faculty if existing.assignment else None
-                fac_name = fac.full_name if fac else f"Faculty #{faculty_id}"
-                emp_str = f" ({fac.employee_id})" if (fac and fac.employee_id) else ""
-                cs = existing.assignment.class_section if existing.assignment else None
-                c_name = cs.name if cs else f"Class #{existing.assignment.class_id}"
-                sub = existing.assignment.subject if existing.assignment else None
-                s_code = sub.code if sub else "Unknown Subject"
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        f"Timetable conflict: {fac_name}{emp_str} is already assigned to '{c_name}' "
-                        f"({s_code}) on {day_of_week} during Period {existing.period.period_number} "
-                        f"({existing.period.start_time}–{existing.period.end_time})."
-                    )
-                )
 
 def _build_timetable_out(e: TimetableEntry) -> TimetableEntryOut:
     assign = e.assignment
@@ -1779,6 +2089,32 @@ def _build_timetable_out(e: TimetableEntry) -> TimetableEntryOut:
         authorized_faculty_names=auth_names,
         room=e.room,
     )
+
+
+@router.get("/timetable/check-conflict")
+def check_timetable_conflict_slot(
+    class_id: int,
+    day_of_week: str,
+    period_id: int,
+    faculty_id: Optional[int] = None,
+    exclude_entry_id: Optional[int] = None,
+    check_date: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Real-time pre-save validation endpoint for Super Admin and HOD timetable editors.
+    Returns structured conflict details if a class slot or faculty assignment conflict is detected.
+    """
+    res = validate_timetable_slot(
+        db=db,
+        day_of_week=day_of_week,
+        period_id=period_id,
+        class_id=class_id,
+        faculty_id=faculty_id if faculty_id and faculty_id > 0 else None,
+        exclude_entry_id=exclude_entry_id,
+        check_date=check_date
+    )
+    return res.to_dict()
 
 
 @router.get("/timetable", response_model=List[TimetableEntryOut])
@@ -1887,6 +2223,7 @@ def create_timetable_entry(
     )
     db.commit()
     db.refresh(entry)
+    sync_bus.publish(entity="timetable", action="CREATE", entity_id=entry.id)
 
     return _build_timetable_out(entry)
 
@@ -1993,6 +2330,7 @@ def update_timetable_entry(
     )
     db.commit()
     db.refresh(entry)
+    sync_bus.publish(entity="timetable", action="UPDATE", entity_id=entry.id)
 
     return _build_timetable_out(entry)
 
@@ -2016,6 +2354,7 @@ def delete_timetable_entry(
     )
     db.delete(entry)
     db.commit()
+    sync_bus.publish(entity="timetable", action="DELETE", entity_id=entry_id)
     return {"message": "Timetable entry deleted successfully", "deleted_id": entry_id}
 
 
@@ -2061,6 +2400,7 @@ def move_timetable_entry(
     )
     db.commit()
     db.refresh(entry)
+    sync_bus.publish(entity="timetable", action="MOVE", entity_id=entry.id)
 
     return _build_timetable_out(entry)
 
@@ -2112,6 +2452,7 @@ def duplicate_timetable_entry(
     )
     db.commit()
     db.refresh(new_entry)
+    sync_bus.publish(entity="timetable", action="DUPLICATE", entity_id=new_entry.id)
 
     return _build_timetable_out(new_entry)
 
@@ -2127,6 +2468,12 @@ def reset_dev_timetable(
     Resets the timetable to the temporary development schedule dataset for Class 1, Class 2, or both.
     Logs audit event and ensures non-production status is preserved.
     """
+    from app.core.config import settings as _cfg
+    if _cfg.ENVIRONMENT in ("production", "prod"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Development timetable reset is disabled in production.",
+        )
     target_class_name = class_name
     if class_id is not None:
         cs = db.query(ClassSection).filter(ClassSection.id == class_id).first()
@@ -2140,6 +2487,7 @@ def reset_dev_timetable(
         f"Reset temporary development timetable for {target_label} (Created: {res['created_slots']}, Skipped: {res['skipped_existing']})"
     )
     db.commit()
+    sync_bus.publish(entity="timetable", action="RESET")
     return res
 
 
@@ -2154,118 +2502,580 @@ from app.services.college_importer import (
     ImportValidationError
 )
 
+def _extract_import_items_and_dry_run(payload: Any, default_dry_run: bool = False, entity_key: Optional[str] = None) -> tuple[Any, bool]:
+    dry_run = default_dry_run
+    if isinstance(payload, dict):
+        dry_run = bool(payload.get("dry_run", default_dry_run))
+        metadata = {k: v for k, v in payload.items() if k not in ("items", "records", "data", "faculty", "subjects", "students", "classes", "entries", "days")}
+        
+        candidate_keys = []
+        if entity_key:
+            candidate_keys.append(entity_key)
+        candidate_keys.extend(["items", "records", "data", "faculty", "subjects", "students", "classes", "entries"])
+        
+        extracted = None
+        for k in candidate_keys:
+            if k in payload and isinstance(payload[k], list):
+                extracted = payload[k]
+                break
+                
+        if extracted is not None:
+            propagated_items = []
+            for item in extracted:
+                if isinstance(item, dict):
+                    merged = dict(item)
+                    for mk in ("department", "academic_year", "class_name", "grade_level", "semester", "section"):
+                        if mk in metadata and mk not in merged:
+                            merged[mk] = metadata[mk]
+                    propagated_items.append(merged)
+                else:
+                    propagated_items.append(item)
+            return propagated_items, dry_run
+        return payload, dry_run
+    elif isinstance(payload, list):
+        return payload, default_dry_run
+    return [], default_dry_run
+
 @router.post("/import/students")
 def admin_import_students(
-    items: List[dict],
+    payload: Any = Body(...),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    items, is_dry_run = _extract_import_items_and_dry_run(payload, dry_run, entity_key="students")
+    if not isinstance(items, list):
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": "Invalid format: expected array of student records or object with 'students'/'items'",
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": 0,
+                "valid_count": 0,
+                "error_count": 1,
+                "errors": ["Invalid format: expected array of student records or object with 'students'/'items'"],
+                "records": []
+            }
+        raise HTTPException(status_code=400, detail={"message": "Invalid format: expected array of student records"})
     try:
-        res = import_students(db, items)
-        db.commit()
-        _add_audit(db, current_user.id, "IMPORT_STUDENTS", f"Imported {res['imported']} students, skipped {res['skipped_existing']}")
+        res = import_students(db, items, dry_run=is_dry_run)
+        if not is_dry_run:
+            _add_audit(db, current_user.id, "IMPORT_STUDENTS", f"Imported {res['imported']} students, skipped {res['skipped_existing']}")
+            db.commit()
+            sync_bus.publish(entity="students", action="IMPORT", count=res.get("imported", 0))
         return {
-            "message": f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
-            "imported": res["imported"],
-            "skipped_existing": res["skipped_existing"],
-            "conflicts": 0,
-            "errors": []
+            "success": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0 if is_dry_run else True,
+            "dry_run": is_dry_run,
+            "can_import": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0,
+            "message": f"Preview: {res['valid_count']} valid, {res['skipped_existing']} skipped, {res['error_count']} errors" if is_dry_run else f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
+            "imported": res.get("imported", 0),
+            "skipped_existing": res.get("skipped_existing", 0),
+            "conflicts": res.get("conflicts", 0),
+            "total_records": res.get("total_records", len(items)),
+            "valid_count": res.get("valid_count", 0),
+            "error_count": res.get("error_count", 0),
+            "errors": res.get("errors", []),
+            "warnings": res.get("warnings", []),
+            "records": res.get("records", []),
+            "categories": res.get("categories", {})
         }
     except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": e.message,
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": len(items) if isinstance(items, list) else 0,
+                "valid_count": 0,
+                "error_count": len(e.errors),
+                "errors": e.errors,
+                "warnings": [],
+                "records": [],
+                "summary": e.summary
+            }
+        raise HTTPException(status_code=400, detail={
+            "success": False,
+            "dry_run": is_dry_run,
+            "can_import": False,
+            "message": e.message,
+            "errors": e.errors,
+            "summary": e.summary
+        })
 
 @router.post("/import/faculty")
 def admin_import_faculty(
-    items: List[dict],
+    payload: Any = Body(...),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    items, is_dry_run = _extract_import_items_and_dry_run(payload, dry_run, entity_key="faculty")
+    if not isinstance(items, list):
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": "Invalid format: expected array of faculty records or object with 'faculty'/'items'",
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": 0,
+                "valid_count": 0,
+                "error_count": 1,
+                "errors": ["Invalid format: expected array of faculty records or object with 'faculty'/'items'"],
+                "records": []
+            }
+        raise HTTPException(status_code=400, detail={"message": "Invalid format: expected array of faculty records"})
     try:
-        res = import_faculty(db, items)
-        db.commit()
-        _add_audit(db, current_user.id, "IMPORT_FACULTY", f"Imported {res['imported']} faculty, skipped {res['skipped_existing']}")
+        res = import_faculty(db, items, dry_run=is_dry_run)
+        if not is_dry_run:
+            _add_audit(db, current_user.id, "IMPORT_FACULTY", f"Imported {res['imported']} faculty, skipped {res['skipped_existing']}")
+            db.commit()
+            sync_bus.publish(entity="faculty", action="IMPORT", count=res.get("imported", 0))
         return {
-            "message": f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
-            "imported": res["imported"],
-            "skipped_existing": res["skipped_existing"],
-            "conflicts": 0,
-            "errors": []
+            "success": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0 if is_dry_run else True,
+            "dry_run": is_dry_run,
+            "can_import": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0,
+            "message": f"Preview: {res['valid_count']} valid, {res['skipped_existing']} skipped, {res['error_count']} errors" if is_dry_run else f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
+            "imported": res.get("imported", 0),
+            "skipped_existing": res.get("skipped_existing", 0),
+            "conflicts": res.get("conflicts", 0),
+            "total_records": res.get("total_records", len(items)),
+            "valid_count": res.get("valid_count", 0),
+            "error_count": res.get("error_count", 0),
+            "errors": res.get("errors", []),
+            "warnings": res.get("warnings", []),
+            "records": res.get("records", []),
+            "categories": res.get("categories", {})
         }
     except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": e.message,
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": len(items) if isinstance(items, list) else 0,
+                "valid_count": 0,
+                "error_count": len(e.errors),
+                "errors": e.errors,
+                "warnings": [],
+                "records": [],
+                "summary": e.summary
+            }
+        raise HTTPException(status_code=400, detail={
+            "success": False,
+            "dry_run": is_dry_run,
+            "can_import": False,
+            "message": e.message,
+            "errors": e.errors,
+            "summary": e.summary
+        })
 
 @router.post("/import/subjects")
 def admin_import_subjects(
-    items: List[dict],
+    payload: Any = Body(...),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    # Support combined subjects & classes bundle payload
+    is_dry_run = dry_run
+    if isinstance(payload, dict):
+        is_dry_run = bool(payload.get("dry_run", dry_run))
+        if "classes" in payload and "subjects" in payload:
+            res_cls = import_class_sections(db, payload["classes"], dry_run=is_dry_run)
+            res_sub = import_subjects(db, payload["subjects"], dry_run=is_dry_run)
+            if not is_dry_run:
+                _add_audit(db, current_user.id, "IMPORT_SUBJECTS_AND_CLASSES", f"Imported {res_cls['imported']} classes and {res_sub['imported']} subjects")
+                db.commit()
+            total_records = res_cls.get("total_records", 0) + res_sub.get("total_records", 0)
+            valid_count = res_cls.get("valid_count", 0) + res_sub.get("valid_count", 0)
+            imported_count = res_cls.get("imported", 0) + res_sub.get("imported", 0)
+            skipped_count = res_cls.get("skipped_existing", 0) + res_sub.get("skipped_existing", 0)
+            error_count = res_cls.get("error_count", 0) + res_sub.get("error_count", 0)
+            errors = res_cls.get("errors", []) + res_sub.get("errors", [])
+            warnings = res_cls.get("warnings", []) + res_sub.get("warnings", [])
+            records = res_cls.get("records", []) + res_sub.get("records", [])
+            return {
+                "success": error_count == 0,
+                "dry_run": is_dry_run,
+                "can_import": error_count == 0 and valid_count > 0,
+                "message": f"Preview: {valid_count} valid, {skipped_count} skipped, {error_count} errors" if is_dry_run else f"Import complete: {imported_count} imported, {skipped_count} skipped",
+                "imported": imported_count,
+                "skipped_existing": skipped_count,
+                "conflicts": res_cls.get("conflicts", 0) + res_sub.get("conflicts", 0),
+                "total_records": total_records,
+                "valid_count": valid_count,
+                "error_count": error_count,
+                "errors": errors,
+                "warnings": warnings,
+                "records": records,
+                "categories": {"Classes": len(payload["classes"]), "Subjects": len(payload["subjects"])}
+            }
+        elif "classes" in payload and "subjects" not in payload:
+            return admin_import_classes(payload, dry_run=is_dry_run, current_user=current_user, db=db)
+
+    items, is_dry_run = _extract_import_items_and_dry_run(payload, dry_run, entity_key="subjects")
+    if not isinstance(items, list):
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": "Invalid format: expected array of subject records or object with 'subjects'/'items'",
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": 0,
+                "valid_count": 0,
+                "error_count": 1,
+                "errors": ["Invalid format: expected array of subject records or object with 'subjects'/'items'"],
+                "records": []
+            }
+        raise HTTPException(status_code=400, detail={"message": "Invalid format: expected array of subject records"})
     try:
-        res = import_subjects(db, items)
-        db.commit()
-        _add_audit(db, current_user.id, "IMPORT_SUBJECTS", f"Imported {res['imported']} subjects, skipped {res['skipped_existing']}")
+        res = import_subjects(db, items, dry_run=is_dry_run)
+        if not is_dry_run:
+            _add_audit(db, current_user.id, "IMPORT_SUBJECTS", f"Imported {res['imported']} subjects, skipped {res['skipped_existing']}")
+            db.commit()
         return {
-            "message": f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
-            "imported": res["imported"],
-            "skipped_existing": res["skipped_existing"],
-            "conflicts": 0,
-            "errors": []
+            "success": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0 if is_dry_run else True,
+            "dry_run": is_dry_run,
+            "can_import": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0,
+            "message": f"Preview: {res['valid_count']} valid, {res['skipped_existing']} skipped, {res['error_count']} errors" if is_dry_run else f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
+            "imported": res.get("imported", 0),
+            "skipped_existing": res.get("skipped_existing", 0),
+            "conflicts": res.get("conflicts", 0),
+            "total_records": res.get("total_records", len(items)),
+            "valid_count": res.get("valid_count", 0),
+            "error_count": res.get("error_count", 0),
+            "errors": res.get("errors", []),
+            "warnings": res.get("warnings", []),
+            "records": res.get("records", []),
+            "categories": res.get("categories", {})
         }
     except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": e.message,
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": len(items) if isinstance(items, list) else 0,
+                "valid_count": 0,
+                "error_count": len(e.errors),
+                "errors": e.errors,
+                "warnings": [],
+                "records": [],
+                "summary": e.summary
+            }
+        raise HTTPException(status_code=400, detail={
+            "success": False,
+            "dry_run": is_dry_run,
+            "can_import": False,
+            "message": e.message,
+            "errors": e.errors,
+            "summary": e.summary
+        })
 
 @router.post("/import/classes")
 def admin_import_classes(
-    items: List[dict],
+    payload: Any = Body(...),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    items, is_dry_run = _extract_import_items_and_dry_run(payload, dry_run, entity_key="classes")
+    if not isinstance(items, list):
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": "Invalid format: expected array of class section records or object with 'classes'/'items'",
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": 0,
+                "valid_count": 0,
+                "error_count": 1,
+                "errors": ["Invalid format: expected array of class section records or object with 'classes'/'items'"],
+                "records": []
+            }
+        raise HTTPException(status_code=400, detail={"message": "Invalid format: expected array of class section records"})
     try:
-        res = import_class_sections(db, items)
-        db.commit()
-        _add_audit(db, current_user.id, "IMPORT_CLASSES", f"Imported {res['imported']} class sections, skipped {res['skipped_existing']}")
+        res = import_class_sections(db, items, dry_run=is_dry_run)
+        if not is_dry_run:
+            _add_audit(db, current_user.id, "IMPORT_CLASSES", f"Imported {res['imported']} class sections, skipped {res['skipped_existing']}")
+            db.commit()
+            sync_bus.publish(entity="classes", action="IMPORT", count=res.get("imported", 0))
         return {
-            "message": f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
-            "imported": res["imported"],
-            "skipped_existing": res["skipped_existing"],
-            "conflicts": 0,
-            "errors": []
+            "success": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0 if is_dry_run else True,
+            "dry_run": is_dry_run,
+            "can_import": res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0,
+            "message": f"Preview: {res['valid_count']} valid, {res['skipped_existing']} skipped, {res['error_count']} errors" if is_dry_run else f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
+            "imported": res.get("imported", 0),
+            "skipped_existing": res.get("skipped_existing", 0),
+            "conflicts": res.get("conflicts", 0),
+            "total_records": res.get("total_records", len(items)),
+            "valid_count": res.get("valid_count", 0),
+            "error_count": res.get("error_count", 0),
+            "errors": res.get("errors", []),
+            "warnings": res.get("warnings", []),
+            "records": res.get("records", []),
+            "categories": res.get("categories", {})
         }
     except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": e.message,
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": len(items) if isinstance(items, list) else 0,
+                "valid_count": 0,
+                "error_count": len(e.errors),
+                "errors": e.errors,
+                "warnings": [],
+                "records": [],
+                "summary": e.summary
+            }
+        raise HTTPException(status_code=400, detail={
+            "success": False,
+            "dry_run": is_dry_run,
+            "can_import": False,
+            "message": e.message,
+            "errors": e.errors,
+            "summary": e.summary
+        })
 
 @router.post("/import/timetable")
 def admin_import_timetable(
-    items: List[dict],
+    payload: Any = Body(...),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    is_dry_run = dry_run
+    if isinstance(payload, dict) and "dry_run" in payload:
+        is_dry_run = bool(payload["dry_run"])
+
     try:
-        res = import_timetable(db, items)
-        db.commit()
-        _add_audit(db, current_user.id, "IMPORT_TIMETABLE", f"Imported {res['imported']} timetable entries, skipped {res['skipped_existing']}")
+        res = import_timetable(db, payload, dry_run=is_dry_run)
+        if not is_dry_run:
+            _add_audit(db, current_user.id, "IMPORT_TIMETABLE", f"Imported {res.get('imported', 0)} timetable entries, skipped {res.get('skipped_existing', 0)}")
+            db.commit()
+            sync_bus.publish(entity="timetable", action="IMPORT", count=res.get("imported", 0))
+
         return {
-            "message": f"Import complete: {res['imported']} imported, {res['skipped_existing']} skipped",
-            "imported": res["imported"],
-            "skipped_existing": res["skipped_existing"],
-            "conflicts": 0,
-            "errors": []
+            "success": res.get("success", True),
+            "dry_run": is_dry_run,
+            "can_import": res.get("can_import", res.get("valid_count", 0) > 0 and res.get("error_count", 0) == 0),
+            "message": res.get("message", f"Import complete: {res.get('imported', 0)} imported, {res.get('skipped_existing', 0)} skipped"),
+            "imported": res.get("imported", 0),
+            "skipped_existing": res.get("skipped_existing", 0),
+            "conflicts": res.get("conflicts", 0),
+            "total_records": res.get("total_records", 0),
+            "valid_count": res.get("valid_count", 0),
+            "error_count": res.get("error_count", 0),
+            "errors": res.get("errors", []),
+            "warnings": res.get("warnings", []),
+            "records": res.get("records", []),
+            "categories": res.get("categories", {}),
+            "fixture_diagnostics": res.get("fixture_diagnostics")
         }
     except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        if is_dry_run:
+            return {
+                "success": False,
+                "dry_run": True,
+                "can_import": False,
+                "message": e.message,
+                "imported": 0,
+                "skipped_existing": 0,
+                "conflicts": 0,
+                "total_records": 0,
+                "valid_count": 0,
+                "error_count": len(e.errors),
+                "errors": e.errors,
+                "warnings": [],
+                "records": [],
+                "summary": e.summary
+            }
+        raise HTTPException(status_code=400, detail={
+            "success": False,
+            "dry_run": is_dry_run,
+            "can_import": False,
+            "message": e.message,
+            "errors": e.errors,
+            "summary": e.summary
+        })
 
 @router.post("/import/college-seed")
 def admin_import_college_seed(
+    payload: Optional[Dict[str, Any]] = Body(None),
+    dry_run: bool = Query(False),
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     try:
-        results = import_college_seed_bundle(db, seed_dir="college_seed")
-        _add_audit(db, current_user.id, "IMPORT_COLLEGE_SEED", f"Imported college seed bundle: {results}")
-        return {"message": "Successfully imported college seed bundle", "results": results}
-    except ImportValidationError as e:
-        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors})
+        is_dry_run = dry_run
+        if payload and isinstance(payload, dict):
+            if "dry_run" in payload:
+                is_dry_run = bool(payload["dry_run"])
+            results = {}
+            # If previewing bundle, use a savepoint so dependent relations (periods, classes, subjects, faculty)
+            # are temporarily visible for relational validation and then completely rolled back.
+            savepoint = None
+            if is_dry_run:
+                savepoint = db.begin_nested()
+            sub_dry_run = False if savepoint is not None else is_dry_run
+            total_records = 0
+            valid_count = 0
+            imported_count = 0
+            skipped_count = 0
+            error_count = 0
+            all_errors = []
+            all_warnings = []
+            all_records = []
 
+            # 1. Classes
+            classes_data = payload.get("class_sections") or payload.get("classes")
+            if classes_data:
+                res_cls = import_class_sections(db, classes_data, dry_run=sub_dry_run)
+                results["class_sections"] = {"imported": res_cls["imported"], "skipped_existing": res_cls["skipped_existing"], "valid": res_cls.get("valid_count", 0)}
+                total_records += res_cls.get("total_records", len(classes_data))
+                valid_count += res_cls.get("valid_count", 0)
+                imported_count += res_cls.get("imported", 0)
+                skipped_count += res_cls.get("skipped_existing", 0)
+                error_count += res_cls.get("error_count", 0)
+                all_errors.extend(res_cls.get("errors", []))
+                all_warnings.extend(res_cls.get("warnings", []))
+                all_records.extend(res_cls.get("records", []))
+
+            # 2. Periods
+            periods_data = payload.get("periods")
+            if periods_data:
+                from app.services.college_importer import import_periods
+                res_p = import_periods(db, periods_data, dry_run=sub_dry_run)
+                results["periods"] = {"imported": res_p["imported"], "skipped_existing": res_p["skipped_existing"], "valid": res_p.get("valid_count", 0)}
+                total_records += res_p.get("total_records", len(periods_data))
+                valid_count += res_p.get("valid_count", 0)
+                imported_count += res_p.get("imported", 0)
+                skipped_count += res_p.get("skipped_existing", 0)
+                error_count += res_p.get("error_count", 0)
+                all_errors.extend(res_p.get("errors", []))
+                all_warnings.extend(res_p.get("warnings", []))
+                all_records.extend(res_p.get("records", []))
+
+            # 3. Subjects
+            subjects_data = payload.get("subjects")
+            if subjects_data:
+                res_sub = import_subjects(db, subjects_data, dry_run=sub_dry_run)
+                results["subjects"] = {"imported": res_sub["imported"], "skipped_existing": res_sub["skipped_existing"], "valid": res_sub.get("valid_count", 0)}
+                total_records += res_sub.get("total_records", len(subjects_data))
+                valid_count += res_sub.get("valid_count", 0)
+                imported_count += res_sub.get("imported", 0)
+                skipped_count += res_sub.get("skipped_existing", 0)
+                error_count += res_sub.get("error_count", 0)
+                all_errors.extend(res_sub.get("errors", []))
+                all_warnings.extend(res_sub.get("warnings", []))
+                all_records.extend(res_sub.get("records", []))
+
+            # 4. Faculty
+            faculty_data = payload.get("faculty")
+            if faculty_data:
+                res_fac = import_faculty(db, faculty_data, dry_run=sub_dry_run)
+                results["faculty"] = {"imported": res_fac["imported"], "skipped_existing": res_fac["skipped_existing"], "valid": res_fac.get("valid_count", 0)}
+                total_records += res_fac.get("total_records", len(faculty_data))
+                valid_count += res_fac.get("valid_count", 0)
+                imported_count += res_fac.get("imported", 0)
+                skipped_count += res_fac.get("skipped_existing", 0)
+                error_count += res_fac.get("error_count", 0)
+                all_errors.extend(res_fac.get("errors", []))
+                all_warnings.extend(res_fac.get("warnings", []))
+                all_records.extend(res_fac.get("records", []))
+
+            # 5. Faculty Assignments
+            assignments_data = payload.get("faculty_assignments")
+            if assignments_data:
+                from app.services.college_importer import import_faculty_assignments
+                res_fa = import_faculty_assignments(db, assignments_data, dry_run=sub_dry_run)
+                results["faculty_assignments"] = {"imported": res_fa["imported"], "skipped_existing": res_fa["skipped_existing"]}
+                total_records += res_fa.get("total_records", len(assignments_data))
+                imported_count += res_fa.get("imported", 0)
+                skipped_count += res_fa.get("skipped_existing", 0)
+
+            # 6. Timetable
+            timetable_data = payload.get("timetable") or payload.get("timetable_entries")
+            if timetable_data:
+                res_tt = import_timetable(db, timetable_data, dry_run=sub_dry_run)
+                results["timetable"] = {"imported": res_tt["imported"], "skipped_existing": res_tt["skipped_existing"], "valid": res_tt.get("valid_count", 0)}
+                total_records += res_tt.get("total_records", len(timetable_data) if isinstance(timetable_data, list) else 0)
+                valid_count += res_tt.get("valid_count", 0)
+                imported_count += res_tt.get("imported", 0)
+                skipped_count += res_tt.get("skipped_existing", 0)
+                error_count += res_tt.get("error_count", 0)
+                all_errors.extend(res_tt.get("errors", []))
+                all_warnings.extend(res_tt.get("warnings", []))
+                all_records.extend(res_tt.get("records", []))
+
+            if savepoint is not None:
+                savepoint.rollback()
+            elif not is_dry_run:
+                _add_audit(db, current_user.id, "IMPORT_COLLEGE_SEED", f"Imported seed bundle payload: {results}")
+                db.commit()
+
+            return {
+                "success": error_count == 0,
+                "dry_run": is_dry_run,
+                "can_import": error_count == 0 and (valid_count > 0 or total_records > 0),
+                "message": f"Seed bundle preview: {valid_count} valid, {skipped_count} skipped, {error_count} errors" if is_dry_run else f"Seed bundle imported: {imported_count} imported, {skipped_count} skipped",
+                "imported": imported_count,
+                "skipped_existing": skipped_count,
+                "conflicts": 0,
+                "total_records": total_records,
+                "valid_count": valid_count,
+                "error_count": error_count,
+                "errors": all_errors,
+                "warnings": all_warnings,
+                "records": all_records,
+                "results": results,
+                "categories": {k: v.get("imported", v.get("valid", 0)) for k, v in results.items()}
+            }
+
+        results = import_college_seed_bundle(db, seed_dir="college_seed")
+        _add_audit(db, current_user.id, "IMPORT_COLLEGE_SEED", f"Imported college seed bundle from disk: {results}")
+        return {
+            "success": True,
+            "dry_run": False,
+            "can_import": True,
+            "message": "Successfully imported college seed bundle from disk",
+            "results": results,
+            "imported": sum(v.get("imported", 0) for v in results.values() if isinstance(v, dict)),
+            "skipped_existing": sum(v.get("skipped_existing", 0) for v in results.values() if isinstance(v, dict))
+        }
+    except ImportValidationError as e:
+        raise HTTPException(status_code=400, detail={"message": e.message, "errors": e.errors, "summary": e.summary})
 
 @router.post("/onboard/class1-students")
 def admin_onboard_class1_students(
@@ -2289,7 +3099,7 @@ def admin_onboard_class1_students(
 # ==========================================
 
 from app.models.attendance import ClassSession, AttendanceRecord, AttendanceStatus, SessionStatus
-from app.engines.policy_engine import get_active_policy
+from app.engines.policy_engine import get_active_policy, AttendancePolicyEngine, _status_counts, _safe_percentage
 from app.engines.timetable_engine import get_ist_now
 from app.core.datetime_utils import normalize_utc_datetime
 
@@ -2300,42 +3110,108 @@ def get_dashboard_stats(
 ):
     today_str = get_ist_now().strftime("%Y-%m-%d")
 
-    total_students = db.query(Student).count()
-    total_faculty = db.query(Faculty).count()
+    total_students = db.query(Student).filter(Student.is_deleted == False, Student.is_active == True).count()
+    total_faculty = db.query(Faculty).join(User, Faculty.user_id == User.id).filter(Faculty.is_deleted == False, User.is_deleted == False).count()
     total_classes = db.query(ClassSection).count()
     total_subjects = db.query(Subject).count()
     total_timetable_entries = db.query(TimetableEntry).count()
 
-    active_sessions = db.query(ClassSession).filter(ClassSession.status == SessionStatus.ACTIVE).count()
-    today_sessions = db.query(ClassSession).filter(ClassSession.date == today_str).count()
-    today_attendance = db.query(AttendanceRecord).join(ClassSession).filter(ClassSession.date == today_str).count()
+    active_sessions = db.query(ClassSession).filter(ClassSession.status == SessionStatus.ACTIVE, ClassSession.date == today_str).count()
+    today_sessions = db.query(ClassSession).filter(ClassSession.date == today_str, ClassSession.status != SessionStatus.CANCELLED).count()
+    today_attendance = db.query(AttendanceRecord).join(ClassSession).filter(ClassSession.date == today_str, ClassSession.status != SessionStatus.CANCELLED).count()
 
-    subq = db.query(FaceEmbedding.student_id).group_by(FaceEmbedding.student_id).having(func.count(FaceEmbedding.id) >= 3).subquery()
-    biometric_enrolled = db.query(subq).count()
+    from app.api.admin_enrollment import is_path_enrolled_marker
+    from sqlalchemy import func as sa_func
+    from sqlalchemy.orm import joinedload
 
-    total_users = db.query(User).count()
-    active_users = db.query(User).filter(User.is_active == True).count()
+    engine_env = os.getenv("FACE_RECOGNITION_ENGINE", "scrfd_arcface").strip().lower()
+    if engine_env == "dlib":
+        active_model, active_dim = "dlib_resnet", 128
+    else:
+        active_model, active_dim = "w600k_r50", 512
 
-    total_records = db.query(AttendanceRecord).count()
-    present_count = db.query(AttendanceRecord).filter(AttendanceRecord.status == AttendanceStatus.PRESENT).count()
-    absent_count = db.query(AttendanceRecord).filter(AttendanceRecord.status == AttendanceStatus.ABSENT).count()
-    od_count = db.query(AttendanceRecord).filter(AttendanceRecord.status == AttendanceStatus.OD).count()
+    active_embs = (
+        db.query(FaceEmbedding.student_id, FaceEmbedding.image_path)
+        .join(Student, FaceEmbedding.student_id == Student.id)
+        .filter(
+            Student.is_deleted == False,
+            Student.is_active == True,
+            FaceEmbedding.model_name == active_model,
+            FaceEmbedding.dimension == active_dim,
+        )
+        .all()
+    )
+    _bio_map: Dict[int, List[str]] = {}
+    for sid, ip in active_embs:
+        _bio_map.setdefault(sid, []).append(ip or "")
+    biometric_enrolled = sum(
+        1 for paths in _bio_map.values()
+        if len(paths) >= 3 or any(is_path_enrolled_marker(p) for p in paths)
+    )
 
-    # Reuse active AttendancePolicy
+    total_users = db.query(User).filter(User.is_deleted == False).count()
+    active_users = db.query(User).filter(User.is_active == True, User.is_deleted == False).count()
+
     policy = get_active_policy(db)
-    overall_percentage = 0.0
-    if total_records > 0:
-        od_as_present = (getattr(policy, 'od_calculation_mode', 'COUNT_AS_PRESENT') == 'COUNT_AS_PRESENT') if policy else True
-        overall_percentage = round(((present_count + (od_count if od_as_present else 0)) / total_records) * 100, 2)
+    status_rows = (
+        db.query(AttendanceRecord.status, sa_func.count(AttendanceRecord.id))
+        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+        .join(Student, AttendanceRecord.student_id == Student.id)
+        .filter(
+            ClassSession.status != SessionStatus.CANCELLED,
+            Student.is_deleted == False,
+            Student.is_active == True,
+        )
+        .group_by(AttendanceRecord.status)
+        .all()
+    )
+    status_map = {st: cnt for st, cnt in status_rows}
+    from app.engines.policy_engine import status_counts_from_map
+    counts = status_counts_from_map(status_map, policy)
+    total_records = counts["total"]
+    present_count = counts["pure_present"]
+    absent_count = counts["absent"]
+    od_count = counts["od"]
+    overall_percentage = _safe_percentage(counts["present"], total_records)
 
-    recent_logs = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(10).all()
-    logs_data = [{
-        "id": l.id,
-        "timestamp": normalize_utc_datetime(l.timestamp).isoformat() if l.timestamp else "",
-        "user_id": l.user_id,
-        "action": l.action,
-        "details": l.details
-    } for l in recent_logs]
+    recent_logs = (
+        db.query(AuditLog)
+        .options(
+            joinedload(AuditLog.user).joinedload(User.faculty_profile),
+            joinedload(AuditLog.user).joinedload(User.student_profile),
+        )
+        .order_by(AuditLog.timestamp.desc())
+        .limit(15)
+        .all()
+    )
+    logs_data = []
+    for l in recent_logs:
+        actor_name = "System"
+        actor_username = "system"
+        if l.user:
+            actor_username = l.user.username or "user"
+            if l.user.faculty_profile and l.user.faculty_profile.full_name:
+                actor_name = l.user.faculty_profile.full_name
+            elif l.user.student_profile and l.user.student_profile.full_name:
+                actor_name = l.user.student_profile.full_name
+            elif l.user.role == UserRole.ADMIN:
+                actor_name = "Administrator"
+            else:
+                actor_name = actor_username
+        elif l.user_id:
+            actor_name = f"User #{l.user_id}"
+            actor_username = f"user_{l.user_id}"
+
+        logs_data.append({
+            "id": l.id,
+            "timestamp": normalize_utc_datetime(l.timestamp).isoformat() if l.timestamp else "",
+            "user_id": l.user_id,
+            "actor": actor_name,
+            "actor_username": actor_username,
+            "action": l.action,
+            "target": l.target or "",
+            "details": l.details or ""
+        })
 
     return {
         "total_students": total_students,
@@ -2355,7 +3231,7 @@ def get_dashboard_stats(
             "absent_count": absent_count,
             "od_count": od_count,
             "overall_percentage": overall_percentage,
-            "minimum_required_percentage": policy.minimum_percentage
+            "minimum_required_percentage": getattr(policy, 'minimum_percentage', 75.0)
         },
         "recent_audit": logs_data
     }
@@ -2383,9 +3259,11 @@ def update_class(
     _add_audit(db, current_user.id, "UPDATE_CLASS", f"Updated class ID {class_id} to name={data.name}")
     db.commit()
     db.refresh(cs)
-    cnt = db.query(Student).filter(Student.class_id == cs.id).count()
+    sync_bus.publish(entity="classes", action="UPDATE", entity_id=class_id)
+    cnt = db.query(Student).filter(Student.class_id == cs.id, Student.is_deleted == False).count()
     advisor_name = cs.class_advisor.full_name if cs.class_advisor else None
     advisor_emp_id = cs.class_advisor.employee_id if cs.class_advisor else None
+    advisor_dept = cs.class_advisor.department if cs.class_advisor else None
     return ClassSectionOut(
         id=cs.id,
         name=cs.name,
@@ -2395,6 +3273,7 @@ def update_class(
         class_advisor_id=cs.class_advisor_id,
         class_advisor_name=advisor_name,
         class_advisor_employee_id=advisor_emp_id,
+        class_advisor_department=advisor_dept,
     )
 
 
@@ -2433,6 +3312,7 @@ def update_subject(
     _add_audit(db, current_user.id, "UPDATE_SUBJECT", f"Updated subject ID {subject_id} to code={code}")
     db.commit()
     db.refresh(sub)
+    sync_bus.publish(entity="subjects", action="UPDATE", entity_id=subject_id)
     return sub
 
 
@@ -2481,76 +3361,9 @@ def update_period(
     _add_audit(db, current_user.id, "UPDATE_PERIOD", f"Updated period {period_id} to number={data.period_number}")
     db.commit()
     db.refresh(p)
+    sync_bus.publish(entity="periods", action="UPDATE", entity_id=period_id)
+    sync_bus.publish(entity="timetable", action="UPDATE")
     return p
-
-
-@router.post("/faculty/{faculty_id}/toggle-active")
-def toggle_faculty_active(
-    faculty_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db)
-):
-    fac = db.query(Faculty).filter(Faculty.id == faculty_id).first()
-    if not fac or not fac.user:
-        raise HTTPException(status_code=404, detail="Faculty not found")
-
-    fac.user.is_active = not fac.user.is_active
-    msg = "activated" if fac.user.is_active else "disabled"
-    _add_audit(db, current_user.id, "TOGGLE_FACULTY_ACTIVE", f"{msg.capitalize()} faculty {fac.full_name} (User ID {fac.user_id})")
-    db.commit()
-    return {"message": f"Faculty account {msg} successfully", "is_active": fac.user.is_active}
-
-
-@router.post("/faculty/{faculty_id}/force-password-change")
-def force_faculty_password_change(
-    faculty_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db)
-):
-    fac = db.query(Faculty).filter(Faculty.id == faculty_id).first()
-    if not fac or not fac.user:
-        raise HTTPException(status_code=404, detail="Faculty not found")
-
-    fac.user.force_password_change = not (fac.user.force_password_change or False)
-    msg = "enabled" if fac.user.force_password_change else "disabled"
-    _add_audit(db, current_user.id, "FORCE_FACULTY_PASS_CHANGE", f"Force password change {msg} for faculty {fac.full_name}")
-    db.commit()
-    return {"message": f"Force password change {msg} successfully", "force_password_change": fac.user.force_password_change}
-
-
-@router.post("/students/{student_id}/toggle-active")
-def toggle_student_active(
-    student_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db)
-):
-    st = db.query(Student).filter(Student.id == student_id).first()
-    if not st or not st.user:
-        raise HTTPException(status_code=404, detail="Student not found")
-
-    st.user.is_active = not st.user.is_active
-    st.is_active = st.user.is_active
-    msg = "activated" if st.user.is_active else "disabled"
-    _add_audit(db, current_user.id, "TOGGLE_STUDENT_ACTIVE", f"{msg.capitalize()} student {st.full_name} (User ID {st.user_id})")
-    db.commit()
-    return {"message": f"Student account {msg} successfully", "is_active": st.user.is_active}
-
-
-@router.post("/students/{student_id}/force-password-change")
-def force_student_password_change(
-    student_id: int,
-    current_user: User = Depends(require_admin),
-    db: Session = Depends(get_db)
-):
-    st = db.query(Student).filter(Student.id == student_id).first()
-    if not st or not st.user:
-        raise HTTPException(status_code=404, detail="Student not found")
-
-    st.user.force_password_change = not (st.user.force_password_change or False)
-    msg = "enabled" if st.user.force_password_change else "disabled"
-    _add_audit(db, current_user.id, "FORCE_STUDENT_PASS_CHANGE", f"Force password change {msg} for student {st.full_name}")
-    db.commit()
-    return {"message": f"Force password change {msg} successfully", "force_password_change": st.user.force_password_change}
 
 
 @router.get("/assignments/unassigned")
@@ -2595,21 +3408,33 @@ def _apply_password_change_window(db: Session, window: PasswordChangeWindow):
         return 0
 
     if window.scope == PasswordChangeScope.ALL_STUDENTS:
-        users = db.query(User).filter(User.role == UserRole.STUDENT, User.is_active == True).all()
+        users = db.query(User).filter(
+            User.role == UserRole.STUDENT,
+            User.is_active == True,
+            User.is_deleted == False,
+        ).all()
         for u in users:
             u.force_password_change = True
             u.password_change_window_id = window.id
         return len(users)
 
     elif window.scope == PasswordChangeScope.ALL_FACULTY:
-        users = db.query(User).filter(User.role == UserRole.FACULTY, User.is_active == True).all()
+        users = db.query(User).filter(
+            User.role == UserRole.FACULTY,
+            User.is_active == True,
+            User.is_deleted == False,
+        ).all()
         for u in users:
             u.force_password_change = True
             u.password_change_window_id = window.id
         return len(users)
 
     elif window.scope == PasswordChangeScope.ALL_USERS:
-        users = db.query(User).filter(User.role != UserRole.ADMIN, User.is_active == True).all()
+        users = db.query(User).filter(
+            User.role != UserRole.ADMIN,
+            User.is_active == True,
+            User.is_deleted == False,
+        ).all()
         for u in users:
             u.force_password_change = True
             u.password_change_window_id = window.id
@@ -2628,27 +3453,27 @@ def _apply_password_change_window(db: Session, window: PasswordChangeWindow):
                 raw_ids = [int(x.strip()) for x in window.target_ids.split(",") if x.strip().isdigit()]
 
         if window.scope == PasswordChangeScope.SELECTED_STUDENTS:
-            students = db.query(Student).filter(Student.id.in_(raw_ids)).all()
+            students = db.query(Student).filter(Student.id.in_(raw_ids), Student.is_deleted == False).all()
             count = 0
             for s in students:
-                if s.user:
+                if s.user and not s.user.is_deleted:
                     s.user.force_password_change = True
                     s.user.password_change_window_id = window.id
                     count += 1
             return count
 
         elif window.scope == PasswordChangeScope.SELECTED_FACULTY:
-            faculties = db.query(Faculty).filter(Faculty.id.in_(raw_ids)).all()
+            faculties = db.query(Faculty).filter(Faculty.id.in_(raw_ids), Faculty.is_deleted == False).all()
             count = 0
             for f in faculties:
-                if f.user:
+                if f.user and not f.user.is_deleted:
                     f.user.force_password_change = True
                     f.user.password_change_window_id = window.id
                     count += 1
             return count
 
         elif window.scope == PasswordChangeScope.SELECTED_ACCOUNTS:
-            users = db.query(User).filter(User.id.in_(raw_ids)).all()
+            users = db.query(User).filter(User.id.in_(raw_ids), User.is_deleted == False).all()
             for u in users:
                 u.force_password_change = True
                 u.password_change_window_id = window.id
@@ -2660,8 +3485,16 @@ def _apply_password_change_window(db: Session, window: PasswordChangeWindow):
 @router.get("/password-control/stats", response_model=PasswordControlStatsOut)
 def get_password_control_stats(db: Session = Depends(get_db)):
     """Returns statistics for accounts requiring password change and active windows."""
-    st_count = db.query(User).filter(User.role == UserRole.STUDENT, User.force_password_change == True).count()
-    fac_count = db.query(User).filter(User.role == UserRole.FACULTY, User.force_password_change == True).count()
+    st_count = db.query(User).filter(
+        User.role == UserRole.STUDENT,
+        User.force_password_change == True,
+        User.is_deleted == False,
+    ).count()
+    fac_count = db.query(User).filter(
+        User.role == UserRole.FACULTY,
+        User.force_password_change == True,
+        User.is_deleted == False,
+    ).count()
     active_win = db.query(PasswordChangeWindow).filter(PasswordChangeWindow.is_active == True).count()
     total_win = db.query(PasswordChangeWindow).count()
 
@@ -2835,6 +3668,13 @@ def start_support_session(
     """
     # 1. Admin re-authentication
     if not verify_password(data.admin_password, current_user.hashed_password):
+        _add_audit(
+            db,
+            current_user.id,
+            "SECURITY_FAILED_SUPPORT_REAUTH",
+            f"Failed admin password confirmation attempt for support target: {data.target_student_id or data.target_faculty_id or data.target_user_id}"
+        )
+        db.commit()
         raise HTTPException(
             status_code=400,
             detail="Admin re-authentication failed: incorrect admin password."
@@ -2883,9 +3723,20 @@ def start_support_session(
     if not target_user.is_active:
         raise HTTPException(status_code=400, detail="Cannot start support session for a disabled account.")
 
+    # Prevent duplicate active sessions: deactivate any previous active sessions for this admin
+    now = datetime.now(timezone.utc)
+    prev_sessions = db.query(AdminSupportSession).filter(
+        AdminSupportSession.admin_user_id == current_user.id,
+        AdminSupportSession.is_active == True
+    ).all()
+    for prev in prev_sessions:
+        prev.is_active = False
+        prev.ended_at = now
+        _add_audit(db, current_user.id, "SUPERSEDED_ADMIN_SUPPORT", f"Previous support session {prev.session_id} superseded by new session")
+
     # 4. Session generation (15 minutes default)
     session_uid = f"supp_{uuid.uuid4().hex}"
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=data.duration_minutes or 15)
+    expires_at = now + timedelta(minutes=data.duration_minutes or 15)
 
     support_sess = AdminSupportSession(
         session_id=session_uid,
@@ -2894,6 +3745,7 @@ def start_support_session(
         target_role=target_user.role.value,
         read_only=data.read_only,
         reason=data.reason,
+        created_at=now,
         expires_at=expires_at,
         is_active=True
     )
@@ -2904,12 +3756,14 @@ def start_support_session(
         db,
         current_user.id,
         "START_ADMIN_SUPPORT",
-        f"Admin started support session for {target_name} ({target_user.role.value}, User ID {target_user.id}). Reason: {data.reason or 'N/A'}"
+        f"Admin started support session {session_uid} for {target_name} ({target_user.role.value}, User ID {target_user.id}, Roll/ID: {target_identifier}). Reason: {data.reason or 'N/A'}"
     )
     db.commit()
     db.refresh(support_sess)
 
-    secs = max(0, int((expires_at - datetime.now(timezone.utc)).total_seconds()))
+    created_at_utc = normalize_utc_datetime(support_sess.created_at)
+    expires_at_utc = normalize_utc_datetime(support_sess.expires_at)
+    secs = max(0, int((expires_at_utc - datetime.now(timezone.utc)).total_seconds()))
 
     return SupportSessionOut(
         session_id=support_sess.session_id,
@@ -2920,8 +3774,8 @@ def start_support_session(
         target_identifier=target_identifier,
         read_only=support_sess.read_only,
         reason=support_sess.reason,
-        created_at=support_sess.created_at,
-        expires_at=support_sess.expires_at,
+        created_at=created_at_utc,
+        expires_at=expires_at_utc,
         is_active=support_sess.is_active,
         seconds_remaining=secs
     )
@@ -2982,6 +3836,9 @@ def get_support_session(
 
     secs = max(0, int((sess_exp - now).total_seconds())) if (sess_exp and not is_expired) else 0
 
+    created_at_utc = normalize_utc_datetime(sess.created_at)
+    expires_at_utc = normalize_utc_datetime(sess.expires_at)
+
     return SupportSessionOut(
         session_id=sess.session_id,
         admin_user_id=sess.admin_user_id,
@@ -2991,8 +3848,8 @@ def get_support_session(
         target_identifier=target_identifier,
         read_only=sess.read_only,
         reason=sess.reason,
-        created_at=sess.created_at,
-        expires_at=sess.expires_at,
+        created_at=created_at_utc,
+        expires_at=expires_at_utc,
         is_active=sess.is_active and not is_expired,
         seconds_remaining=secs
     )
@@ -3014,6 +3871,11 @@ def inspect_support_target(
     now = datetime.now(timezone.utc)
     sess_exp = normalize_utc_datetime(sess.expires_at)
     if not sess.is_active or (sess_exp and now > sess_exp):
+        if sess.is_active and sess_exp and now > sess_exp:
+            sess.is_active = False
+            sess.ended_at = now
+            _add_audit(db, current_user.id, "EXPIRE_ADMIN_SUPPORT", f"Support session {session_id} expired during inspection attempt")
+            db.commit()
         raise HTTPException(status_code=400, detail="Support session is expired or inactive")
 
     target_user = db.query(User).filter(User.id == sess.target_user_id).first()
@@ -3035,6 +3897,12 @@ def inspect_support_target(
                     "faculty": sl.assignment.faculty.full_name if sl.assignment and sl.assignment.faculty else "Pending"
                 })
 
+        engine = AttendancePolicyEngine(db)
+        att_summary = engine.calculate_student_attendance(st.id)
+        total_att = att_summary["total"]
+        present_att = att_summary["present"]
+        att_pct = att_summary["percentage"]
+
         return {
             "role": "STUDENT",
             "student_id": st.id,
@@ -3043,6 +3911,11 @@ def inspect_support_target(
             "class_name": class_name,
             "email": st.email,
             "phone": st.phone,
+            "attendance": {
+                "total": total_att,
+                "present": present_att,
+                "percentage": att_pct
+            },
             "timetable_count": len(timetable),
             "timetable": timetable,
             "is_active": st.is_active,
@@ -3102,7 +3975,18 @@ def perform_support_action(
     now = datetime.now(timezone.utc)
     sess_exp = normalize_utc_datetime(sess.expires_at)
     if not sess.is_active or (sess_exp and now > sess_exp):
+        if sess.is_active and sess_exp and now > sess_exp:
+            sess.is_active = False
+            sess.ended_at = now
+            _add_audit(db, current_user.id, "EXPIRE_ADMIN_SUPPORT", f"Support session {session_id} expired during inspection attempt")
+            db.commit()
         raise HTTPException(status_code=400, detail="Support session is expired or inactive")
+
+    if sess.read_only:
+        raise HTTPException(
+            status_code=403,
+            detail="Read-only support session: modifications and write operations are strictly prohibited."
+        )
 
     if not data.reason or len(data.reason.strip()) < 3:
         raise HTTPException(status_code=400, detail="A valid reason must be provided for support mode modifications.")
@@ -3128,7 +4012,7 @@ def list_admin_users(
     is_active: Optional[bool] = None,
     db: Session = Depends(get_db)
 ):
-    query = db.query(User)
+    query = db.query(User).filter(User.is_deleted == False)
     if search:
         s = f"%{search.strip()}%"
         query = query.filter((User.username.ilike(s)) | (User.email.ilike(s)) | (User.login_identifier.ilike(s)))
@@ -3218,9 +4102,22 @@ def update_admin_user(
             raise HTTPException(status_code=400, detail=f"Invalid role '{data.role}'")
 
     if data.is_active is not None and data.is_active != u.is_active:
-        u.is_active = data.is_active
         if not data.is_active:
+            if u.id == current_user.id:
+                raise HTTPException(status_code=400, detail="Cannot deactivate your own administrative account.")
+            if u.role == UserRole.ADMIN:
+                active_admins = db.query(User).filter(User.role == UserRole.ADMIN, User.is_active == True, User.id != u.id).count()
+                if active_admins == 0:
+                    raise HTTPException(status_code=400, detail="Cannot deactivate the last remaining active Administrator account.")
             u.session_token = "REVOKED"
+            db.query(DeviceToken).filter(DeviceToken.user_id == u.id).delete(synchronize_session=False)
+            if u.student_profile:
+                u.student_profile.is_active = False
+        else:
+            u.session_token = None
+            if u.student_profile:
+                u.student_profile.is_active = True
+        u.is_active = data.is_active
         changes.append(f"is_active -> {data.is_active}")
 
     if data.force_password_change is not None and data.force_password_change != u.force_password_change:
@@ -3232,13 +4129,18 @@ def update_admin_user(
         u.failed_login_attempts = 0
         changes.append("unlocked")
 
-    if data.new_password:
-        u.hashed_password = get_password_hash(data.new_password)
-        u.session_token = "REVOKED"
-        u.failed_login_attempts = 0
-        u.locked_until = None
-        u.password_changed_at = datetime.now(timezone.utc)
-        changes.append("password_reset")
+    new_pw = (data.new_password or "").strip()
+    if new_pw and new_pw not in ["null", "undefined"]:
+        # Safe credential preservation: NEVER modify HOD or PRINCIPAL passwords via generic user update
+        if u.role in [UserRole.PRINCIPAL, UserRole.HOD]:
+            pass
+        else:
+            u.hashed_password = get_password_hash(new_pw)
+            u.session_token = "REVOKED"
+            u.failed_login_attempts = 0
+            u.locked_until = None
+            u.password_changed_at = datetime.now(timezone.utc)
+            changes.append("password_reset")
 
     _add_audit(db, current_user.id, "USER_UPDATED",
                f"Updated user #{u.id} ({u.username}): {', '.join(changes) if changes else 'no changes'}",
@@ -3290,10 +4192,19 @@ def admin_reset_user_password(
     _add_audit(db, current_user.id, "USER_PASSWORD_RESET", f"Reset password for user #{u.id} ({u.username})", target=u.username)
     db.commit()
 
+    resolved_full_name = (
+        (u.student_profile.full_name if getattr(u, "student_profile", None) else None)
+        or (u.faculty_profile.full_name if getattr(u, "faculty_profile", None) else None)
+        or u.username
+    )
     return PasswordResetResponse(
         message=f"Password reset for user {u.username} successfully",
         temporary_password=temp_pw,
-        force_password_change=force_pw
+        force_password_change=force_pw,
+        user_id=u.id,
+        username=u.username,
+        login_identifier=u.login_identifier or u.username,
+        full_name=resolved_full_name
     )
 
 
@@ -3308,15 +4219,23 @@ def admin_toggle_user_active(
         raise HTTPException(status_code=404, detail="User not found")
 
     if u.id == current_user.id:
-        raise HTTPException(status_code=400, detail="Cannot deactivate your own admin account")
+        raise HTTPException(status_code=400, detail="Cannot deactivate your own administrative account.")
+
+    if u.role == UserRole.ADMIN and u.is_active:
+        active_admins = db.query(User).filter(User.role == UserRole.ADMIN, User.is_active == True, User.id != u.id).count()
+        if active_admins == 0:
+            raise HTTPException(status_code=400, detail="Cannot deactivate the last remaining active Administrator account.")
 
     u.is_active = not u.is_active
     if not u.is_active:
         u.session_token = "REVOKED"
-
-    # Sync linked student or faculty if any
-    if u.student_profile:
-        u.student_profile.is_active = u.is_active
+        db.query(DeviceToken).filter(DeviceToken.user_id == u.id).delete(synchronize_session=False)
+        if u.student_profile:
+            u.student_profile.is_active = False
+    else:
+        u.session_token = None
+        if u.student_profile:
+            u.student_profile.is_active = True
 
     action = "ENABLE_USER" if u.is_active else "DISABLE_USER"
     _add_audit(db, current_user.id, action, f"User #{u.id} ({u.username}) active status set to {u.is_active}", target=u.username)
@@ -3327,3 +4246,78 @@ def admin_toggle_user_active(
         "user_id": u.id,
         "is_active": u.is_active
     }
+
+
+@router.post("/users/{user_id}/deactivate")
+def admin_deactivate_user(
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if u.id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot deactivate your own administrative account.")
+
+    if u.role == UserRole.ADMIN and u.is_active:
+        active_admins = db.query(User).filter(User.role == UserRole.ADMIN, User.is_active == True, User.id != u.id).count()
+        if active_admins == 0:
+            raise HTTPException(status_code=400, detail="Cannot deactivate the last remaining active Administrator account.")
+
+    u.is_active = False
+    u.session_token = "REVOKED"
+    db.query(DeviceToken).filter(DeviceToken.user_id == u.id).delete(synchronize_session=False)
+    if u.student_profile:
+        u.student_profile.is_active = False
+
+    _add_audit(db, current_user.id, "DISABLE_USER", f"User #{u.id} ({u.username}) deactivated", target=u.username)
+    db.commit()
+    return {"message": f"User {u.username} disabled successfully", "user_id": u.id, "is_active": False}
+
+
+@router.post("/users/{user_id}/enable")
+def admin_enable_user(
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    u.is_active = True
+    u.session_token = None
+    if u.student_profile:
+        u.student_profile.is_active = True
+
+    _add_audit(db, current_user.id, "ENABLE_USER", f"User #{u.id} ({u.username}) enabled", target=u.username)
+    db.commit()
+    return {"message": f"User {u.username} enabled successfully", "user_id": u.id, "is_active": True}
+
+
+@router.get("/users/{user_id}/deletion-check")
+def check_user_deletion(
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return get_user_deletion_diagnostics(db, user, current_user)
+
+
+@router.delete("/users/{user_id}")
+def delete_admin_user(
+    user_id: int,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return safe_delete_user_account(db, user, current_user)

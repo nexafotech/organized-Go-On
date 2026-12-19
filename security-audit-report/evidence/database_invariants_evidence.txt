@@ -1,0 +1,10 @@
+=== DATABASE GROUND TRUTH & INTEGRITY VERIFICATION ===
+PRAGMA integrity_check: ok
+PRAGMA foreign_key_check violations: 213
+Total Students: 119
+Class 1 Students: 0
+Class 2 Students: 0
+Total Faculty: 8
+Total Class Sections: 2
+Total Periods: 7
+Total Timetable Entries: 84

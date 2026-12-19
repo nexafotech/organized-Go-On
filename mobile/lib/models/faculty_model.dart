@@ -15,6 +15,11 @@ class FacultyScheduleItem {
   final String? facultyName;
   final String? roomNo;
   final String? type;
+  final bool isSubstituteDuty;
+  final String? originalFacultyName;
+  final String? substituteFacultyName;
+  final bool isSubstitutedOut;
+  final int? substitutionId;
 
   FacultyScheduleItem({
     required this.id,
@@ -31,6 +36,11 @@ class FacultyScheduleItem {
     this.facultyName,
     this.roomNo,
     this.type,
+    this.isSubstituteDuty = false,
+    this.originalFacultyName,
+    this.substituteFacultyName,
+    this.isSubstitutedOut = false,
+    this.substitutionId,
   });
 
   TimetableItemModel toTimetableItemModel() {
@@ -45,6 +55,9 @@ class FacultyScheduleItem {
       facultyName: facultyName,
       roomNo: roomNo,
       type: type,
+      isSubstituted: isSubstituteDuty,
+      originalFacultyName: originalFacultyName,
+      substituteFacultyName: substituteFacultyName,
     );
   }
 
@@ -64,6 +77,11 @@ class FacultyScheduleItem {
       facultyName: json['faculty_name'] as String?,
       roomNo: json['room_no'] as String? ?? json['room'] as String?,
       type: json['type'] as String?,
+      isSubstituteDuty: json['is_substitute_duty'] as bool? ?? false,
+      originalFacultyName: json['original_faculty_name'] as String?,
+      substituteFacultyName: json['substitute_faculty_name'] as String?,
+      isSubstitutedOut: json['is_substituted_out'] as bool? ?? false,
+      substitutionId: json['substitution_id'] as int?,
     );
   }
 }
@@ -82,6 +100,14 @@ class ActiveClassSlot {
   final String className;
   final int classId;
   final int subjectId;
+  final String? facultyName;
+  final String? roomNo;
+  final bool isSubstituteDuty;
+  final String? originalFacultyName;
+  final String? substituteFacultyName;
+  final int? substitutionId;
+  final int? sessionId;
+  final String? sessionStatus;
 
   ActiveClassSlot({
     required this.timetableEntryId,
@@ -97,6 +123,14 @@ class ActiveClassSlot {
     required this.className,
     required this.classId,
     required this.subjectId,
+    this.facultyName,
+    this.roomNo,
+    this.isSubstituteDuty = false,
+    this.originalFacultyName,
+    this.substituteFacultyName,
+    this.substitutionId,
+    this.sessionId,
+    this.sessionStatus,
   });
 
   factory ActiveClassSlot.fromJson(Map<String, dynamic> json) {
@@ -114,6 +148,14 @@ class ActiveClassSlot {
       className: json['class_name'] as String? ?? '',
       classId: json['class_id'] as int? ?? 0,
       subjectId: json['subject_id'] as int? ?? 0,
+      facultyName: json['faculty_name'] as String?,
+      roomNo: json['room_no'] as String? ?? json['room'] as String?,
+      isSubstituteDuty: json['is_substitute_duty'] as bool? ?? false,
+      originalFacultyName: json['original_faculty_name'] as String?,
+      substituteFacultyName: json['substitute_faculty_name'] as String?,
+      substitutionId: json['substitution_id'] as int?,
+      sessionId: json['session_id'] as int?,
+      sessionStatus: json['session_status'] as String?,
     );
   }
 }

@@ -1,4 +1,5 @@
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -245,7 +246,7 @@ def test_admin_crud_workflow_on_class2(client, auth_headers, db_session):
     # 4. Duplicate prevention test: attempting to add duplicate slot on Monday P1
     dup_attempt = client.post("/api/v1/admin/timetable", json=create_payload, headers=admin_h)
     assert dup_attempt.status_code == 400
-    assert "already occupied" in dup_attempt.json()["detail"].lower()
+    assert "already occupied" in dup_attempt.json()["detail"].lower() or "already has a scheduled class" in dup_attempt.json()["detail"].lower()
 
 
 # ----------------------------------------------------

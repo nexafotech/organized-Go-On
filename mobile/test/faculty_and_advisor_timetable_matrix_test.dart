@@ -36,7 +36,8 @@ class MockAuthServiceForMatrix extends ChangeNotifier implements AuthService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockFacultyServiceForMatrix extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForMatrix extends ChangeNotifier
+    implements FacultyService {
   final List<FacultyScheduleItem> _schedule;
   final List<FacultyScheduleItem> _classAdvisorSchedule;
   final String? _classAdvisorClassName;
@@ -93,7 +94,8 @@ class MockFacultyServiceForMatrix extends ChangeNotifier implements FacultyServi
   @override
   Future<void> fetchClassAdvisorTimetable() async {}
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return _advisorAvailable ??
         ClassAdvisorAvailablePeriodsResponse(
           isClassAdvisor: _isClassAdvisor,
@@ -108,8 +110,10 @@ class MockFacultyServiceForMatrix extends ChangeNotifier implements FacultyServi
           lunchBreak: LunchBreakInfo(),
         );
   }
+
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     return _advisorPast ??
         ClassAdvisorPeriodsForDateResponse(
           isClassAdvisor: _isClassAdvisor,
@@ -121,6 +125,7 @@ class MockFacultyServiceForMatrix extends ChangeNotifier implements FacultyServi
           lunchBreak: LunchBreakInfo(),
         );
   }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -220,7 +225,8 @@ void main() {
   );
 
   group('WeeklyMatrixTimetableView Component Tests', () {
-    testWidgets('Renders complete weekly matrix with all 7 days, time rail, break dividers, and pastel cards',
+    testWidgets(
+        'Renders complete weekly matrix with all 7 days, time rail, break dividers, and pastel cards',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -229,7 +235,8 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final items = sampleClassSchedule.map((i) => i.toTimetableItemModel()).toList();
+      final items =
+          sampleClassSchedule.map((i) => i.toTimetableItemModel()).toList();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -295,7 +302,8 @@ void main() {
   });
 
   group('Faculty Dashboard Timetable Matrix & Class Advisor Scope Tests', () {
-    testWidgets('Faculty Timetable tab allows toggling view mode and switching between faculty and advised class timetable',
+    testWidgets(
+        'Faculty Timetable tab allows toggling view mode and switching between faculty and advised class timetable',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(393, 851);
       tester.view.devicePixelRatio = 1.0;
@@ -364,7 +372,8 @@ void main() {
   });
 
   group('Faculty Class Advisor Portal Timetable Tab Tests', () {
-    testWidgets('Class Advisor Screen contains CLASS SCHEDULE tab rendering the weekly matrix view',
+    testWidgets(
+        'Class Advisor Screen contains CLASS SCHEDULE tab rendering the weekly matrix view',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 1.0;
@@ -422,7 +431,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Samsung Galaxy S24 (393 x 851 dp) in Dark Theme renders cleanly without overflow',
+    testWidgets(
+        'Samsung Galaxy S24 (393 x 851 dp) in Dark Theme renders cleanly without overflow',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(393, 851);
       tester.view.devicePixelRatio = 1.0;

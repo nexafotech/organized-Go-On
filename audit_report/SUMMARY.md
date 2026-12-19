@@ -1,0 +1,22 @@
+# GO-ON Pass 15 Final Audit & Clean Release Summary (`v2.3.1-rc2`)
+
+- **Verdict:** **`NOT READY FOR PRODUCTION`** (all code-side work, deterministic PostgreSQL pagination fixes, PostgreSQL per-module test isolation, and clean release candidate `release/v2.3.1-clean` / tag `v2.3.1-rc2` are complete — only the **`3` P0 owner cloud/console actions `SEC-001..003`**, owner-supplied Android keystore, staging deploy, and pilots remain).
+- **Defects (`28` total — exact match to `DEFECTS.md`):** **`25` Fixed & Verified**, **`3` P0 awaiting owner cloud/console actions (`SEC-001..003`)**.
+- **Pass 15 Final Code Fixes (`audit/fix-v2.2.21` `bc734ee` + `d51cf4e` → `release/v2.3.1-clean` `728eb75`, local annotated tag `v2.3.1-rc2`):**
+  - **Deterministic Pagination `ORDER BY` (6 SQLAlchemy queries fixed):**
+    - `app/api/admin.py` — `GET /api/v1/admin/faculty` (`Faculty.id.asc()`), `GET /api/v1/admin/students` (`Student.id.asc()`).
+    - `app/api/admin_settings.py` — `GET /api/v1/admin/audit` (`AuditLog.timestamp.desc(), AuditLog.id.desc()`).
+    - `app/api/hod.py` — HOD activity audit logs (`AuditLog.timestamp.desc(), AuditLog.id.desc()`).
+    - `app/api/notifications.py` — `GET /api/v1/admin/notifications/logs` (`NotificationLog.created_at.desc(), NotificationLog.id.desc()`).
+    - `app/services/notification_service.py` — `get_user_notification_history` (added `NotificationLog.id.desc()` tiebreaker).
+  - **Regression Tests:** [test_pagination_deterministic_order.py](file:///E:/originalam/tests/test_pagination_deterministic_order.py) (MVCC row-update test + tied-timestamp zero-dupe/zero-gap test) and self-seeded `ClassSession` in [test_attendance_calculation_and_notifications.py](file:///E:/originalam/tests/test_attendance_calculation_and_notifications.py).
+  - **PostgreSQL Test Isolation:** Added opt-in `_reset_postgres_synthetic_database()` (`GOON_PYTEST_RESET_PG=1` -> `TRUNCATE ... RESTART IDENTITY CASCADE` + re-seed between modules) in [conftest.py](file:///E:/originalam/tests/conftest.py).
+  - **Code Parity:** `git diff release/v2.3.1-clean audit/fix-v2.2.21 -- . ':!audit_report/'` → **empty (100% identical)**.
+- **Full Verification on `release/v2.3.1-clean` (`728eb75`, tag `v2.3.1-rc2`):**
+  - **`flutter analyze`:** **`No issues found!`** (`88.9s`).
+  - **`flutter test`:** **`616` passed, `0` failed** (`1m 04s`).
+  - **SQLite non-institutional pytest (single full run):** **`513 passed, 3 skipped, 16 xfailed, 2 xpassed, 53 subtests passed`** (`1m 45s`; only 2 failures are the live-server tests expecting `GOON_TEST_BASE_URL` on port `8000`).
+  - **PostgreSQL 16.2 non-institutional pytest (single full run, `GOON_PYTEST_RESET_PG=1`):** **`513 passed, 3 skipped, 16 xfailed, 2 xpassed, 53 subtests passed`** (`3m 10s`; exact same 2 port-8000 live-server tests — **zero unexplained failures, 1-to-1 parity with SQLite**).
+  - **`scripts/smoke_test.py --write` (SQLite `127.0.0.1:18233`):** **`25/25` passed, `0` failed** (`RC=0`).
+  - **`scripts/smoke_test.py --write` (PostgreSQL 16.2 `127.0.0.1:18234`):** **`25/25` passed, `0` failed** (`RC=0`).
+- **Archive & Safety:** All PDFs (`3`: Master PDF `19p`, `OWNER_SUMMARY.pdf` `2p`, `REPORT.pdf`) + `232` evidence files verified in `E:\originalam_audit_archive\` (no PDFs modified in Pass 15). `E:\originalam\attendance_system.db` unchanged (`13,889,536` bytes, `2026-12-17 14:54:39 UTC`). Nothing pushed, deployed, published, rotated, or deleted.

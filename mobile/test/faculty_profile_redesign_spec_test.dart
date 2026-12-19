@@ -94,7 +94,9 @@ void main() {
   }
 
   group('Faculty Profile Redesign & Viewport Consistency Tests', () {
-    testWidgets('1. Verifies profile card hierarchy, elevated header, and details on mobile (390x844)', (tester) async {
+    testWidgets(
+        '1. Verifies profile card hierarchy, elevated header, and details on mobile (390x844)',
+        (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -102,11 +104,13 @@ void main() {
       final auth = MockAuthForRedesignTest(user: sampleFaculty);
       final theme = ThemeService();
 
-      await tester.pumpWidget(createTestWidget(auth: auth, themeService: theme));
+      await tester
+          .pumpWidget(createTestWidget(auth: auth, themeService: theme));
       await tester.pumpAndSettle();
 
       // Elevated Header Card
-      expect(find.text('Showmiya S'), findsNWidgets(2)); // Header + Account Details
+      expect(find.text('Showmiya S'),
+          findsNWidgets(2)); // Header + Account Details
       expect(find.text('Identifier: fac02'), findsOneWidget);
       expect(find.text('Active Faculty Member'), findsOneWidget);
       expect(find.text('Edit Profile'), findsOneWidget);
@@ -125,10 +129,12 @@ void main() {
       expect(find.text('showmiya@institution.edu'), findsOneWidget);
       expect(find.text('+91 94433 22110'), findsOneWidget);
       expect(find.text('Computer Science and Engineering'), findsOneWidget);
-      expect(find.text('Class Advisor (II Year CSE - Section B)'), findsOneWidget);
+      expect(
+          find.text('Class Advisor (II Year CSE - Section B)'), findsOneWidget);
 
       // Scroll to bottom
-      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -600));
+      await tester.drag(
+          find.byType(SingleChildScrollView), const Offset(0, -600));
       await tester.pumpAndSettle();
 
       // Session Information Card
@@ -148,7 +154,8 @@ void main() {
       expect(find.text('Sign Out'), findsOneWidget);
     });
 
-    testWidgets('2. Verifies Dark Mode theme switching and colors', (tester) async {
+    testWidgets('2. Verifies Dark Mode theme switching and colors',
+        (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -156,7 +163,8 @@ void main() {
       final auth = MockAuthForRedesignTest(user: sampleFaculty);
       final theme = ThemeService(initialThemeMode: ThemeMode.dark);
 
-      await tester.pumpWidget(createTestWidget(auth: auth, themeService: theme));
+      await tester
+          .pumpWidget(createTestWidget(auth: auth, themeService: theme));
       await tester.pumpAndSettle();
 
       expect(find.text('Showmiya S'), findsNWidgets(2));
@@ -173,7 +181,9 @@ void main() {
       expect(theme.themeMode, ThemeMode.light);
     });
 
-    testWidgets('3. Responsive constraint (maxWidth: 720.0) on Desktop (1680x900)', (tester) async {
+    testWidgets(
+        '3. Responsive constraint (maxWidth: 720.0) on Desktop (1680x900)',
+        (tester) async {
       tester.view.physicalSize = const Size(1680, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -181,12 +191,14 @@ void main() {
       final auth = MockAuthForRedesignTest(user: sampleFaculty);
       final theme = ThemeService();
 
-      await tester.pumpWidget(createTestWidget(auth: auth, themeService: theme));
+      await tester
+          .pumpWidget(createTestWidget(auth: auth, themeService: theme));
       await tester.pumpAndSettle();
 
       // Verify ConstrainedBox constraints
       final constrainedBoxFinder = find.byWidgetPredicate(
-        (widget) => widget is ConstrainedBox && widget.constraints.maxWidth == 720.0,
+        (widget) =>
+            widget is ConstrainedBox && widget.constraints.maxWidth == 720.0,
       );
       expect(constrainedBoxFinder, findsOneWidget);
 
@@ -205,7 +217,9 @@ void main() {
     };
 
     for (final entry in testViewports.entries) {
-      testWidgets('4. Multi-viewport validation across ${entry.key} (${entry.value.width.toInt()}x${entry.value.height.toInt()})', (tester) async {
+      testWidgets(
+          '4. Multi-viewport validation across ${entry.key} (${entry.value.width.toInt()}x${entry.value.height.toInt()})',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
@@ -213,12 +227,77 @@ void main() {
         final auth = MockAuthForRedesignTest(user: sampleFaculty);
         final theme = ThemeService();
 
-        await tester.pumpWidget(createTestWidget(auth: auth, themeService: theme));
+        await tester
+            .pumpWidget(createTestWidget(auth: auth, themeService: theme));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
         expect(find.text('Showmiya S'), findsWidgets);
       });
     }
+
+    testWidgets(
+        '5. Verifies avatar centering, action row vertical alignment on wide screens & responsive wrap on mobile',
+        (tester) async {
+      final auth = MockAuthForRedesignTest(user: sampleFaculty);
+      final theme = ThemeService();
+
+      // Case A: Wide screen (768x1024 Tablet) - sufficient space for single row
+      tester.view.physicalSize = const Size(768, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester
+          .pumpWidget(createTestWidget(auth: auth, themeService: theme));
+      await tester.pumpAndSettle();
+
+      final statusBadgeTextWide = find.text('Active Faculty Member');
+      final editProfileTextWide = find.text('Edit Profile');
+
+      expect(statusBadgeTextWide, findsOneWidget);
+      expect(editProfileTextWide, findsOneWidget);
+
+      final statusBadgePosWide = tester.getCenter(statusBadgeTextWide);
+      final editProfilePosWide = tester.getCenter(editProfileTextWide);
+
+      // On wide screens with sufficient space, both pills sit on the exact same row
+      expect((statusBadgePosWide.dy - editProfilePosWide.dy).abs(), lessThan(2.0));
+
+      // Verify Account Details card matches Profile Header width
+      final headerCardBox = tester.renderObject<RenderBox>(find.byType(GlassCard).at(0));
+      final accountDetailsBox = tester.renderObject<RenderBox>(find.byType(GlassCard).at(1));
+      expect(headerCardBox.size.width, equals(accountDetailsBox.size.width));
+
+      // Case B: Mobile screen (390x844) - wraps cleanly into separate rows without overflow
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+
+      final statusBadgePosMobile = tester.getCenter(find.text('Active Faculty Member'));
+      final editProfilePosMobile = tester.getCenter(find.text('Edit Profile'));
+
+      expect(tester.takeException(), isNull);
+      expect((statusBadgePosMobile.dy - editProfilePosMobile.dy).abs(), equals(40.0));
+    });
+
+    testWidgets(
+        '6. Ultra-compact mobile viewport (320x568) handles wrap and profile without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final auth = MockAuthForRedesignTest(user: sampleFaculty);
+      final theme = ThemeService();
+
+      await tester
+          .pumpWidget(createTestWidget(auth: auth, themeService: theme));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Showmiya S'), findsWidgets);
+      expect(find.text('Active Faculty Member'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Account Details'), findsOneWidget);
+    });
   });
 }

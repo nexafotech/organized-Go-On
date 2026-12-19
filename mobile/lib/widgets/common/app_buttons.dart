@@ -35,7 +35,8 @@ class PrimaryButton extends StatefulWidget {
   State<PrimaryButton> createState() => _PrimaryButtonState();
 }
 
-class _PrimaryButtonState extends State<PrimaryButton> with SingleTickerProviderStateMixin {
+class _PrimaryButtonState extends State<PrimaryButton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
 
@@ -66,13 +67,15 @@ class _PrimaryButtonState extends State<PrimaryButton> with SingleTickerProvider
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (_controller.status == AnimationStatus.forward || _controller.status == AnimationStatus.completed) {
+    if (_controller.status == AnimationStatus.forward ||
+        _controller.status == AnimationStatus.completed) {
       _controller.reverse();
     }
   }
 
   void _onTapCancel() {
-    if (_controller.status == AnimationStatus.forward || _controller.status == AnimationStatus.completed) {
+    if (_controller.status == AnimationStatus.forward ||
+        _controller.status == AnimationStatus.completed) {
       _controller.reverse();
     }
   }
@@ -104,11 +107,15 @@ class _PrimaryButtonState extends State<PrimaryButton> with SingleTickerProvider
             Icon(widget.icon, size: AppIconSize.chip, color: fg),
             const SizedBox(width: AppSpacing.sm),
           ],
-          Text(
-            widget.text,
-            style: typography.labelLarge.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              widget.text,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: typography.labelLarge.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -133,7 +140,9 @@ class _PrimaryButtonState extends State<PrimaryButton> with SingleTickerProvider
               boxShadow: isEnabled
                   ? [
                       BoxShadow(
-                        color: colors.isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0x1F2B1A13),
+                        color: colors.isDark
+                            ? Colors.black.withValues(alpha: 0.35)
+                            : const Color(0x1F2B1A13),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -155,13 +164,20 @@ class _PrimaryButtonState extends State<PrimaryButton> with SingleTickerProvider
                 disabledBackgroundColor: bg.withValues(alpha: 0.35),
                 disabledForegroundColor: fg.withValues(alpha: 0.5),
                 elevation: 0,
-                minimumSize: Size(widget.width ?? (widget.isFullWidth ? double.infinity : AppSize.minTouchTarget), widget.height),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                minimumSize: Size(
+                    widget.width ??
+                        (widget.isFullWidth
+                            ? double.infinity
+                            : AppSize.minTouchTarget),
+                    widget.height),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
                     color: isEnabled
-                        ? (colors.isDark ? Colors.white.withValues(alpha: 0.35) : Colors.transparent)
+                        ? (colors.isDark
+                            ? Colors.white.withValues(alpha: 0.35)
+                            : Colors.transparent)
                         : Colors.transparent,
                     width: 1.1,
                   ),
@@ -228,8 +244,13 @@ class SecondaryButton extends StatelessWidget {
             backgroundColor: colors.glassSurfaceSubtle,
             foregroundColor: textCol,
             disabledForegroundColor: textCol.withValues(alpha: 0.4),
-            minimumSize: Size(width ?? (isFullWidth ? double.infinity : AppSize.minTouchTarget), height),
-            side: BorderSide(color: isEnabled ? border : border.withValues(alpha: 0.3), width: 1.1),
+            minimumSize: Size(
+                width ??
+                    (isFullWidth ? double.infinity : AppSize.minTouchTarget),
+                height),
+            side: BorderSide(
+                color: isEnabled ? border : border.withValues(alpha: 0.3),
+                width: 1.1),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -315,7 +336,9 @@ class AppIconButton extends StatelessWidget {
       child: Icon(
         icon,
         size: iconSize,
-        color: isEnabled ? (color ?? colors.textPrimary) : colors.textMuted.withValues(alpha: 0.5),
+        color: isEnabled
+            ? (color ?? colors.textPrimary)
+            : colors.textMuted.withValues(alpha: 0.5),
       ),
     );
 

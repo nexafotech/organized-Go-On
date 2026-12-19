@@ -1,6 +1,7 @@
 import os
 import json
 import pytest
+pytestmark = pytest.mark.institutional
 from scripts.validate_class1_student_roster import (
     Class1RosterValidator,
     EXPECTED_TOTAL_STUDENTS,

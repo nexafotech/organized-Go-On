@@ -85,8 +85,10 @@ class AdminCustomNotificationCreate(BaseModel):
     @field_validator("audience")
     @classmethod
     def validate_audience(cls, v):
-        allowed = {"STUDENT", "FACULTY", "ALL"}
+        allowed = {"STUDENT", "FACULTY", "HOD", "PRINCIPAL", "ADMIN", "ALL"}
         v_upper = v.strip().upper()
+        if v_upper in ("SUPER_ADMIN", "SUPERADMIN"):
+            v_upper = "ADMIN"
         if v_upper not in allowed:
             raise ValueError(f"Audience must be one of {allowed}")
         return v_upper
@@ -137,6 +139,9 @@ class AdminCustomNotificationResponse(BaseModel):
 class NotificationLogOut(BaseModel):
     id: int
     user_id: int
+    recipient_name: Optional[str] = None
+    recipient_role: Optional[str] = None
+    recipient_identifier: Optional[str] = None
     notification_type: str
     channel_id: str
     title: str
@@ -214,3 +219,32 @@ class ScheduledNotificationOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class WebPushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class WebPushSubscribeIn(BaseModel):
+    endpoint: str = Field(..., min_length=10)
+    keys: WebPushKeys
+    user_agent: Optional[str] = None
+    platform: Optional[str] = "web"
+
+
+class WebPushUnsubscribeIn(BaseModel):
+    endpoint: str
+
+
+class WebPushStatusOut(BaseModel):
+    has_active_subscription: bool
+    active_count: int
+    vapid_public_key: str
+
+
+class WebPushTestIn(BaseModel):
+    title: Optional[str] = "Go-On Test Notification"
+    body: Optional[str] = "Web push notifications are active on this device!"
+    route: Optional[str] = "/"
+

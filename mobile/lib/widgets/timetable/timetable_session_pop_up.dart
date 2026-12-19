@@ -118,7 +118,9 @@ class TimetableSessionPopUp extends StatelessWidget {
   /// Formats faculty assignment.
   /// Returns 'Faculty not assigned' if name is null, empty, or 'null'.
   static String formatFacultyName(String? name) {
-    if (name == null || name.trim().isEmpty || name.trim().toLowerCase() == 'null') {
+    if (name == null ||
+        name.trim().isEmpty ||
+        name.trim().toLowerCase() == 'null') {
       return 'Faculty not assigned';
     }
     return name.trim();
@@ -205,7 +207,8 @@ class TimetableSessionPopUp extends StatelessWidget {
               color: colors.surface,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: colors.border.withValues(alpha: colors.isDark ? 0.4 : 0.8),
+                color:
+                    colors.border.withValues(alpha: colors.isDark ? 0.4 : 0.8),
                 width: 1.2,
               ),
             ),
@@ -250,7 +253,8 @@ class TimetableSessionPopUp extends StatelessWidget {
                 backgroundColor: colors.primary,
                 foregroundColor: colors.onPrimary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
                 elevation: 0,
               ),
               onPressed: () => Navigator.of(context).pop(),
@@ -283,7 +287,8 @@ class TimetableSessionPopUp extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: colors.isDark ? 0.22 : 0.08),
+            color:
+                colors.primary.withValues(alpha: colors.isDark ? 0.22 : 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(

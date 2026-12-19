@@ -36,7 +36,10 @@ class FacultyProfileScreen extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Text(
               'Confirm Sign Out',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary),
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary),
             ),
           ],
         ),
@@ -44,22 +47,26 @@ class FacultyProfileScreen extends StatelessWidget {
           'Are you sure you want to sign out of your faculty account?',
           style: TextStyle(fontSize: 14, color: colors.textSecondary),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        actionsPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
+            child:
+                Text('Cancel', style: TextStyle(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.error,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill)),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final authService = Provider.of<AuthService>(context, listen: false);
+              final authService =
+                  Provider.of<AuthService>(context, listen: false);
               await authService.logout();
               if (context.mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -95,12 +102,16 @@ class FacultyProfileScreen extends StatelessWidget {
                   color: colors.surfaceMuted,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.person_off_outlined, size: 48, color: colors.textMuted),
+                child: Icon(Icons.person_off_outlined,
+                    size: 48, color: colors.textMuted),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Faculty details unavailable',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -126,9 +137,10 @@ class FacultyProfileScreen extends StatelessWidget {
     }
 
     final isAdvisor = user.isClassAdvisor;
-    final employeeIdDisplay = (user.employeeId != null && user.employeeId!.isNotEmpty)
-        ? user.employeeId!
-        : user.username;
+    final employeeIdDisplay =
+        (user.employeeId != null && user.employeeId!.isNotEmpty)
+            ? user.employeeId!
+            : user.username;
 
     return Stack(
       children: [
@@ -142,7 +154,8 @@ class FacultyProfileScreen extends StatelessWidget {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -153,119 +166,184 @@ class FacultyProfileScreen extends StatelessWidget {
                     // 1. Redesigned Faculty Profile Header Card (Student Portal reference design)
                     GlassCard(
                       variant: GlassCardVariant.elevated,
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
                       child: Column(
                         children: [
-                          UserAvatarWidget(
-                            avatarId: user.avatarId,
-                            fallbackSeed: user.username.isNotEmpty ? user.username : user.fullName,
-                            radius: 46,
-                            borderWidth: 2.0,
-                            borderColor: colors.borderStrong.withValues(alpha: 0.4),
-                            showEditBadge: true,
-                            onEditTap: () {
-                              AvatarPickerSheet.show(
-                                context: context,
-                                currentAvatarId: user.avatarId ?? '',
-                                userSeed: user.username,
-                                onSave: (id) => authService.updateFacultyAvatar(id),
-                              );
-                            },
-                            onTap: () {
-                              AvatarPickerSheet.show(
-                                context: context,
-                                currentAvatarId: user.avatarId ?? '',
-                                userSeed: user.username,
-                                onSave: (id) => authService.updateFacultyAvatar(id),
-                              );
-                            },
+                          Center(
+                            child: UserAvatarWidget(
+                              avatarId: user.avatarId,
+                              fallbackSeed: user.username.isNotEmpty
+                                  ? user.username
+                                  : user.fullName,
+                              radius: 46,
+                              isFaculty: true,
+                              borderWidth: 2.0,
+                              borderColor:
+                                  colors.borderStrong.withValues(alpha: 0.4),
+                              showEditBadge: true,
+                              onEditTap: () {
+                                AvatarPickerSheet.show(
+                                  context: context,
+                                  currentAvatarId: user.avatarId ?? '',
+                                  userSeed: user.username,
+                                  isFaculty: true,
+                                  title: 'Choose Faculty Avatar',
+                                  subtitle:
+                                      'Select an illustrated character for your faculty profile',
+                                  onSave: (id) =>
+                                      authService.updateFacultyAvatar(id),
+                                );
+                              },
+                              onTap: () {
+                                AvatarPickerSheet.show(
+                                  context: context,
+                                  currentAvatarId: user.avatarId ?? '',
+                                  userSeed: user.username,
+                                  isFaculty: true,
+                                  title: 'Choose Faculty Avatar',
+                                  subtitle:
+                                      'Select an illustrated character for your faculty profile',
+                                  onSave: (id) =>
+                                      authService.updateFacultyAvatar(id),
+                                );
+                              },
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.md),
-                          Text(
-                            user.fullName.isNotEmpty ? user.fullName : user.username,
-                            textAlign: TextAlign.center,
-                            style: typography.titleLarge.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
-                              fontSize: 22,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm),
+                            child: Text(
+                              user.fullName.isNotEmpty
+                                  ? user.fullName
+                                  : user.username,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: typography.titleLarge.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
+                                fontSize: 22,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            'Identifier: ${user.username}',
-                            style: TextStyle(
-                              color: colors.textSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm),
+                            child: Text(
+                              'Identifier: ${user.username}',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: AppSpacing.md),
                           Wrap(
                             alignment: WrapAlignment.center,
                             crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
+                            spacing: 10,
+                            runSpacing: 8,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                height: 32,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10),
                                 decoration: BoxDecoration(
-                                  color: user.isActive ? colors.presentBg : colors.errorBg,
+                                  color: user.isActive
+                                      ? colors.presentBg
+                                      : colors.errorBg,
                                   borderRadius: AppRadius.pillBorder,
                                   border: Border.all(
-                                    color: user.isActive ? colors.present : colors.error,
+                                    color: user.isActive
+                                        ? colors.present
+                                        : colors.error,
                                     width: 1,
                                   ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Icon(
-                                      user.isActive ? Icons.check_circle : Icons.cancel,
+                                      user.isActive
+                                          ? Icons.check_circle
+                                          : Icons.cancel,
                                       size: 14,
-                                      color: user.isActive ? colors.present : colors.error,
+                                      color: user.isActive
+                                          ? colors.present
+                                          : colors.error,
                                     ),
                                     const SizedBox(width: 5),
                                     Flexible(
                                       child: Text(
-                                        user.isActive ? 'Active Faculty Member' : 'Account Disabled',
+                                        user.isActive
+                                            ? 'Active Faculty Member'
+                                            : 'Account Disabled',
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: user.isActive ? colors.present : colors.error,
+                                          color: user.isActive
+                                              ? colors.present
+                                              : colors.error,
                                           fontSize: 12,
-                                          fontWeight: FontWeight.bold,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              InkWell(
-                                onTap: () => FacultyEditProfileSheet.show(context: context, user: user),
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: colors.primary.withValues(alpha: 0.35),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.edit_rounded, size: 12, color: colors.primary),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Edit Profile',
-                                        style: TextStyle(
-                                          color: colors.primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                              Material(
+                                color: Colors.transparent,
+                                borderRadius: AppRadius.pillBorder,
+                                child: InkWell(
+                                  onTap: () => FacultyEditProfileSheet.show(
+                                      context: context, user: user),
+                                  borderRadius: AppRadius.pillBorder,
+                                  child: Container(
+                                    height: 32,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: colors.primary
+                                          .withValues(alpha: 0.10),
+                                      borderRadius: AppRadius.pillBorder,
+                                      border: Border.all(
+                                        color: colors.primary
+                                            .withValues(alpha: 0.35),
+                                        width: 1,
                                       ),
-                                    ],
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.edit_rounded,
+                                            size: 14, color: colors.primary),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            'Edit Profile',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: colors.primary,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -276,16 +354,22 @@ class FacultyProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.md),
 
+                    // Conditional Update Notification (Visible only when newer release is confirmed)
+                    const ProfileUpdateCard(),
+
                     // 2. Organized Institutional & Account Information Card
                     GlassCard(
                       variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                            padding: const EdgeInsets.fromLTRB(
+                                16.0, 8.0, 16.0, 8.0),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Expanded(
                                   child: Text(
@@ -297,25 +381,32 @@ class FacultyProfileScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                InkWell(
-                                  onTap: () => FacultyEditProfileSheet.show(context: context, user: user),
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.edit_outlined, size: 14, color: colors.primary),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Edit',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                            color: colors.primary,
+                                Material(
+                                  color: Colors.transparent,
+                                  borderRadius: AppRadius.pillBorder,
+                                  child: InkWell(
+                                    onTap: () => FacultyEditProfileSheet.show(
+                                        context: context, user: user),
+                                    borderRadius: AppRadius.pillBorder,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.edit_outlined,
+                                              size: 14, color: colors.primary),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Edit',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: colors.primary,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -323,26 +414,88 @@ class FacultyProfileScreen extends StatelessWidget {
                             ),
                           ),
                           Divider(height: 1, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Full Name', user.fullName.isNotEmpty ? user.fullName : user.username, Icons.badge_outlined),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Username / Employee ID', employeeIdDisplay, Icons.pin_outlined),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'College Email', user.email.isNotEmpty ? user.email : 'Not specified', Icons.email_outlined),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Contact Phone', (user.phone != null && user.phone!.trim().isNotEmpty) ? user.phone! : 'Not specified', Icons.phone_outlined),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Department', (user.department != null && user.department!.trim().isNotEmpty) ? user.department! : 'Not assigned', Icons.business_outlined),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Designation & Role', user.role, Icons.work_outline_rounded),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Full Name',
+                              user.fullName.isNotEmpty
+                                  ? user.fullName
+                                  : user.username,
+                              Icons.badge_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(context, 'Username / Employee ID',
+                              employeeIdDisplay, Icons.pin_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'College Email',
+                              user.email.isNotEmpty
+                                  ? user.email
+                                  : 'Not specified',
+                              Icons.email_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Contact Phone',
+                              (user.phone != null &&
+                                      user.phone!.trim().isNotEmpty)
+                                  ? user.phone!
+                                  : 'Not specified',
+                              Icons.phone_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Department',
+                              (user.department != null &&
+                                      user.department!.trim().isNotEmpty)
+                                  ? user.department!
+                                  : 'Not assigned',
+                              Icons.business_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(context, 'Designation & Role',
+                              user.role, Icons.work_outline_rounded),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
                           _buildInfoTile(
                             context,
                             'Class Advisor Assignment',
-                            isAdvisor ? 'Class Advisor (${user.advisedClassName ?? "Assigned Class"})' : 'Standard Faculty',
+                            isAdvisor
+                                ? 'Class Advisor (${user.advisedClassName ?? "Assigned Class"})'
+                                : 'Standard Faculty',
                             Icons.supervisor_account_outlined,
                           ),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Account Status', user.isActive ? 'Active' : 'Disabled', Icons.verified_user_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Account Status',
+                              user.isActive ? 'Active' : 'Disabled',
+                              Icons.verified_user_outlined),
                         ],
                       ),
                     ),
@@ -351,12 +504,14 @@ class FacultyProfileScreen extends StatelessWidget {
                     // 3. Session & Security Information Card
                     GlassCard(
                       variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                            padding: const EdgeInsets.fromLTRB(
+                                16.0, 8.0, 16.0, 8.0),
                             child: Text(
                               'Session Information',
                               style: TextStyle(
@@ -367,16 +522,34 @@ class FacultyProfileScreen extends StatelessWidget {
                             ),
                           ),
                           Divider(height: 1, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Authenticated Role', isAdvisor ? 'CLASS ADVISOR' : 'FACULTY', Icons.security_rounded),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Authenticated Role',
+                              isAdvisor ? 'CLASS ADVISOR' : 'FACULTY',
+                              Icons.security_rounded),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
                           _buildInfoTile(
                             context,
                             'Advisory Authority',
-                            isAdvisor ? 'Full Class Attendance & Timetable Access' : 'Standard Subject Attendance Access',
+                            isAdvisor
+                                ? 'Full Class Attendance & Timetable Access'
+                                : 'Standard Subject Attendance Access',
                             Icons.admin_panel_settings_outlined,
                           ),
-                          Divider(height: 1, indent: 56, color: colors.glassBorder),
-                          _buildInfoTile(context, 'Session Security', 'Active Session (JWT Token Verified)', Icons.lock_clock_outlined),
+                          Divider(
+                              height: 1,
+                              indent: 62,
+                              endIndent: 16,
+                              color: colors.glassBorder),
+                          _buildInfoTile(
+                              context,
+                              'Session Security',
+                              'Active Session (JWT Token Verified)',
+                              Icons.lock_clock_outlined),
                         ],
                       ),
                     ),
@@ -385,7 +558,8 @@ class FacultyProfileScreen extends StatelessWidget {
                     // 4. Appearance & Theme Switcher Card (Identical to Student Portal)
                     GlassCard(
                       variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                      padding:
+                          const EdgeInsets.all(AppSpacing.cardInnerPadding),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -400,7 +574,8 @@ class FacultyProfileScreen extends StatelessWidget {
                           const SizedBox(height: AppSpacing.xs),
                           Text(
                             'Toggle between warm cream and obsidian liquid glass styles across the application.',
-                            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                            style: TextStyle(
+                                fontSize: 12, color: colors.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.md),
                           SafeThemeConsumer(
@@ -410,25 +585,35 @@ class FacultyProfileScreen extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: InkWell(
-                                      onTap: () => themeService.setThemeMode(ThemeMode.light),
+                                      onTap: () => themeService
+                                          .setThemeMode(ThemeMode.light),
                                       borderRadius: AppRadius.pillBorder,
                                       child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
                                         decoration: BoxDecoration(
-                                          color: !isDark ? colors.primary : colors.glassSurfaceSubtle,
+                                          color: !isDark
+                                              ? colors.primary
+                                              : colors.glassSurfaceSubtle,
                                           borderRadius: AppRadius.pillBorder,
                                           border: Border.all(
-                                            color: !isDark ? colors.primary : colors.glassBorder,
+                                            color: !isDark
+                                                ? colors.primary
+                                                : colors.glassBorder,
                                           ),
                                         ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             Icon(
                                               Icons.light_mode_rounded,
                                               size: 16,
-                                              color: !isDark ? colors.onPrimary : colors.textSecondary,
+                                              color: !isDark
+                                                  ? colors.onPrimary
+                                                  : colors.textSecondary,
                                             ),
                                             const SizedBox(width: 8),
                                             Flexible(
@@ -438,7 +623,9 @@ class FacultyProfileScreen extends StatelessWidget {
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 13,
-                                                  color: !isDark ? colors.onPrimary : colors.textSecondary,
+                                                  color: !isDark
+                                                      ? colors.onPrimary
+                                                      : colors.textSecondary,
                                                 ),
                                               ),
                                             ),
@@ -450,25 +637,35 @@ class FacultyProfileScreen extends StatelessWidget {
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: InkWell(
-                                      onTap: () => themeService.setThemeMode(ThemeMode.dark),
+                                      onTap: () => themeService
+                                          .setThemeMode(ThemeMode.dark),
                                       borderRadius: AppRadius.pillBorder,
                                       child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
                                         decoration: BoxDecoration(
-                                          color: isDark ? colors.primary : colors.glassSurfaceSubtle,
+                                          color: isDark
+                                              ? colors.primary
+                                              : colors.glassSurfaceSubtle,
                                           borderRadius: AppRadius.pillBorder,
                                           border: Border.all(
-                                            color: isDark ? colors.primary : colors.glassBorder,
+                                            color: isDark
+                                                ? colors.primary
+                                                : colors.glassBorder,
                                           ),
                                         ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             Icon(
                                               Icons.dark_mode_rounded,
                                               size: 16,
-                                              color: isDark ? colors.onPrimary : colors.textSecondary,
+                                              color: isDark
+                                                  ? colors.onPrimary
+                                                  : colors.textSecondary,
                                             ),
                                             const SizedBox(width: 8),
                                             Flexible(
@@ -478,7 +675,9 @@ class FacultyProfileScreen extends StatelessWidget {
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 13,
-                                                  color: isDark ? colors.onPrimary : colors.textSecondary,
+                                                  color: isDark
+                                                      ? colors.onPrimary
+                                                      : colors.textSecondary,
                                                 ),
                                               ),
                                             ),
@@ -499,7 +698,8 @@ class FacultyProfileScreen extends StatelessWidget {
                     // 5. Account Actions Card
                     GlassCard(
                       variant: GlassCardVariant.standard,
-                      padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                      padding:
+                          const EdgeInsets.all(AppSpacing.cardInnerPadding),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -516,7 +716,8 @@ class FacultyProfileScreen extends StatelessWidget {
                             text: 'Edit Profile Details',
                             icon: Icons.edit_note_rounded,
                             isFullWidth: true,
-                            onPressed: () => FacultyEditProfileSheet.show(context: context, user: user),
+                            onPressed: () => FacultyEditProfileSheet.show(
+                                context: context, user: user),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           SecondaryButton(
@@ -529,12 +730,16 @@ class FacultyProfileScreen extends StatelessWidget {
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: colors.error,
-                              side: BorderSide(color: colors.error.withValues(alpha: 0.5)),
-                              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                              side: BorderSide(
+                                  color: colors.error.withValues(alpha: 0.5)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.pillBorder),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                             ),
-                            icon: Icon(Icons.logout_rounded, size: 20, color: colors.error),
-                            label: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.bold)),
+                            icon: Icon(Icons.logout_rounded,
+                                size: 20, color: colors.error),
+                            label: const Text('Sign Out',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
                             onPressed: () => _confirmLogout(context),
                           ),
                         ],
@@ -552,25 +757,36 @@ class FacultyProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoTile(BuildContext context, String label, String value, IconData icon) {
+  Widget _buildInfoTile(
+      BuildContext context, String label, String value, IconData icon) {
     final colors = context.colors;
     return ListTile(
       dense: true,
+      horizontalTitleGap: 12,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
       leading: Container(
+        width: 34,
+        height: 34,
         padding: const EdgeInsets.all(AppSpacing.xs),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colors.heroChip,
           borderRadius: AppRadius.smallBorder,
         ),
-        child: Icon(icon, size: 20, color: colors.primary),
+        child: Icon(icon, size: 18, color: colors.primary),
       ),
       title: Text(
         label,
-        style: TextStyle(fontSize: 12, color: colors.textMuted, fontWeight: FontWeight.w500),
+        style: TextStyle(
+            fontSize: 12, color: colors.textMuted, fontWeight: FontWeight.w500),
       ),
       subtitle: Text(
         value,
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+        style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary),
       ),
     );
   }

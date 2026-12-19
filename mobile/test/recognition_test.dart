@@ -3,7 +3,9 @@ import 'package:attendance_marker_mobile/models/recognition_model.dart';
 
 void main() {
   group('Recognition Result Deserialization Tests', () {
-    test('RecognitionResultModel parses high confidence, uncertain, and unknown faces', () {
+    test(
+        'RecognitionResultModel parses high confidence, uncertain, and unknown faces',
+        () {
       final json = {
         'session_id': 42,
         'faces_detected': 3,
@@ -47,7 +49,9 @@ void main() {
       expect(result.unknownFacesCount, 1);
     });
 
-    test('Deduplication logic prevents multiple confirmations for same student ID', () {
+    test(
+        'Deduplication logic prevents multiple confirmations for same student ID',
+        () {
       final highConfidenceIds = {101, 102};
       final uncertainSelection = {1: 101, 2: 103};
 
@@ -61,7 +65,9 @@ void main() {
       expect(confirmed.containsAll([101, 102, 103]), true);
     });
 
-    test('RecognitionResultModel parses live backend payload with Rethish S high confidence match', () {
+    test(
+        'RecognitionResultModel parses live backend payload with Rethish S high confidence match',
+        () {
       final json = {
         'session_id': 2,
         'faces_detected': 8,
@@ -118,7 +124,8 @@ void main() {
       expect(result.sessionId, 2);
       expect(result.facesDetected, 8);
       expect(result.highConfidenceMatches.length, 3);
-      final rethish = result.highConfidenceMatches.firstWhere((m) => m.rollNumber == '721025149046');
+      final rethish = result.highConfidenceMatches
+          .firstWhere((m) => m.rollNumber == '721025149046');
       expect(rethish.fullName, 'RETHISH S');
       expect(rethish.studentId, 46);
       expect(rethish.distance, 0.1566);
@@ -127,7 +134,9 @@ void main() {
       expect(result.unknownFacesCount, 1);
     });
 
-    test('RecognitionResultModel parses raw results array fallback when match counts are numbers', () {
+    test(
+        'RecognitionResultModel parses raw results array fallback when match counts are numbers',
+        () {
       final json = {
         'session_id': 2,
         'faces_detected': 8,

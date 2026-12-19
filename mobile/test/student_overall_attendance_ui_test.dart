@@ -23,7 +23,9 @@ class MockStudentService extends StudentService {
 
 void main() {
   group('Student Overall Attendance UI Tests', () {
-    testWidgets('AttendanceSummaryCard suppresses OK badge when title is OVERALL ATTENDANCE', (tester) async {
+    testWidgets(
+        'AttendanceSummaryCard suppresses OK badge when title is OVERALL ATTENDANCE',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -50,7 +52,9 @@ void main() {
       expect(find.text('OK'), findsNothing);
     });
 
-    testWidgets('AttendanceSummaryCard renders warning badge if status is WARNING', (tester) async {
+    testWidgets(
+        'AttendanceSummaryCard renders warning badge if status is WARNING',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -71,7 +75,9 @@ void main() {
       expect(find.text('WARNING'), findsOneWidget);
     });
 
-    testWidgets('StudentAttendanceReportScreen overall attendance mode verifies period card UI', (tester) async {
+    testWidgets(
+        'StudentAttendanceReportScreen overall attendance mode verifies period card UI',
+        (tester) async {
       final mockService = MockStudentService();
       mockService.setMockData(
         summary: StudentSummaryModel(
@@ -128,7 +134,8 @@ void main() {
       // 2. Check period card contents: subject name, code, percentage
       expect(find.text('Data Structures'), findsOneWidget);
       expect(find.text('Code: 23CS301'), findsOneWidget);
-      expect(find.text('90.0%'), findsNWidgets(2)); // Once in summary card, once in period card pill
+      expect(find.text('90.0%'),
+          findsNWidgets(2)); // Once in summary card, once in period card pill
 
       // 3. Check "Completed ✓" badge is NOT rendered
       expect(find.text('Completed ✓'), findsNothing);

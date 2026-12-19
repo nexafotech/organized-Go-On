@@ -181,8 +181,8 @@ def test_7_frontend_dropdown_contains_exactly_2_choices():
     opts = {val: text.strip() for val, text in options}
     assert "RECORD_BASED" in opts
     assert "IMPACT_BASED" in opts
-    assert opts["RECORD_BASED"] == "Record Based"
-    assert opts["IMPACT_BASED"] == "Impact Based"
+    assert "Standard Attendance Ratio" in opts["RECORD_BASED"]
+    assert "Daily Gain / Loss Policy" in opts["IMPACT_BASED"]
 
 
 # ------------------------------------------------------------------------------

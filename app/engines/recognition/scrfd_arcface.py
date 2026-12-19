@@ -1,13 +1,121 @@
 import os
+import io
+import json
 import time
+import hashlib
 import logging
-import cv2
+import tempfile
+import threading
+import urllib.request
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
-import onnxruntime as ort
+from PIL import Image, ImageOps
+try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None
 from typing import List, Dict, Any, Tuple, Optional
 from app.engines.recognition.base import BaseRecognitionEngine, RecognitionConfig
 
 logger = logging.getLogger(__name__)
+_model_download_lock = threading.Lock()
+
+
+def _umeyama_similarity_2d(src: np.ndarray, dst: np.ndarray) -> Optional[np.ndarray]:
+    """Estimate 2x3 similarity transform (scale, rotation, translation) mapping src (N,2) -> dst (N,2)."""
+    src = np.asarray(src, dtype=np.float64)
+    dst = np.asarray(dst, dtype=np.float64)
+    if src.shape != dst.shape or src.ndim != 2 or src.shape[0] < 2 or src.shape[1] != 2:
+        return None
+    num, dim = src.shape
+    src_mean = src.mean(axis=0)
+    dst_mean = dst.mean(axis=0)
+    src_demean = src - src_mean
+    dst_demean = dst - dst_mean
+    cov = (dst_demean.T @ src_demean) / float(num)
+    d = np.ones((dim,), dtype=np.float64)
+    if np.linalg.det(cov) < 0:
+        d[dim - 1] = -1.0
+    t_mat = np.eye(dim + 1, dtype=np.float64)
+    u, s, vt = np.linalg.svd(cov)
+    rank = int(np.linalg.matrix_rank(cov))
+    if rank == 0:
+        return None
+    if rank == dim - 1:
+        if np.linalg.det(u) * np.linalg.det(vt) > 0:
+            t_mat[:dim, :dim] = u @ vt
+        else:
+            d[dim - 1] = -1.0
+            t_mat[:dim, :dim] = u @ np.diag(d) @ vt
+    else:
+        t_mat[:dim, :dim] = u @ np.diag(d) @ vt
+    var_src = float(np.var(src_demean, axis=0).sum())
+    if var_src < 1e-12:
+        return None
+    scale = float(1.0 / var_src * (s @ d))
+    t_mat[:dim, dim] = dst_mean - scale * (t_mat[:dim, :dim] @ src_mean)
+    t_mat[:dim, :dim] *= scale
+    return t_mat[:2, :]
+
+
+def _download_models_from_base_url(target_dir: str, det_name: str, arc_name: str, base_url: str) -> None:
+    """Download SCRFD/ArcFace ONNX weights (supporting chunked parts + sha256 manifest) into writable target_dir."""
+    base_url = base_url.rstrip("/")
+    from urllib.parse import urlparse
+    parsed_base = urlparse(base_url)
+    if parsed_base.scheme != "https" or not parsed_base.netloc:
+        raise ValueError(f"Model download base_url must use https:// scheme (got {parsed_base.scheme!r})")
+    os.makedirs(target_dir, exist_ok=True)
+    with _model_download_lock:
+        det_dest = os.path.join(target_dir, det_name)
+        arc_dest = os.path.join(target_dir, arc_name)
+        if os.path.exists(det_dest) and os.path.exists(arc_dest):
+            return
+
+        manifest: Dict[str, Any] = {}
+        manifest_url = f"{base_url}/manifest.json"
+        try:
+            req = urllib.request.Request(manifest_url, headers={"User-Agent": "GO-ON-FaceEngine/1.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                manifest = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            logger.warning("Failed to fetch face model manifest from %s (%s); attempting direct file download", manifest_url, exc)
+
+        for filename, dest_path in ((det_name, det_dest), (arc_name, arc_dest)):
+            if os.path.exists(dest_path):
+                continue
+            entry = manifest.get(filename) if isinstance(manifest, dict) else None
+            parts = entry.get("parts") if isinstance(entry, dict) and entry.get("parts") else [filename]
+            expected_sha = (entry.get("sha256") or "").strip().lower() if isinstance(entry, dict) else ""
+            tmp_path = f"{dest_path}.downloading"
+            hasher = hashlib.sha256()
+            try:
+                with open(tmp_path, "wb") as out_f:
+                    for part_name in parts:
+                        part_url = f"{base_url}/{part_name}"
+                        req = urllib.request.Request(part_url, headers={"User-Agent": "GO-ON-FaceEngine/1.0"})
+                        with urllib.request.urlopen(req, timeout=180) as resp:
+                            while True:
+                                chunk = resp.read(1024 * 1024)
+                                if not chunk:
+                                    break
+                                out_f.write(chunk)
+                                hasher.update(chunk)
+                actual_sha = hasher.hexdigest().lower()
+                if expected_sha and actual_sha != expected_sha:
+                    raise ValueError(f"Checksum mismatch for {filename}: expected {expected_sha}, got {actual_sha}")
+                os.replace(tmp_path, dest_path)
+                logger.info("Downloaded face recognition weights %s (%d bytes)", filename, os.path.getsize(dest_path))
+            except Exception:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+                raise
 
 # Canonical 5-point facial landmark template for 112x112 ArcFace alignment
 # Format: (x, y) coordinates for [left_eye, right_eye, nose_tip, left_mouth_corner, right_mouth_corner]
@@ -105,6 +213,23 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         self.score_threshold = score_threshold
         self.nms_threshold = nms_threshold
         self.input_size = input_size
+
+        if ort is None:
+            raise ImportError("onnxruntime is not installed; ScrfdArcFaceRecognitionEngine cannot initialize.")
+
+        if (not os.path.exists(self.det_model_path) or not os.path.exists(self.arc_model_path)) and det_model_path is None and arc_model_path is None:
+            tmp_model_dir = os.path.join(tempfile.gettempdir(), "models", "face_recognition")
+            tmp_det_path = os.path.join(tmp_model_dir, "det_10g.onnx")
+            tmp_arc_path = os.path.join(tmp_model_dir, "w600k_r50.onnx")
+            if os.path.exists(tmp_det_path) and os.path.exists(tmp_arc_path):
+                self.det_model_path = tmp_det_path
+                self.arc_model_path = tmp_arc_path
+            else:
+                model_base_url = (os.getenv("FACE_MODEL_BASE_URL") or "").strip()
+                if model_base_url:
+                    _download_models_from_base_url(tmp_model_dir, "det_10g.onnx", "w600k_r50.onnx", model_base_url)
+                    self.det_model_path = tmp_det_path
+                    self.arc_model_path = tmp_arc_path
 
         if not os.path.exists(self.det_model_path):
             raise FileNotFoundError(
@@ -204,20 +329,19 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
             if not image_bytes_or_array or len(image_bytes_or_array) == 0:
                 return None
             try:
-                from PIL import Image, ImageOps
-                import io
                 pil_img = Image.open(io.BytesIO(image_bytes_or_array))
                 pil_img = ImageOps.exif_transpose(pil_img)
                 if pil_img.mode != "RGB":
                     pil_img = pil_img.convert("RGB")
-                return cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                return np.array(pil_img)[:, :, ::-1].copy()
             except Exception:
-                try:
-                    nparr = np.frombuffer(image_bytes_or_array, np.uint8)
-                    if nparr.size > 0:
-                        return cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-                except Exception:
-                    return None
+                if cv2 is not None:
+                    try:
+                        nparr = np.frombuffer(image_bytes_or_array, np.uint8)
+                        if nparr.size > 0:
+                            return cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+                    except Exception:
+                        return None
                 return None
         elif isinstance(image_bytes_or_array, np.ndarray):
             return image_bytes_or_array
@@ -247,24 +371,34 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         new_w = int(orig_w * scale)
         new_h = int(orig_h * scale)
 
-        resized_img = cv2.resize(img, (new_w, new_h))
+        if cv2 is not None:
+            resized_img = cv2.resize(img, (new_w, new_h))
+        else:
+            resized_img = np.array(
+                Image.fromarray(img).resize((new_w, new_h), Image.Resampling.BILINEAR)
+            )
         det_img = np.zeros((target_size, target_size, 3), dtype=np.uint8)
         det_img[:new_h, :new_w, :] = resized_img
 
-        blob = cv2.dnn.blobFromImage(
-            det_img,
-            scalefactor=1.0 / 128.0,
-            size=(target_size, target_size),
-            mean=(127.5, 127.5, 127.5),
-            swapRB=False
-        )
+        if cv2 is not None:
+            blob = cv2.dnn.blobFromImage(
+                det_img,
+                scalefactor=1.0 / 128.0,
+                size=(target_size, target_size),
+                mean=(127.5, 127.5, 127.5),
+                swapRB=True
+            )
+        else:
+            det_rgb = det_img[:, :, ::-1]
+            blob = (det_rgb.astype(np.float32) - 127.5) * (1.0 / 128.0)
+            blob = np.transpose(blob, (2, 0, 1))[np.newaxis, ...]
 
         outputs = self.det_session.run(None, {self.det_input_name: blob})
 
         scores_list = []
         bboxes_list = []
         kpss_list = []
-        thresh = score_thresh or self.score_threshold
+        thresh = self.score_threshold if score_thresh is None else score_thresh
 
         for idx, stride in enumerate(self.feat_stride_fpn):
             scores = outputs[idx]
@@ -337,21 +471,51 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         faces = self.detect_faces_with_landmarks(image_bytes_or_array)
         return [f["bbox"] for f in faces]
 
-    def align_face(self, img: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
+    def align_face(self, img: np.ndarray, landmarks: Optional[np.ndarray]) -> np.ndarray:
         """
         Aligns a detected face into canonical 112x112 ArcFace input geometry using 5 facial landmarks.
+        Uses deterministic Umeyama similarity transform consistently across OpenCV and Pillow backends.
         """
-        M, _ = cv2.estimateAffinePartial2D(landmarks.astype(np.float32), ARCFACE_DST)
-        if M is None:
-            # Fallback to direct resize if affine estimation fails
-            return cv2.resize(img, (112, 112))
-        aligned = cv2.warpAffine(img, M, (112, 112), borderValue=0.0)
-        return aligned
+        if landmarks is None or len(landmarks) != 5:
+            if cv2 is not None:
+                return cv2.resize(img, (112, 112))
+            return np.array(Image.fromarray(img).resize((112, 112), Image.Resampling.BILINEAR))
+
+        m_mat = _umeyama_similarity_2d(np.asarray(landmarks, dtype=np.float64), ARCFACE_DST.astype(np.float64))
+        if cv2 is not None:
+            if m_mat is None:
+                return cv2.resize(img, (112, 112))
+            return cv2.warpAffine(img, m_mat.astype(np.float32), (112, 112), borderValue=0.0)
+
+        if m_mat is None:
+            return np.array(Image.fromarray(img).resize((112, 112), Image.Resampling.BILINEAR))
+
+        # Build inverse 3x3 matrix mapping output pixel -> input pixel for PIL AFFINE
+        full_m = np.eye(3, dtype=np.float64)
+        full_m[:2, :] = m_mat
+        try:
+            inv_m = np.linalg.inv(full_m)
+        except np.linalg.LinAlgError:
+            return np.array(Image.fromarray(img).resize((112, 112), Image.Resampling.BILINEAR))
+
+        coeffs = (
+            float(inv_m[0, 0]), float(inv_m[0, 1]), float(inv_m[0, 2]),
+            float(inv_m[1, 0]), float(inv_m[1, 1]), float(inv_m[1, 2]),
+        )
+        warped = Image.fromarray(img).transform(
+            (112, 112),
+            Image.Transform.AFFINE,
+            data=coeffs,
+            resample=Image.Resampling.BILINEAR,
+            fillcolor=(0, 0, 0),
+        )
+        return np.array(warped)
 
     def generate_embeddings(
         self,
         image_bytes_or_array: Any,
-        face_locations: Optional[List[Tuple[int, int, int, int]]] = None
+        face_locations: Optional[List[Tuple[int, int, int, int]]] = None,
+        detected_faces: Optional[List[Dict[str, Any]]] = None,
     ) -> List[np.ndarray]:
         """
         Extracts 512-dimensional facial embedding vectors from face locations.
@@ -361,7 +525,8 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
         if img is None:
             return []
 
-        detected_faces = self.detect_faces_with_landmarks(img)
+        if detected_faces is None:
+            detected_faces = self.detect_faces_with_landmarks(img)
         if not detected_faces:
             return []
 
@@ -398,7 +563,7 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
             aligned = self.align_face(img, landmarks)
 
             # Preprocess for ArcFace: BGR -> RGB, (3, 112, 112), normalized (x - 127.5) / 127.5
-            rgb = cv2.cvtColor(aligned, cv2.COLOR_BGR2RGB)
+            rgb = aligned[:, :, ::-1]
             blob = np.transpose(rgb, (2, 0, 1)).astype(np.float32)
             blob = (blob - 127.5) / 127.5
             blob = np.expand_dims(blob, axis=0)
@@ -480,7 +645,7 @@ class ScrfdArcFaceRecognitionEngine(BaseRecognitionEngine):
             landmarks = f["landmarks"]
             aligned = self.align_face(img, landmarks)
 
-            rgb = cv2.cvtColor(aligned, cv2.COLOR_BGR2RGB)
+            rgb = aligned[:, :, ::-1]
             blob = np.transpose(rgb, (2, 0, 1)).astype(np.float32)
             blob = (blob - 127.5) * (1.0 / 127.5)
             blob = np.expand_dims(blob, axis=0)

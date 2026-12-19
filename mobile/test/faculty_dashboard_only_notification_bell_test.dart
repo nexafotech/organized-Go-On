@@ -41,12 +41,18 @@ class MockAuth extends ChangeNotifier implements AuthService {
     _isStudent = isStudent;
   }
 
-  @override UserModel? get currentUser => _isStudent ? _studentUser : _facultyAdvisor;
-  @override bool get isAuthenticated => true;
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override Future<void> logout() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  UserModel? get currentUser => _isStudent ? _studentUser : _facultyAdvisor;
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  Future<void> logout() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class MockFacultyService extends ChangeNotifier implements FacultyService {
@@ -72,32 +78,66 @@ class MockFacultyService extends ChangeNotifier implements FacultyService {
     _classAdvisorSchedule = _schedule;
   }
 
-  @override List<FacultyScheduleItem> get schedule => _schedule;
-  @override List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
-  @override String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override bool get isClassAdvisor => true;
-  @override AdvisedClassInfo? get advisedClass => AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
-  @override ActiveClassSlot? get activeSlot => null;
-  @override bool get hasActiveSlot => false;
-  @override int? get activeSessionId => null;
-  @override String? get activeSessionStatus => null;
-  @override Future<void> loadDashboardData() async {}
-  @override Future<void> fetchSchedule() async {}
-  @override Future<void> fetchClassAdvisorTimetable() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  List<FacultyScheduleItem> get schedule => _schedule;
+  @override
+  List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
+  @override
+  String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  bool get isClassAdvisor => true;
+  @override
+  AdvisedClassInfo? get advisedClass =>
+      AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
+  @override
+  ActiveClassSlot? get activeSlot => null;
+  @override
+  bool get hasActiveSlot => false;
+  @override
+  int? get activeSessionId => null;
+  @override
+  String? get activeSessionStatus => null;
+  @override
+  Future<void> loadDashboardData() async {}
+  @override
+  Future<void> fetchSchedule() async {}
+  @override
+  Future<void> fetchClassAdvisorTimetable() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockNotificationService extends ChangeNotifier implements NotificationService {
+class MockNotificationService extends ChangeNotifier
+    implements NotificationService {
+  @override
+  bool get shouldShowPermissionNotice => false;
+  @override
+  bool get isPermissionPermanentlyDenied => false;
+  @override
+  void dismissPermissionNotice() {}
+  @override
+  Future<void> registerTokenWithBackend(dynamic apiClient, {dynamic user}) async {}
+  @override
+  Future<bool> openNotificationSettings() async => false;
+  @override
+  Future<bool> requestNotificationPermissions({bool userInitiated = false}) async => true;
+
   int _unreadCount = 170;
-  @override int get unreadCount => _unreadCount;
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  int get unreadCount => _unreadCount;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   group('Faculty Dashboard-Only Notification Bell Verification', () {
-    testWidgets('1. Dashboard displays notification bell with exact unread badge', (tester) async {
+    testWidgets(
+        '1. Dashboard displays notification bell with exact unread badge',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -123,7 +163,9 @@ void main() {
       expect(find.text('Welcome Back!'), findsOneWidget);
     });
 
-    testWidgets('2. Navigating to Attendance tab removes notification bell from header', (tester) async {
+    testWidgets(
+        '2. Navigating to Attendance tab removes notification bell from header',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -159,7 +201,9 @@ void main() {
       expect(find.byType(GoOnLogoBadge), findsOneWidget);
     });
 
-    testWidgets('3. Navigating to Adviser tab removes notification bell from header', (tester) async {
+    testWidgets(
+        '3. Navigating to Adviser tab removes notification bell from header',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -196,7 +240,9 @@ void main() {
       expect(find.byType(GoOnLogoBadge), findsOneWidget);
     });
 
-    testWidgets('4. Navigating to Timetable tab removes notification bell from header', (tester) async {
+    testWidgets(
+        '4. Navigating to Timetable tab removes notification bell from header',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -232,7 +278,9 @@ void main() {
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
     });
 
-    testWidgets('5. Dynamic round-trip navigation updates bell without requiring restart', (tester) async {
+    testWidgets(
+        '5. Dynamic round-trip navigation updates bell without requiring restart',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -271,7 +319,8 @@ void main() {
       expect(find.text('170'), findsOneWidget);
     });
 
-    testWidgets('6. Student portal notification bell remains unaffected', (tester) async {
+    testWidgets('6. Student portal notification bell remains unaffected',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: true);
       final studentService = StudentService();
       studentService.setMockData(
@@ -325,7 +374,9 @@ void main() {
     };
 
     for (final entry in requiredViewports.entries) {
-      testWidgets('7. Viewport ${entry.key}: Class Advisor header layout clean with 0 overflows', (tester) async {
+      testWidgets(
+          '7. Viewport ${entry.key}: Class Advisor header layout clean with 0 overflows',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -340,7 +391,8 @@ void main() {
             providers: [
               ChangeNotifierProvider<AuthService>.value(value: mockAuth),
               ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
-              ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
+              ChangeNotifierProvider<NotificationService>.value(
+                  value: mockNotif),
             ],
             child: const MaterialApp(
               home: FacultyDashboardScreen(),

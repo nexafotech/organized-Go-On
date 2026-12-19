@@ -400,7 +400,7 @@ def test_web_admin_notification_center_integration(db):
     # 4. Core Notification Center panels exist
     assert 'Next-Class Reminder Engine' in html
     assert 'Broadcast Notification Composer' in html
-    assert 'Pending Scheduled Broadcasts' in html
+    assert 'Scheduled Broadcasts' in html
     assert 'Notification Delivery & Audit Logs' in html
     assert 'notifStudentLead' in html
     assert 'notifFacultyLead' in html

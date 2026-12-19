@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_buttons.dart';
+export 'server_unreachable_view.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. LOADING SKELETON
@@ -44,7 +45,8 @@ class LoadingSkeleton extends StatefulWidget {
   State<LoadingSkeleton> createState() => _LoadingSkeletonState();
 }
 
-class _LoadingSkeletonState extends State<LoadingSkeleton> with SingleTickerProviderStateMixin {
+class _LoadingSkeletonState extends State<LoadingSkeleton>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
 
@@ -71,7 +73,8 @@ class _LoadingSkeletonState extends State<LoadingSkeleton> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     if (disableAnimations) {
       return Container(

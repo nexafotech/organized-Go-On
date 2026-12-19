@@ -89,17 +89,16 @@ class PeriodStatusChip extends StatelessWidget {
     Widget chipContent = Container(
       width: showLabel ? null : dim,
       height: dim,
-      padding: showLabel ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4) : null,
+      padding: showLabel
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+          : null,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isLunch
-            ? colors.glassSurfaceSubtle
-            : color.withValues(alpha: 0.18),
+        color:
+            isLunch ? colors.glassSurfaceSubtle : color.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: isLunch
-              ? colors.glassBorder
-              : color.withValues(alpha: 0.8),
+          color: isLunch ? colors.glassBorder : color.withValues(alpha: 0.8),
           width: 1.2,
         ),
       ),

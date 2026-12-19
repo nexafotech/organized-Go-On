@@ -59,7 +59,8 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
             // Top App Bar with Branding
             SliverToBoxAdapter(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -95,11 +96,13 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: colors.accent.withValues(alpha: 0.15),
                             borderRadius: AppRadius.pillBorder,
-                            border: Border.all(color: colors.accent.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: colors.accent.withValues(alpha: 0.3)),
                           ),
                           child: Text(
                             'v2.0.0+6',
@@ -114,7 +117,8 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Tap any screen below to preview the live design with mock data. Hot reload is fully enabled.',
-                      style: typography.bodyMedium.copyWith(color: colors.textMuted),
+                      style: typography.bodyMedium
+                          .copyWith(color: colors.textMuted),
                     ),
                   ],
                 ),
@@ -127,22 +131,29 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
               sliver: SliverList.list(
                 children: [
                   // Section: Auth Flow
-                  _buildSectionHeader(context, '🔐 Authentication & Entry Screens'),
+                  _buildSectionHeader(
+                      context, '🔐 Authentication & Entry Screens'),
                   _buildScreenTile(
                     context,
                     title: 'Splash Screen',
-                    subtitle: 'Brand logo lockup with animated loader on Espresso gradient',
+                    subtitle:
+                        'Brand logo lockup with animated loader on Espresso gradient',
                     icon: Icons.flash_on_rounded,
                     accentColor: colors.accent,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SplashScreen())),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const SplashScreen())),
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Login Screen (Student & Faculty)',
-                    subtitle: 'Tabbed auth, server config modal, remember credentials',
+                    subtitle:
+                        'Tabbed auth, server config modal, remember credentials',
                     icon: Icons.login_rounded,
                     accentColor: colors.info,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const LoginScreen())),
                   ),
 
                   const SizedBox(height: 24),
@@ -151,54 +162,75 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                   _buildScreenTile(
                     context,
                     title: 'Student Dashboard',
-                    subtitle: 'Attendance radial gauge, metrics cards, schedule highlights',
+                    subtitle:
+                        'Attendance radial gauge, metrics cards, schedule highlights',
                     icon: Icons.dashboard_rounded,
                     accentColor: colors.success,
                     onTap: () {
                       _setupMockStudent(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentDashboardScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const StudentDashboardScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Student Timetable',
-                    subtitle: 'Monday-to-Friday schedules, period cards, room numbers',
+                    subtitle:
+                        'Monday-to-Friday schedules, period cards, room numbers',
                     icon: Icons.calendar_month_rounded,
                     accentColor: colors.info,
                     onTap: () {
                       _setupMockStudent(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentTimetableScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const StudentTimetableScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Student Attendance History & Reports',
-                    subtitle: 'Subject-wise progress bars, date breakdown matrix',
+                    subtitle:
+                        'Subject-wise progress bars, date breakdown matrix',
                     icon: Icons.analytics_rounded,
                     accentColor: colors.warning,
                     onTap: () {
                       _setupMockStudent(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentAttendanceReportScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  const StudentAttendanceReportScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Student Profile Screen',
-                    subtitle: 'Personal details, biometric enrollment status, sign out',
+                    subtitle:
+                        'Personal details, biometric enrollment status, sign out',
                     icon: Icons.person_rounded,
                     accentColor: colors.accent,
                     onTap: () {
                       _setupMockStudent(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentProfileScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const StudentProfileScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Biometric Face Enrollment Screen',
-                    subtitle: 'Facial recognition capture camera interface & instructions',
+                    subtitle:
+                        'Facial recognition capture camera interface & instructions',
                     icon: Icons.face_rounded,
                     accentColor: colors.primary,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BiometricEnrollmentScreen())),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const BiometricEnrollmentScreen())),
                   ),
 
                   const SizedBox(height: 24),
@@ -207,54 +239,77 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                   _buildScreenTile(
                     context,
                     title: 'Faculty Dashboard',
-                    subtitle: 'Active class period banner, quick action tiles, today timetable',
+                    subtitle:
+                        'Active class period banner, quick action tiles, today timetable',
                     icon: Icons.school_rounded,
                     accentColor: colors.accent,
                     onTap: () {
                       _setupMockFaculty(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const FacultyDashboardScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const FacultyDashboardScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Period Attendance Marker',
-                    subtitle: 'Class selection, batch photo recognition trigger, timetable periods',
+                    subtitle:
+                        'Class selection, batch photo recognition trigger, timetable periods',
                     icon: Icons.how_to_reg_rounded,
                     accentColor: colors.success,
                     onTap: () {
                       _setupMockFaculty(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const FacultyAttendanceScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const FacultyAttendanceScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Class Advisor Matrix Screen',
-                    subtitle: 'Period-by-period daily student matrix and historical statistics',
+                    subtitle:
+                        'Period-by-period daily student matrix and historical statistics',
                     icon: Icons.grid_view_rounded,
                     accentColor: colors.info,
                     onTap: () {
                       _setupMockFaculty(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const FacultyClassAdvisorScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  const FacultyClassAdvisorScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Attendance Report Exporter',
-                    subtitle: 'Class date-range attendance reports with PDF & Excel download',
+                    subtitle:
+                        'Class date-range attendance reports with PDF & Excel download',
                     icon: Icons.picture_as_pdf_rounded,
                     accentColor: colors.error,
                     onTap: () {
                       _setupMockFaculty(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const FacultyAttendanceReportScreen()));
+                      Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  const FacultyAttendanceReportScreen()));
                     },
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Push Notifications History',
-                    subtitle: 'Class announcements and automated attendance alert inbox',
+                    subtitle:
+                        'Class announcements and automated attendance alert inbox',
                     icon: Icons.notifications_active_rounded,
                     accentColor: colors.warning,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FacultyNotificationHistoryScreen())),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                const FacultyNotificationHistoryScreen())),
                   ),
 
                   const SizedBox(height: 24),
@@ -263,23 +318,32 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                   _buildScreenTile(
                     context,
                     title: 'Biometric Dataset Management',
-                    subtitle: 'Student face image galleries, replace/enroll dataset dialogs',
+                    subtitle:
+                        'Student face image galleries, replace/enroll dataset dialogs',
                     icon: Icons.admin_panel_settings_rounded,
                     accentColor: colors.error,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminStudentFaceScreen())),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const AdminStudentFaceScreen())),
                   ),
                   _buildScreenTile(
                     context,
                     title: 'Notification Dispatcher Console',
-                    subtitle: 'Push notification triggers, target class filters, delivery logs',
+                    subtitle:
+                        'Push notification triggers, target class filters, delivery logs',
                     icon: Icons.broadcast_on_personal_rounded,
                     accentColor: colors.accent,
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminNotificationScreen())),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const AdminNotificationScreen())),
                   ),
 
                   const SizedBox(height: 28),
                   // Section: Design System Tokens & Swatches
-                  _buildSectionHeader(context, '🎨 Design System Tokens & Primitives'),
+                  _buildSectionHeader(
+                      context, '🎨 Design System Tokens & Primitives'),
                   _buildDesignTokensPreview(context),
                   const SizedBox(height: 40),
                 ],
@@ -336,7 +400,8 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                  border:
+                      Border.all(color: accentColor.withValues(alpha: 0.35)),
                 ),
                 child: Icon(icon, color: accentColor, size: 22),
               ),
@@ -366,7 +431,8 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: colors.textMuted),
+              Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: colors.textMuted),
             ],
           ),
         ),
@@ -386,22 +452,28 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Color Palette Tokens', style: typography.titleMedium.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold)),
+          Text('Color Palette Tokens',
+              style: typography.titleMedium.copyWith(
+                  color: colors.textPrimary, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              _buildColorChip('Espresso #2B1A13', const Color(0xFF2B1A13), Colors.white),
+              _buildColorChip(
+                  'Espresso #2B1A13', const Color(0xFF2B1A13), Colors.white),
               _buildColorChip('Accent Gold', colors.accent, Colors.black),
               _buildColorChip('Present #52C41A', colors.success, Colors.white),
               _buildColorChip('Absent #FF4D4F', colors.error, Colors.white),
               _buildColorChip('OD #1890FF', colors.info, Colors.white),
-              _buildColorChip('Warm Beige', const Color(0xFFFAF4EE), Colors.black),
+              _buildColorChip(
+                  'Warm Beige', const Color(0xFFFAF4EE), Colors.black),
             ],
           ),
           const SizedBox(height: 18),
-          Text('Attendance Gauge Primitives', style: typography.titleMedium.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold)),
+          Text('Attendance Gauge Primitives',
+              style: typography.titleMedium.copyWith(
+                  color: colors.textPrimary, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -424,7 +496,9 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
         borderRadius: AppRadius.pillBorder,
         border: Border.all(color: Colors.white24),
       ),
-      child: Text(label, style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w600)),
+      child: Text(label,
+          style: TextStyle(
+              color: textColor, fontSize: 11, fontWeight: FontWeight.w600)),
     );
   }
 
@@ -446,14 +520,16 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
               Center(
                 child: Text(
                   '${percentage.toStringAsFixed(0)}%',
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
+                  style: TextStyle(
+                      color: color, fontWeight: FontWeight.bold, fontSize: 12),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 6),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+        Text(label,
+            style: const TextStyle(fontSize: 10, color: Colors.white70)),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import io
 import json
 import pytest
+pytestmark = pytest.mark.institutional
 import cv2
 import numpy as np
 from unittest.mock import patch, MagicMock

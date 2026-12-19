@@ -76,13 +76,48 @@ class WeeklyMatrixTimetableView extends StatefulWidget {
   }) : super(key: key);
 
   static const List<ScheduleSlotConfig> slots = [
-    ScheduleSlotConfig(periodNumber: 1, label: 'P1', startTime: '08:45 AM', endTime: '09:40 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 2, label: 'P2', startTime: '09:40 AM', endTime: '10:35 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 3, label: 'P3', startTime: '10:55 AM', endTime: '11:50 AM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 4, label: 'P4', startTime: '11:50 AM', endTime: '12:45 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 5, label: 'P5', startTime: '01:45 PM', endTime: '02:40 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 6, label: 'P6', startTime: '02:40 PM', endTime: '03:30 PM', height: 58.0),
-    ScheduleSlotConfig(periodNumber: 7, label: 'P7', startTime: '03:30 PM', endTime: '04:20 PM', height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 1,
+        label: 'P1',
+        startTime: '08:45 AM',
+        endTime: '09:40 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 2,
+        label: 'P2',
+        startTime: '09:40 AM',
+        endTime: '10:35 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 3,
+        label: 'P3',
+        startTime: '10:55 AM',
+        endTime: '11:50 AM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 4,
+        label: 'P4',
+        startTime: '11:50 AM',
+        endTime: '12:45 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 5,
+        label: 'P5',
+        startTime: '01:45 PM',
+        endTime: '02:40 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 6,
+        label: 'P6',
+        startTime: '02:40 PM',
+        endTime: '03:30 PM',
+        height: 58.0),
+    ScheduleSlotConfig(
+        periodNumber: 7,
+        label: 'P7',
+        startTime: '03:30 PM',
+        endTime: '04:20 PM',
+        height: 58.0),
   ];
 
   static const double kBreakHeight = 28.0;
@@ -101,7 +136,8 @@ class WeeklyMatrixTimetableView extends StatefulWidget {
     if (name.toLowerCase().contains('data structures')) return 'DS';
     if (name.toLowerCase().contains('object oriented')) return 'OOPS';
     if (name.toLowerCase().contains('digital principles')) return 'DPCO';
-    if (name.toLowerCase().contains('fundamentals of data science')) return 'FDS';
+    if (name.toLowerCase().contains('fundamentals of data science'))
+      return 'FDS';
     if (name.toLowerCase().contains('indian knowledge')) return 'IKS';
     if (name.toLowerCase().contains('artificial intelligence')) return 'AI';
     if (name.toLowerCase().contains('computer networks')) return 'CN';
@@ -121,7 +157,8 @@ class WeeklyMatrixTimetableView extends StatefulWidget {
     return false;
   }
 
-  static TimetableColorPair getPastelColorPair(TimetableItemModel item, bool isDark) {
+  static TimetableColorPair getPastelColorPair(
+      TimetableItemModel item, bool isDark) {
     final code = getCardDisplayCode(item).toUpperCase();
     final name = (item.subjectName ?? '').toUpperCase();
 
@@ -190,7 +227,8 @@ class WeeklyMatrixTimetableView extends StatefulWidget {
   }
 
   @override
-  State<WeeklyMatrixTimetableView> createState() => _WeeklyMatrixTimetableViewState();
+  State<WeeklyMatrixTimetableView> createState() =>
+      _WeeklyMatrixTimetableViewState();
 }
 
 class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
@@ -277,19 +315,23 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
   }
 
   double _getTotalSlotsHeight() {
-    return WeeklyMatrixTimetableView.slots.fold(0.0, (sum, s) => sum + s.height);
+    return WeeklyMatrixTimetableView.slots
+        .fold(0.0, (sum, s) => sum + s.height);
   }
 
   double _getSlotTop(int slotIndex) {
     double top = 0;
-    for (int i = 0; i < slotIndex && i < WeeklyMatrixTimetableView.slots.length; i++) {
+    for (int i = 0;
+        i < slotIndex && i < WeeklyMatrixTimetableView.slots.length;
+        i++) {
       top += WeeklyMatrixTimetableView.slots[i].height;
     }
     return top;
   }
 
   int _mapPeriodToSlotIndex(int periodNumber) {
-    final idx = WeeklyMatrixTimetableView.slots.indexWhere((s) => s.periodNumber == periodNumber);
+    final idx = WeeklyMatrixTimetableView.slots
+        .indexWhere((s) => s.periodNumber == periodNumber);
     return idx != -1 ? idx : 0;
   }
 
@@ -320,10 +362,12 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
       if (p <= 4) return 2;
       return 3;
     }
+
     return blockOf(p1) == blockOf(p2);
   }
 
-  List<_MergedMatrixItem> _prepareMergedDayItems(List<TimetableItemModel> rawDayItems) {
+  List<_MergedMatrixItem> _prepareMergedDayItems(
+      List<TimetableItemModel> rawDayItems) {
     final items = List<TimetableItemModel>.from(rawDayItems)
       ..sort((a, b) => (a.periodNumber ?? 0).compareTo(b.periodNumber ?? 0));
 
@@ -350,8 +394,10 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
 
           final bool isConsecutive = nextPNum == pNum + span;
           final bool sameBlock = _arePeriodsInSameBlock(pNum, nextPNum);
-          final bool sameSubject = (nextItem.subjectCode ?? nextItem.subjectName ?? '').trim() == code ||
-              (isLab && WeeklyMatrixTimetableView.isItemLab(nextItem));
+          final bool sameSubject =
+              (nextItem.subjectCode ?? nextItem.subjectName ?? '').trim() ==
+                      code ||
+                  (isLab && WeeklyMatrixTimetableView.isItemLab(nextItem));
 
           if (isConsecutive && sameBlock && sameSubject && code.isNotEmpty) {
             span++;
@@ -393,7 +439,6 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
     TimetableSessionPopUp.showFromItem(context, item);
   }
 
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -408,25 +453,32 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final availableWidth = constraints.maxWidth;
-              final double totalMinNeeded = WeeklyMatrixTimetableView.kTimeColWidth +
-                  (_matrixDays.length * WeeklyMatrixTimetableView.kMinDayColWidth) +
-                  16.0;
-              final bool needsHorizontalScroll = totalMinNeeded > availableWidth;
+              final double totalMinNeeded =
+                  WeeklyMatrixTimetableView.kTimeColWidth +
+                      (_matrixDays.length *
+                          WeeklyMatrixTimetableView.kMinDayColWidth) +
+                      16.0;
+              final bool needsHorizontalScroll =
+                  totalMinNeeded > availableWidth;
 
               final double dayColWidth = needsHorizontalScroll
                   ? WeeklyMatrixTimetableView.kMinDayColWidth
-                  : (availableWidth - WeeklyMatrixTimetableView.kTimeColWidth - 16.0) /
+                  : (availableWidth -
+                          WeeklyMatrixTimetableView.kTimeColWidth -
+                          16.0) /
                       _matrixDays.length;
 
               final double tableWidth =
-                  WeeklyMatrixTimetableView.kTimeColWidth + (_matrixDays.length * dayColWidth);
+                  WeeklyMatrixTimetableView.kTimeColWidth +
+                      (_matrixDays.length * dayColWidth);
 
               Widget matrixContent = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildMatrixDayHeadersRow(_matrixDays, dayColWidth, colors),
                   const SizedBox(height: 10),
-                  _buildMatrixBody(_matrixDays, widget.items, dayColWidth, totalHeight, colors),
+                  _buildMatrixBody(_matrixDays, widget.items, dayColWidth,
+                      totalHeight, colors),
                 ],
               );
 
@@ -453,10 +505,13 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
 
   Widget _buildHeader(AppColors colors) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xs),
       decoration: BoxDecoration(
         color: colors.glassSurfaceStrong.withValues(alpha: 0.85),
-        border: Border(bottom: BorderSide(color: colors.glassBorder.withValues(alpha: 0.5))),
+        border: Border(
+            bottom:
+                BorderSide(color: colors.glassBorder.withValues(alpha: 0.5))),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -517,13 +572,16 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
             child: Center(
               child: isToday
                   ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: colors.isDark ? colors.accent : colors.primary,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.28),
+                            color:
+                                (colors.isDark ? colors.accent : colors.primary)
+                                    .withValues(alpha: 0.28),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -560,7 +618,9 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: colors.isDark ? Colors.white : const Color(0xFF1E2430),
+                            color: colors.isDark
+                                ? Colors.white
+                                : const Color(0xFF1E2430),
                           ),
                         ),
                         const SizedBox(height: 1),
@@ -569,7 +629,9 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: colors.isDark ? colors.textMuted : const Color(0xFF6B7280),
+                            color: colors.isDark
+                                ? colors.textMuted
+                                : const Color(0xFF6B7280),
                           ),
                         ),
                       ],
@@ -604,6 +666,13 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                   final slot = entry.value;
                   if (slot.isBreak) return const SizedBox.shrink();
                   final top = _getSlotTop(entry.key);
+                  final dynamicStart = allItems
+                      .where((it) =>
+                          it.periodNumber == slot.periodNumber &&
+                          (it.startTime ?? '').trim().isNotEmpty)
+                      .map((it) => it.startTime!.trim())
+                      .firstOrNull;
+                  final effectiveStart = dynamicStart ?? slot.startTime;
 
                   return Positioned(
                     top: top,
@@ -619,17 +688,21 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: colors.isDark ? colors.textPrimary : const Color(0xFF374151),
+                            color: colors.isDark
+                                ? colors.textPrimary
+                                : const Color(0xFF374151),
                             height: 1.1,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _formatStartTime(slot.startTime), // 08:45, 09:40, etc.
+                          _formatStartTime(effectiveStart),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w500,
-                            color: colors.isDark ? colors.textMuted : const Color(0xFF9CA3AF),
+                            color: colors.isDark
+                                ? colors.textMuted
+                                : const Color(0xFF9CA3AF),
                             height: 1.1,
                           ),
                         ),
@@ -647,7 +720,8 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
             final day = entry.value;
             final dayCode = day['code'] as String;
             final bool isToday = _isToday(dayCode);
-            final double left = WeeklyMatrixTimetableView.kTimeColWidth + (colIdx * dayColWidth);
+            final double left = WeeklyMatrixTimetableView.kTimeColWidth +
+                (colIdx * dayColWidth);
 
             final dayItems = allItems.where((i) {
               return i.dayOfWeek.toUpperCase() == dayCode.toUpperCase();
@@ -677,17 +751,23 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         decoration: BoxDecoration(
-                          color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.05),
+                          color:
+                              (colors.isDark ? colors.accent : colors.primary)
+                                  .withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
 
                   // Empty slot placeholders for unscheduled / free periods
-                  ...WeeklyMatrixTimetableView.slots.asMap().entries.map((slotEntry) {
+                  ...WeeklyMatrixTimetableView.slots
+                      .asMap()
+                      .entries
+                      .map((slotEntry) {
                     final slot = slotEntry.value;
                     if (slot.isBreak) return const SizedBox.shrink();
-                    if (occupiedPeriods.contains(slot.periodNumber)) return const SizedBox.shrink();
+                    if (occupiedPeriods.contains(slot.periodNumber))
+                      return const SizedBox.shrink();
 
                     final top = _getSlotTop(slotEntry.key) + 2.5;
                     final height = slot.height - 5.0;
@@ -706,7 +786,8 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
                           border: Border.all(
                             color: colors.isDark
                                 ? colors.border.withValues(alpha: 0.15)
-                                : const Color(0xFFE5E7EB).withValues(alpha: 0.6),
+                                : const Color(0xFFE5E7EB)
+                                    .withValues(alpha: 0.6),
                             width: 0.8,
                           ),
                         ),
@@ -728,7 +809,6 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
               ),
             );
           }),
-
         ],
       ),
     );
@@ -742,7 +822,8 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
     required AppColors colors,
   }) {
     final item = merged.item;
-    final colorPair = WeeklyMatrixTimetableView.getPastelColorPair(item, colors.isDark);
+    final colorPair =
+        WeeklyMatrixTimetableView.getPastelColorPair(item, colors.isDark);
     final displayCode = WeeklyMatrixTimetableView.getCardDisplayCode(item);
     final isLab = WeeklyMatrixTimetableView.isItemLab(item);
     final isLiveNow = isToday && _isItemActiveNow(item);
@@ -788,7 +869,8 @@ class _WeeklyMatrixTimetableViewState extends State<WeeklyMatrixTimetableView> {
               boxShadow: isLiveNow
                   ? [
                       BoxShadow(
-                        color: (colors.isDark ? colors.accent : colors.primary).withValues(alpha: 0.25),
+                        color: (colors.isDark ? colors.accent : colors.primary)
+                            .withValues(alpha: 0.25),
                         blurRadius: 6,
                         spreadRadius: 1,
                         offset: const Offset(0, 2),
@@ -859,7 +941,8 @@ class TimetableToggleMenuIcon extends StatelessWidget {
         height: 38,
         padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
-          color: colors.isDark ? colors.surfaceElevated : const Color(0xFFEBE7DF),
+          color:
+              colors.isDark ? colors.surfaceElevated : const Color(0xFFEBE7DF),
           borderRadius: BorderRadius.circular(10),
         ),
         child: isWeeklyGrid
@@ -871,7 +954,9 @@ class TimetableToggleMenuIcon extends StatelessWidget {
                       width: 17,
                       height: 3.5,
                       decoration: BoxDecoration(
-                        color: colors.isDark ? Colors.white : const Color(0xFF261E1A),
+                        color: colors.isDark
+                            ? Colors.white
+                            : const Color(0xFF261E1A),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -880,7 +965,9 @@ class TimetableToggleMenuIcon extends StatelessWidget {
                       width: 17,
                       height: 3.5,
                       decoration: BoxDecoration(
-                        color: colors.isDark ? Colors.white : const Color(0xFF261E1A),
+                        color: colors.isDark
+                            ? Colors.white
+                            : const Color(0xFF261E1A),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),

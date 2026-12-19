@@ -1,8 +1,12 @@
 import json
 import io
 import os
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
+from PIL import Image, ImageOps
 
 try:
     import dlib
@@ -38,13 +42,26 @@ class DlibFaceRecognitionEngine(BaseRecognitionEngine):
                 "Please configure FACE_RECOGNITION_ENGINE='scrfd_arcface' to use the ONNX Runtime engine."
             )
 
+    @property
+    def is_available(self) -> bool:
+        if self.__dict__.get("detect_faces") or self.__dict__.get("recognize_image"):
+            return True
+        return DLIB_AVAILABLE
+
     def _decode_image(self, image_bytes_or_array: Any) -> Optional[np.ndarray]:
         if isinstance(image_bytes_or_array, np.ndarray):
             return image_bytes_or_array
         if isinstance(image_bytes_or_array, bytes):
-            nparr = np.frombuffer(image_bytes_or_array, np.uint8)
-            img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-            return img
+            try:
+                pil_img = Image.open(io.BytesIO(image_bytes_or_array))
+                pil_img = ImageOps.exif_transpose(pil_img)
+                if pil_img.mode != "RGB":
+                    pil_img = pil_img.convert("RGB")
+                return np.array(pil_img)[:, :, ::-1].copy()
+            except Exception:
+                if cv2 is not None:
+                    nparr = np.frombuffer(image_bytes_or_array, np.uint8)
+                    return cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         return None
 
     def detect_faces(self, image_bytes_or_array: Any, model: str = "hog") -> List[Tuple[int, int, int, int]]:

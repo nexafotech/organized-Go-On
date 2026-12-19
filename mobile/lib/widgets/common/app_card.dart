@@ -97,7 +97,9 @@ class HeroCard extends StatelessWidget {
         color: colors.hero.withValues(alpha: 0.90),
         borderRadius: effectiveBorderRadius,
         border: Border.all(
-          color: colors.isDark ? Colors.white.withValues(alpha: 0.18) : colors.borderStrong.withValues(alpha: 0.35),
+          color: colors.isDark
+              ? Colors.white.withValues(alpha: 0.18)
+              : colors.borderStrong.withValues(alpha: 0.35),
           width: 1.2,
         ),
         gradient: LinearGradient(
@@ -134,7 +136,8 @@ class HeroCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: effectiveBorderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: AppGlass.blurStandard, sigmaY: AppGlass.blurStandard),
+          filter: ImageFilter.blur(
+              sigmaX: AppGlass.blurStandard, sigmaY: AppGlass.blurStandard),
           child: card,
         ),
       ),
@@ -201,29 +204,46 @@ class GlassCard extends StatelessWidget {
       case GlassCardVariant.elevated:
         bg = customColor ?? colors.glassSurfaceStrong;
         shadows = boxShadow ?? AppGlass.shadowElevated;
-        border = customBorder ?? Border.all(color: borderColor ?? colors.glassBorderStrong, width: borderWidth);
-        gradient = customGradient ?? (colors.isDark ? AppGlass.darkSpecularGradient : AppGlass.specularGradient);
+        border = customBorder ??
+            Border.all(
+                color: borderColor ?? colors.glassBorderStrong,
+                width: borderWidth);
+        gradient = customGradient ??
+            (colors.isDark
+                ? AppGlass.darkSpecularGradient
+                : AppGlass.specularGradient);
         defaultBlur = AppGlass.blurStrong;
         break;
       case GlassCardVariant.muted:
         bg = customColor ?? colors.glassSurfaceSubtle;
         shadows = boxShadow ?? AppElevation.e0;
-        border = customBorder ?? Border.all(color: borderColor ?? colors.border.withValues(alpha: 0.6), width: borderWidth);
+        border = customBorder ??
+            Border.all(
+                color: borderColor ?? colors.border.withValues(alpha: 0.6),
+                width: borderWidth);
         gradient = customGradient ?? AppGlass.subtleSpecularGradient;
         defaultBlur = AppGlass.blurSubtle;
         break;
       case GlassCardVariant.hero:
         bg = customColor ?? colors.glassSurfaceHero;
         shadows = boxShadow ?? AppElevation.e2;
-        border = customBorder ?? Border.all(color: borderColor ?? colors.accent.withValues(alpha: 0.32), width: borderWidth);
+        border = customBorder ??
+            Border.all(
+                color: borderColor ?? colors.accent.withValues(alpha: 0.32),
+                width: borderWidth);
         gradient = customGradient ?? AppGlass.heroSpecularGradient;
         defaultBlur = AppGlass.blurStrong;
         break;
       case GlassCardVariant.standard:
         bg = customColor ?? colors.glassSurface;
         shadows = boxShadow ?? AppGlass.shadow;
-        border = customBorder ?? Border.all(color: borderColor ?? colors.glassBorder, width: borderWidth);
-        gradient = customGradient ?? (colors.isDark ? AppGlass.darkSpecularGradient : AppGlass.specularGradient);
+        border = customBorder ??
+            Border.all(
+                color: borderColor ?? colors.glassBorder, width: borderWidth);
+        gradient = customGradient ??
+            (colors.isDark
+                ? AppGlass.darkSpecularGradient
+                : AppGlass.specularGradient);
         defaultBlur = AppGlass.blurStandard;
         break;
     }
@@ -259,7 +279,9 @@ class GlassCard extends StatelessWidget {
               gradient: LinearGradient(
                 colors: [
                   Colors.transparent,
-                  colors.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.transparent,
+                  colors.isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.transparent,
                   Colors.transparent,
                 ],
               ),
@@ -276,9 +298,13 @@ class GlassCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: effectiveBorderRadius,
-          splashColor: (variant == GlassCardVariant.hero ? colors.onHero : colors.primary)
+          splashColor: (variant == GlassCardVariant.hero
+                  ? colors.onHero
+                  : colors.primary)
               .withValues(alpha: 0.08),
-          highlightColor: (variant == GlassCardVariant.hero ? colors.onHero : colors.primary)
+          highlightColor: (variant == GlassCardVariant.hero
+                  ? colors.onHero
+                  : colors.primary)
               .withValues(alpha: 0.04),
           child: content,
         ),
@@ -304,7 +330,8 @@ class GlassCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: effectiveBorderRadius,
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: effectiveBlur, sigmaY: effectiveBlur),
+            filter:
+                ImageFilter.blur(sigmaX: effectiveBlur, sigmaY: effectiveBlur),
             child: content,
           ),
         ),
@@ -420,7 +447,8 @@ class StatCard extends StatelessWidget {
 
     return GlassCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       borderRadius: AppRadius.largeBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,7 +475,8 @@ class StatCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: effectiveColor.withValues(alpha: 0.12),
                     borderRadius: AppRadius.smallBorder,
-                    border: Border.all(color: effectiveColor.withValues(alpha: 0.22)),
+                    border: Border.all(
+                        color: effectiveColor.withValues(alpha: 0.22)),
                   ),
                   child: Icon(
                     icon,

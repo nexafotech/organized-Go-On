@@ -5,10 +5,11 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.user import User, UserRole, Faculty
-from app.models.academic import ClassSection, Subject, Period, TimetableEntry, FacultyAssignment
+from app.models.academic import ClassSection, Subject, Period, TimetableEntry, FacultyAssignment, assignment_authorized_faculty
 from app.models.student import Student
 from app.models.attendance import AttendanceRecord, ClassSession, SessionStatus
 from app.api.deps import require_faculty
+from app.services.sync_bus import sync_bus
 from app.engines.timetable_engine import get_faculty_schedule, get_active_and_upcoming_class, get_ist_now
 from app.engines.policy_engine import get_active_policy, derive_daily_half_day_status, _status_counts, _safe_percentage
 from app.schemas.faculty_attendance import (
@@ -54,9 +55,31 @@ from app.engines.attendance_engine import (
 router = APIRouter(prefix="/faculty", tags=["Faculty Operations"], dependencies=[Depends(require_faculty)])
 
 
+def _faculty_assignments_query(db: Session, faculty_id: int, class_id: Optional[int] = None, subject_id: Optional[int] = None):
+    """Query FacultyAssignment rows where faculty_id is primary or authorized co-faculty."""
+    q = (
+        db.query(FacultyAssignment)
+        .outerjoin(
+            assignment_authorized_faculty,
+            assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+        )
+        .filter(
+            or_(
+                FacultyAssignment.faculty_id == faculty_id,
+                assignment_authorized_faculty.c.faculty_id == faculty_id,
+            )
+        )
+    )
+    if class_id is not None:
+        q = q.filter(FacultyAssignment.class_id == class_id)
+    if subject_id is not None:
+        q = q.filter(FacultyAssignment.subject_id == subject_id)
+    return q.distinct()
+
+
 def _resolve_faculty_id(current_user: User, db: Session) -> int:
     if current_user.role == UserRole.ADMIN and not current_user.faculty_profile:
-        faculties = db.query(Faculty).all()
+        faculties = db.query(Faculty).filter(Faculty.is_deleted == False).order_by(Faculty.id.asc()).all()
         if not faculties:
             raise HTTPException(status_code=400, detail="No faculty profiles exist")
         return faculties[0].id
@@ -160,7 +183,11 @@ def get_attendance_roster(
     """
     faculty_id = _resolve_faculty_id(current_user, db)
     return get_faculty_attendance_roster(
-        db, faculty_id=faculty_id, timetable_entry_id=timetable_entry_id, date_str=date
+        db,
+        faculty_id=faculty_id,
+        timetable_entry_id=timetable_entry_id,
+        date_str=date,
+        is_admin=(current_user.role == UserRole.ADMIN),
     )
 
 
@@ -177,14 +204,17 @@ def submit_attendance(
     Deduplicates records and writes an AuditLog.
     """
     faculty_id = _resolve_faculty_id(current_user, db)
-    return submit_faculty_attendance(
+    res = submit_faculty_attendance(
         db=db,
         faculty_id=faculty_id,
         user_id=current_user.id,
         timetable_entry_id=payload.timetable_entry_id,
         date_str=payload.date,
-        records=payload.records
+        records=payload.records,
+        is_admin=(current_user.role == UserRole.ADMIN),
     )
+    sync_bus.publish(entity="attendance", action="FACULTY_SUBMIT", entity_id=payload.timetable_entry_id)
+    return res
 
 
 # ─────────────────────────────────────────────────────────────
@@ -234,10 +264,7 @@ def get_class_advisor_timetable_endpoint(
                 ClassSection.class_advisor_id == faculty_id
             ).first()
             if not cs:
-                has_assignment = db.query(FacultyAssignment).filter(
-                    FacultyAssignment.class_id == class_id,
-                    FacultyAssignment.faculty_id == faculty_id
-                ).first()
+                has_assignment = _faculty_assignments_query(db, faculty_id, class_id=class_id).first()
                 if has_assignment:
                     cs = db.query(ClassSection).filter(ClassSection.id == class_id).first()
 
@@ -442,7 +469,7 @@ def submit_class_advisor_attendance_endpoint(
     Returns updated session information and daily summary.
     """
     faculty_id = _resolve_faculty_id(current_user, db)
-    return submit_class_advisor_attendance(
+    res = submit_class_advisor_attendance(
         db=db,
         faculty_id=faculty_id,
         user_id=current_user.id,
@@ -451,6 +478,8 @@ def submit_class_advisor_attendance_endpoint(
         records=payload.records,
         expected_last_updated=payload.expected_last_updated
     )
+    sync_bus.publish(entity="attendance", action="ADVISOR_SUBMIT", entity_id=payload.timetable_entry_id)
+    return res
 
 
 @router.get("/class-advisor/daily-summary", response_model=ClassDailySummaryResponse)
@@ -560,10 +589,8 @@ def get_faculty_authorized_report_options(
         for (s_id,) in sub_ids:
             sub = db.query(Subject).filter(Subject.id == s_id).first()
             if sub:
-                is_teach = db.query(FacultyAssignment).filter(
-                    FacultyAssignment.faculty_id == faculty_id,
-                    FacultyAssignment.class_id == cs_advised.id,
-                    FacultyAssignment.subject_id == s_id
+                is_teach = _faculty_assignments_query(
+                    db, faculty_id, class_id=cs_advised.id, subject_id=s_id
                 ).first() is not None
                 subjects.append(AuthorizedSubjectOption(
                     id=sub.id,
@@ -582,7 +609,7 @@ def get_faculty_authorized_report_options(
         )
 
     # Add other teaching assignments (where faculty is NOT advisor: show ONLY subjects they teach!)
-    assignments = db.query(FacultyAssignment).filter(FacultyAssignment.faculty_id == faculty_id).all()
+    assignments = _faculty_assignments_query(db, faculty_id).all()
     for a in assignments:
         cid = a.class_id
         if cid not in classes_dict:
@@ -619,16 +646,26 @@ def get_faculty_authorized_report_options(
         db.query(func.min(ClassSession.date))
         .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+        .outerjoin(
+            assignment_authorized_faculty,
+            assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+        )
     )
     if cs_advised:
         q_earliest = q_earliest.filter(
             or_(
                 FacultyAssignment.faculty_id == faculty_id,
+                assignment_authorized_faculty.c.faculty_id == faculty_id,
                 FacultyAssignment.class_id == cs_advised.id
             )
         )
     else:
-        q_earliest = q_earliest.filter(FacultyAssignment.faculty_id == faculty_id)
+        q_earliest = q_earliest.filter(
+            or_(
+                FacultyAssignment.faculty_id == faculty_id,
+                assignment_authorized_faculty.c.faculty_id == faculty_id,
+            )
+        )
 
     earliest_date = q_earliest.scalar()
     attendance_start_date = earliest_date if earliest_date else ist_today
@@ -670,10 +707,21 @@ def get_faculty_class_summary(
     # Authorization verification
     assigned_sub_ids = set()
     if not is_advisor:
-        assignments = db.query(FacultyAssignment).filter(
-            FacultyAssignment.faculty_id == faculty_id,
-            FacultyAssignment.class_id == class_id
-        ).all()
+        assignments = (
+            db.query(FacultyAssignment)
+            .outerjoin(
+                assignment_authorized_faculty,
+                assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+            )
+            .filter(
+                FacultyAssignment.class_id == class_id,
+                or_(
+                    FacultyAssignment.faculty_id == faculty_id,
+                    assignment_authorized_faculty.c.faculty_id == faculty_id,
+                ),
+            )
+            .all()
+        )
         if not assignments:
             raise HTTPException(
                 status_code=403,
@@ -689,7 +737,7 @@ def get_faculty_class_summary(
     policy = get_active_policy(db)
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_id, Student.is_active == True)
+        .filter(Student.class_id == class_id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -889,7 +937,7 @@ def get_faculty_student_detail(
     for a specific student within the faculty's authorized scope.
     """
     faculty_id = _resolve_faculty_id(current_user, db)
-    student = db.query(Student).filter(Student.id == student_id).first()
+    student = db.query(Student).filter(Student.id == student_id, Student.is_deleted == False).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
@@ -900,10 +948,7 @@ def get_faculty_student_detail(
     # Authorization check
     assigned_sub_ids = set()
     if not is_advisor:
-        assignments = db.query(FacultyAssignment).filter(
-            FacultyAssignment.faculty_id == faculty_id,
-            FacultyAssignment.class_id == student.class_id
-        ).all()
+        assignments = _faculty_assignments_query(db, faculty_id, class_id=student.class_id).all()
         if not assignments:
             raise HTTPException(
                 status_code=403,
@@ -924,7 +969,10 @@ def get_faculty_student_detail(
         .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
         .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
-        .filter(AttendanceRecord.student_id == student_id)
+        .filter(
+            AttendanceRecord.student_id == student_id,
+            ClassSession.status != SessionStatus.CANCELLED,
+        )
         .order_by(ClassSession.date.asc())
     )
 
@@ -1043,10 +1091,7 @@ def get_faculty_date_matrix(
         else:
             is_class_advisor_scope = True
     else:
-        assignments = db.query(FacultyAssignment).filter(
-            FacultyAssignment.faculty_id == faculty_id,
-            FacultyAssignment.class_id == class_id
-        ).all()
+        assignments = _faculty_assignments_query(db, faculty_id, class_id=class_id).all()
         if not assignments:
             raise HTTPException(
                 status_code=403,
@@ -1077,7 +1122,7 @@ def get_faculty_date_matrix(
     policy = get_active_policy(db)
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_id, Student.is_active == True)
+        .filter(Student.class_id == class_id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -1105,7 +1150,8 @@ def get_faculty_date_matrix(
                 fac = asgn.faculty if asgn else None
                 sess = db.query(ClassSession).filter(
                     ClassSession.timetable_entry_id == tt.id,
-                    ClassSession.date == date
+                    ClassSession.date == date,
+                    ClassSession.status != SessionStatus.CANCELLED,
                 ).first()
                 present_count = 0
                 absent_count = 0
@@ -1159,7 +1205,15 @@ def get_faculty_date_matrix(
             )
         )
         if not is_admin and not is_advisor:
-            tt_query = tt_query.filter(FacultyAssignment.faculty_id == faculty_id)
+            tt_query = tt_query.outerjoin(
+                assignment_authorized_faculty,
+                assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+            ).filter(
+                or_(
+                    FacultyAssignment.faculty_id == faculty_id,
+                    assignment_authorized_faculty.c.faculty_id == faculty_id,
+                )
+            )
 
         tts = tt_query.order_by(Period.period_number.asc()).all()
 
@@ -1170,7 +1224,8 @@ def get_faculty_date_matrix(
             fac = asgn.faculty if asgn else None
             sess = db.query(ClassSession).filter(
                 ClassSession.timetable_entry_id == tt.id,
-                ClassSession.date == date
+                ClassSession.date == date,
+                ClassSession.status != SessionStatus.CANCELLED,
             ).first()
             present_count = 0
             absent_count = 0
@@ -1316,10 +1371,7 @@ def get_faculty_historical_matrix(
         else:
             is_class_advisor_scope = True
     else:
-        assignments = db.query(FacultyAssignment).filter(
-            FacultyAssignment.faculty_id == faculty_id,
-            FacultyAssignment.class_id == class_id
-        ).all()
+        assignments = _faculty_assignments_query(db, faculty_id, class_id=class_id).all()
         if not assignments:
             raise HTTPException(
                 status_code=403,
@@ -1346,7 +1398,10 @@ def get_faculty_historical_matrix(
         db.query(func.min(ClassSession.date))
         .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
-        .filter(FacultyAssignment.class_id == class_id)
+        .filter(
+            FacultyAssignment.class_id == class_id,
+            ClassSession.status != SessionStatus.CANCELLED,
+        )
     )
     if not is_class_advisor_scope:
         q_earliest = q_earliest.filter(FacultyAssignment.subject_id.in_(authorized_sub_ids))
@@ -1371,7 +1426,7 @@ def get_faculty_historical_matrix(
     policy = get_active_policy(db)
     students = (
         db.query(Student)
-        .filter(Student.class_id == class_id, Student.is_active == True)
+        .filter(Student.class_id == class_id, Student.is_active == True, Student.is_deleted == False)
         .order_by(Student.roll_number.asc())
         .all()
     )
@@ -1408,7 +1463,8 @@ def get_faculty_historical_matrix(
                     fac = asgn.faculty if asgn else None
                     sess = db.query(ClassSession).filter(
                         ClassSession.timetable_entry_id == tt.id,
-                        ClassSession.date == cur_date_str
+                        ClassSession.date == cur_date_str,
+                        ClassSession.status != SessionStatus.CANCELLED,
                     ).first()
                     p_cnt, a_cnt, od_cnt, tot = 0, 0, 0, 0
                     stat = "PENDING"
@@ -1460,7 +1516,15 @@ def get_faculty_historical_matrix(
                 )
             )
             if not is_admin and not is_advisor:
-                tt_query = tt_query.filter(FacultyAssignment.faculty_id == faculty_id)
+                tt_query = tt_query.outerjoin(
+                    assignment_authorized_faculty,
+                    assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id,
+                ).filter(
+                    or_(
+                        FacultyAssignment.faculty_id == faculty_id,
+                        assignment_authorized_faculty.c.faculty_id == faculty_id,
+                    )
+                )
 
             tts = tt_query.order_by(Period.period_number.asc()).all()
 
@@ -1471,7 +1535,8 @@ def get_faculty_historical_matrix(
                 fac = asgn.faculty if asgn else None
                 sess = db.query(ClassSession).filter(
                     ClassSession.timetable_entry_id == tt.id,
-                    ClassSession.date == cur_date_str
+                    ClassSession.date == cur_date_str,
+                    ClassSession.status != SessionStatus.CANCELLED,
                 ).first()
                 p_cnt, a_cnt, od_cnt, tot = 0, 0, 0, 0
                 stat = "PENDING"
@@ -1634,7 +1699,7 @@ def get_faculty_profile(
     Returns current authenticated faculty member's profile.
     Strictly derived from authenticated session.
     """
-    from app.core.avatars import resolve_avatar
+    from app.core.avatars import resolve_faculty_avatar
 
     fac = current_user.faculty_profile
     full_name = fac.full_name if fac else (current_user.username)
@@ -1663,7 +1728,7 @@ def get_faculty_profile(
         "email": current_user.email or "",
         "phone": phone or "",
         "department": department or "",
-        "avatar_id": resolve_avatar(avatar_id, current_user.username),
+        "avatar_id": resolve_faculty_avatar(avatar_id, current_user.username),
         "is_active": current_user.is_active,
         "role": current_user.role.value,
         "is_class_advisor": is_class_advisor,
@@ -1688,7 +1753,7 @@ def update_faculty_profile(
     """
     import json
     import re
-    from app.core.avatars import is_valid_avatar, resolve_avatar
+    from app.core.avatars import is_valid_faculty_avatar, resolve_faculty_avatar
     from app.models.audit import AuditLog
 
     fac = current_user.faculty_profile
@@ -1713,10 +1778,10 @@ def update_faculty_profile(
     if "avatar_id" in body:
         new_av = str(body["avatar_id"]).strip() if body["avatar_id"] else None
         if new_av:
-            if not is_valid_avatar(new_av):
+            if not is_valid_faculty_avatar(new_av):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Invalid avatar ID '{new_av}'. Must be one of approved avatar catalog IDs.",
+                    detail=f"Invalid avatar ID '{new_av}'. Must be one of approved faculty avatar catalog IDs.",
                 )
             if fac:
                 fac.avatar_id = new_av
@@ -1800,7 +1865,7 @@ def update_faculty_profile(
         "email": current_user.email or "",
         "phone": (fac.phone if fac else "") or "",
         "department": (fac.department if fac else "") or "",
-        "avatar_id": resolve_avatar(current_user.avatar_id or (fac.avatar_id if fac else None), current_user.username),
+        "avatar_id": resolve_faculty_avatar(current_user.avatar_id or (fac.avatar_id if fac else None), current_user.username),
         "is_active": current_user.is_active,
         "role": current_user.role.value,
         "is_class_advisor": is_class_advisor,
@@ -1820,14 +1885,14 @@ def update_faculty_avatar(
     Updates authenticated faculty member's avatar.
     """
     import json
-    from app.core.avatars import is_valid_avatar, resolve_avatar
+    from app.core.avatars import is_valid_faculty_avatar, resolve_faculty_avatar
     from app.models.audit import AuditLog
 
     avatar_id = body.get("avatar_id")
-    if not avatar_id or not is_valid_avatar(avatar_id):
+    if not avatar_id or not is_valid_faculty_avatar(avatar_id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid avatar ID '{avatar_id}'. Must be one of approved avatar catalog IDs.",
+            detail=f"Invalid avatar ID '{avatar_id}'. Must be one of approved faculty avatar catalog IDs.",
         )
 
     # Fast-path: return immediately if avatar is unchanged

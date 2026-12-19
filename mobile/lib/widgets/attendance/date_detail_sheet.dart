@@ -23,8 +23,6 @@ class DateDetailSheet extends StatelessWidget {
     switch (result?.toUpperCase()) {
       case 'FULL_DAY_PRESENT':
         return colors.present;
-      case 'HALF_DAY_PRESENT':
-        return colors.warning;
       case 'FULL_DAY_ABSENT':
         return colors.absent;
       case 'OD':
@@ -108,14 +106,17 @@ class DateDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final morningPeriods = entry.periods.where((p) => (p.periodNumber ?? 0) <= 4).toList();
-    final afternoonPeriods = entry.periods.where((p) => (p.periodNumber ?? 0) >= 5).toList();
+    final morningPeriods =
+        entry.periods.where((p) => (p.periodNumber ?? 0) <= 4).toList();
+    final afternoonPeriods =
+        entry.periods.where((p) => (p.periodNumber ?? 0) >= 5).toList();
     final dailyColor = _getDailyResultColor(entry.dailyResult, colors);
 
     return ClipRRect(
       borderRadius: AppRadius.sheetBorder,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: AppGlass.blurSheet, sigmaY: AppGlass.blurSheet),
+        filter: ImageFilter.blur(
+            sigmaX: AppGlass.blurSheet, sigmaY: AppGlass.blurSheet),
         child: Container(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -143,137 +144,146 @@ class DateDetailSheet extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-          const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Header
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      entry.date,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textPrimary,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.date,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Daily Attendance Detail',
+                          style:
+                              TextStyle(fontSize: 12, color: colors.textMuted),
+                        ),
+                      ],
+                    ),
+                    if (entry.dailyResult != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: dailyColor.withValues(alpha: 0.15),
+                          borderRadius: AppRadius.pillBorder,
+                          border: Border.all(color: dailyColor, width: 1.2),
+                        ),
+                        child: Text(
+                          entry.dailyResult!.replaceAll('_', ' '),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: dailyColor,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Daily Attendance Detail',
-                      style: TextStyle(fontSize: 12, color: colors.textMuted),
-                    ),
                   ],
                 ),
-                if (entry.dailyResult != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: dailyColor.withValues(alpha: 0.15),
-                      borderRadius: AppRadius.pillBorder,
-                      border: Border.all(color: dailyColor, width: 1.2),
-                    ),
-                    child: Text(
-                      entry.dailyResult!.replaceAll('_', ' '),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: dailyColor,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Divider(height: 24, color: colors.border),
-
-          // Scrollable periods list
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Morning Section Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'MORNING SESSION (P1–P4)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textSecondary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      if (entry.morningSummary != null)
-                        Text(
-                          entry.morningSummary!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  if (morningPeriods.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Text('No morning periods recorded.', style: TextStyle(color: colors.textMuted, fontSize: 12)),
-                    )
-                  else
-                    ...morningPeriods.map((p) => _buildPeriodRow(p, context)),
-
-                  const SizedBox(height: 12),
-
-                  // Afternoon Section Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'AFTERNOON SESSION (P5–P7)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textSecondary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      if (entry.afternoonSummary != null)
-                        Text(
-                          entry.afternoonSummary!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  if (afternoonPeriods.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Text('No afternoon periods recorded.', style: TextStyle(color: colors.textMuted, fontSize: 12)),
-                    )
-                  else
-                    ...afternoonPeriods.map((p) => _buildPeriodRow(p, context)),
-
-                  const SizedBox(height: 20),
-                ],
               ),
-            ),
+              Divider(height: 24, color: colors.border),
+
+              // Scrollable periods list
+              Expanded(
+                child: SingleChildScrollView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Morning Section Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'MORNING SESSION (P1–P4)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textSecondary,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          if (entry.morningSummary != null)
+                            Text(
+                              entry.morningSummary!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (morningPeriods.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Text('No morning periods recorded.',
+                              style: TextStyle(
+                                  color: colors.textMuted, fontSize: 12)),
+                        )
+                      else
+                        ...morningPeriods
+                            .map((p) => _buildPeriodRow(p, context)),
+
+                      const SizedBox(height: 12),
+
+                      // Afternoon Section Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'AFTERNOON SESSION (P5–P7)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: colors.textSecondary,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          if (entry.afternoonSummary != null)
+                            Text(
+                              entry.afternoonSummary!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (afternoonPeriods.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8.0),
+                          child: Text('No afternoon periods recorded.',
+                              style: TextStyle(
+                                  color: colors.textMuted, fontSize: 12)),
+                        )
+                      else
+                        ...afternoonPeriods
+                            .map((p) => _buildPeriodRow(p, context)),
+
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
+        ),
       ),
     );
   }

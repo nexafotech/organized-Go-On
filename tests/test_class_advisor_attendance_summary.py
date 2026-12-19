@@ -23,6 +23,21 @@ def summary_test_client():
 def setup_summary_test_db():
     db: Session = SessionLocal()
 
+    # Clean up any leftover test records from previous crashes
+    old_user = db.query(User).filter(User.username == "advisor_summary_user").first()
+    if old_user:
+        db.query(Faculty).filter(Faculty.user_id == old_user.id).delete()
+        db.query(User).filter(User.id == old_user.id).delete()
+    for cname in ["CSE-Summary-64", "CSE-Summary-Empty"]:
+        old_cls = db.query(ClassSection).filter(ClassSection.name == cname).first()
+        if old_cls:
+            db.query(Student).filter(Student.class_id == old_cls.id).delete()
+            db.query(FacultyAssignment).filter(FacultyAssignment.class_id == old_cls.id).delete()
+            db.query(ClassSection).filter(ClassSection.id == old_cls.id).delete()
+    db.query(Period).filter(Period.period_number.in_([101, 102, 103])).delete()
+    db.query(Subject).filter(Subject.code.in_(["CS-101", "CS-102"])).delete()
+    db.commit()
+
     # Ensure active policy exists with COUNT_AS_PRESENT
     policy = db.query(AttendancePolicy).filter(AttendancePolicy.is_active == True).first()
     if not policy:
@@ -184,7 +199,23 @@ def setup_summary_test_db():
     }
 
     # Cleanup test records
-    db.close()
+    try:
+        sess_ids = [sess1.id, sess2.id, sess3.id, sess_cancelled.id]
+        db.query(AttendanceRecord).filter(AttendanceRecord.session_id.in_(sess_ids)).delete(synchronize_session=False)
+        db.query(ClassSession).filter(ClassSession.id.in_(sess_ids)).delete(synchronize_session=False)
+        db.query(TimetableEntry).filter(TimetableEntry.id.in_([tt1.id, tt2.id, tt3.id])).delete(synchronize_session=False)
+        db.query(Period).filter(Period.id.in_([p1.id, p2.id, p3.id])).delete(synchronize_session=False)
+        db.query(FacultyAssignment).filter(FacultyAssignment.id.in_([asgn1.id, asgn2.id])).delete(synchronize_session=False)
+        db.query(Subject).filter(Subject.id.in_([sub1.id, sub2.id])).delete(synchronize_session=False)
+        db.query(Student).filter(Student.class_id == class_sec.id).delete(synchronize_session=False)
+        db.query(ClassSection).filter(ClassSection.id.in_([class_sec.id, empty_class.id])).delete(synchronize_session=False)
+        db.query(Faculty).filter(Faculty.id == advisor_faculty.id).delete(synchronize_session=False)
+        db.query(User).filter(User.id == advisor_user.id).delete(synchronize_session=False)
+        db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
 
 
 def test_1_class_with_64_distinct_students_and_multiple_scheduled_periods(summary_test_client, setup_summary_test_db):

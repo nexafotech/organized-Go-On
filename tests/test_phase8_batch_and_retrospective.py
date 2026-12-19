@@ -1,5 +1,6 @@
 import io
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from fastapi.testclient import TestClient

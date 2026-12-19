@@ -18,6 +18,7 @@ Comprehensive test suite for Milestone 10C.13.2 — Timetable & Faculty Conflict
 """
 
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -170,7 +171,7 @@ def test_1_same_class_day_period_rejected(client, test_data, db_session):
 
     assert res.status_code == 400
     detail = res.json()["detail"]
-    assert "already occupied" in detail.lower() or "class slot conflict" in detail.lower()
+    assert "already occupied" in detail.lower() or "class slot conflict" in detail.lower() or "already has a scheduled class" in detail.lower()
     assert "Monday" in detail
     assert "Class 1" in detail
 
@@ -314,7 +315,7 @@ def test_6_conflict_on_create_rejected(client, test_data):
     }, headers=headers)
 
     assert res.status_code == 400
-    assert "already occupied" in res.json()["detail"].lower()
+    assert "already occupied" in res.json()["detail"].lower() or "already has a scheduled class" in res.json()["detail"].lower()
 
 
 def test_7_conflict_on_update_rejected(client, test_data, db_session):
@@ -340,7 +341,7 @@ def test_7_conflict_on_update_rejected(client, test_data, db_session):
     }, headers=headers)
 
     assert res.status_code == 400
-    assert "already occupied" in res.json()["detail"].lower()
+    assert "already occupied" in res.json()["detail"].lower() or "already has a scheduled class" in res.json()["detail"].lower()
 
 
 def test_8_conflict_on_move_rejected(client, test_data, db_session):
@@ -365,7 +366,7 @@ def test_8_conflict_on_move_rejected(client, test_data, db_session):
     }, headers=headers)
 
     assert res.status_code == 400
-    assert "already occupied" in res.json()["detail"].lower()
+    assert "already occupied" in res.json()["detail"].lower() or "already has a scheduled class" in res.json()["detail"].lower()
 
 
 def test_9_conflict_on_duplicate_rejected(client, test_data, db_session):
@@ -390,7 +391,7 @@ def test_9_conflict_on_duplicate_rejected(client, test_data, db_session):
     }, headers=headers)
 
     assert res.status_code == 400
-    assert "already occupied" in res.json()["detail"].lower()
+    assert "already occupied" in res.json()["detail"].lower() or "already has a scheduled class" in res.json()["detail"].lower()
 
 
 def test_10_valid_move_accepted(client, test_data, db_session):

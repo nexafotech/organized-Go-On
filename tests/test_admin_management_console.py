@@ -1,4 +1,5 @@
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone, date
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

@@ -1,20 +1,24 @@
+import logging
 from typing import List, Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
+
+logger = logging.getLogger(__name__)
 
 from app.core.database import get_db
 from app.models.user import User, Faculty
 from app.models.student import Student
 from app.models.academic import ClassSection, Subject, TimetableEntry, FacultyAssignment
 from app.models.attendance import (
-    ClassSession, AttendanceRecord, AttendanceStatus, SessionStatus,
+    ClassSession, AttendanceRecord, AttendanceAuditHistory, AttendanceStatus, SessionStatus,
     RecognitionSource, ReviewStatus
 )
 from app.models.audit import AuditLog
 from app.api.deps import require_admin
-from app.engines.attendance_engine import get_session_details_with_roster, admin_correct_attendance
+from app.services.sync_bus import sync_bus
+from app.engines.attendance_engine import get_session_details_with_roster, admin_correct_attendance, resolve_attendance_marker, resolve_attendance_modifier
 from app.schemas.academic import (
     ClassSessionCreate, ClassSessionUpdate, ClassSessionOut,
     AttendanceRecordOut, AttendanceManualCreate, AttendanceUpdate
@@ -34,6 +38,8 @@ def _build_attendance_out(rec: AttendanceRecord) -> AttendanceRecordOut:
     tt = sess.timetable_entry if sess else None
     assign = tt.assignment if tt else None
     st = rec.student
+    marker_name, marker_emp, marker_fid = resolve_attendance_marker(rec, sess)
+    modifier_name = resolve_attendance_modifier(rec)
 
     return AttendanceRecordOut(
         id=rec.id,
@@ -50,7 +56,11 @@ def _build_attendance_out(rec: AttendanceRecord) -> AttendanceRecordOut:
         recognized_via=rec.recognized_via.value if hasattr(rec.recognized_via, "value") else str(rec.recognized_via),
         review_status=rec.review_status.value if hasattr(rec.review_status, "value") else str(rec.review_status),
         od_reason=rec.od_reason,
-        marked_by_name=f"User #{rec.marked_by_user_id}" if rec.marked_by_user_id else None,
+        marked_by_name=marker_name,
+        marked_by_employee_id=marker_emp,
+        marked_by_faculty_id=marker_fid,
+        last_modified_by_name=modifier_name,
+        last_modified_at=rec.updated_at.isoformat() if rec.updated_at else None,
         marked_at=rec.marked_at.isoformat() if rec.marked_at else None,
     )
 
@@ -74,7 +84,19 @@ def admin_list_attendance(
     db: Session = Depends(get_db)
 ):
     """Admin endpoint to query and filter attendance records across classes, subjects, dates, and students."""
-    query = db.query(AttendanceRecord).join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+    query = (
+        db.query(AttendanceRecord)
+        .options(
+            joinedload(AttendanceRecord.student).joinedload(Student.class_section),
+            joinedload(AttendanceRecord.marked_by_user).joinedload(User.faculty_profile),
+            joinedload(AttendanceRecord.last_modified_by).joinedload(User.faculty_profile),
+            joinedload(AttendanceRecord.session).joinedload(ClassSession.timetable_entry).joinedload(TimetableEntry.assignment).joinedload(FacultyAssignment.subject),
+            joinedload(AttendanceRecord.session).joinedload(ClassSession.timetable_entry).joinedload(TimetableEntry.assignment).joinedload(FacultyAssignment.class_section),
+            joinedload(AttendanceRecord.session).joinedload(ClassSession.submitted_by_faculty),
+            joinedload(AttendanceRecord.session).joinedload(ClassSession.faculty),
+        )
+        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+    )
 
     if student_id is not None:
         query = query.filter(AttendanceRecord.student_id == student_id)
@@ -91,7 +113,7 @@ def admin_list_attendance(
             st_enum = AttendanceStatus(status.upper())
             query = query.filter(AttendanceRecord.status == st_enum)
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail=f"Invalid attendance status filter '{status}'")
 
     if class_id is not None or subject_id is not None:
         query = query.outerjoin(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id).outerjoin(
@@ -102,7 +124,16 @@ def admin_list_attendance(
         if subject_id is not None:
             query = query.filter(FacultyAssignment.subject_id == subject_id)
 
-    records = query.order_by(AttendanceRecord.id.desc()).offset(offset).limit(limit).all()
+    records = (
+        query.order_by(
+            ClassSession.date.desc(),
+            ClassSession.id.desc(),
+            AttendanceRecord.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return [_build_attendance_out(r) for r in records]
 
 
@@ -116,9 +147,22 @@ def admin_manual_create_attendance(
     sess = db.query(ClassSession).filter(ClassSession.id == data.session_id).first()
     if not sess:
         raise HTTPException(status_code=404, detail=f"Session ID {data.session_id} not found")
-    st = db.query(Student).filter(Student.id == data.student_id).first()
+    st = db.query(Student).filter(
+        Student.id == data.student_id,
+        Student.is_deleted == False,
+    ).first()
     if not st:
         raise HTTPException(status_code=404, detail=f"Student ID {data.student_id} not found")
+    session_class_id = (
+        sess.timetable_entry.assignment.class_id
+        if (sess.timetable_entry and sess.timetable_entry.assignment)
+        else None
+    )
+    if session_class_id is not None and st.class_id != session_class_id:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Student {st.roll_number} does not belong to this session's class"
+        )
 
     try:
         status_enum = AttendanceStatus(data.status.upper())
@@ -130,17 +174,23 @@ def admin_manual_create_attendance(
         AttendanceRecord.student_id == data.student_id
     ).first()
 
+    now_utc = datetime.now(timezone.utc)
     if existing:
         old_status = existing.status.value
+        status_changed = (old_status != status_enum.value)
         existing.status = status_enum
         existing.recognized_via = RecognitionSource.MANUAL
         existing.review_status = ReviewStatus.APPROVED
         existing.od_reason = data.od_reason
-        existing.marked_by_user_id = current_user.id
-        existing.marked_at = datetime.now(timezone.utc)
+        existing.last_modified_by_user_id = current_user.id
+        existing.updated_at = now_utc
+        if not existing.marked_by_user_id:
+            existing.marked_by_user_id = current_user.id
         record = existing
         audit_msg = f"Updated attendance for student #{st.id} ({st.roll_number}) in session #{sess.id}: {old_status} -> {status_enum.value}"
     else:
+        old_status = None
+        status_changed = True
         record = AttendanceRecord(
             session_id=data.session_id,
             student_id=data.student_id,
@@ -150,12 +200,30 @@ def admin_manual_create_attendance(
             review_status=ReviewStatus.APPROVED,
             od_reason=data.od_reason,
             marked_by_user_id=current_user.id,
-            marked_at=datetime.now(timezone.utc)
+            last_modified_by_user_id=current_user.id,
+            marked_at=now_utc,
+            updated_at=now_utc
         )
         db.add(record)
         audit_msg = f"Manually added attendance ({status_enum.value}) for student #{st.id} ({st.roll_number}) in session #{sess.id}"
 
     db.flush()
+    audit_hist = AttendanceAuditHistory(
+        session_id=data.session_id,
+        attendance_record_id=record.id,
+        student_id=data.student_id,
+        action="ADMIN_CORRECTION" if old_status else "INITIAL_SUBMISSION",
+        old_status=old_status,
+        new_status=status_enum.value,
+        changed_by_user_id=current_user.id,
+        changed_by_role="ADMIN",
+        reason=f"Admin manual update ({status_enum.value})",
+        timestamp=now_utc
+    )
+    db.add(audit_hist)
+    sess.last_modified_by_user_id = current_user.id
+    sess.last_modified_at = now_utc
+
     audit = AuditLog(
         user_id=current_user.id,
         action="ATTENDANCE_MANUAL_ADDED",
@@ -165,6 +233,33 @@ def admin_manual_create_attendance(
     db.add(audit)
     db.commit()
     db.refresh(record)
+    sync_bus.publish(entity="attendance", action="MANUAL_CREATE", entity_id=record.id)
+
+    # Dispatches student notification if status genuinely changed
+    if status_changed:
+        try:
+            from app.services.notification_service import NotificationService
+            if old_status:
+                NotificationService.send_attendance_status_change_notification(
+                    db=db,
+                    record=record,
+                    old_status=old_status,
+                    new_status=status_enum,
+                    actor_name="Administrator",
+                )
+            else:
+                NotificationService.send_attendance_marking_notifications(
+                    db=db,
+                    session_id=data.session_id,
+                    records_data=[{
+                        "student_id": data.student_id,
+                        "status": status_enum.value,
+                        "od_reason": data.od_reason,
+                    }],
+                )
+        except Exception as e:
+            logger.error(f"Failed to dispatch manual attendance notification for student #{data.student_id}: {e}", exc_info=True)
+
     return _build_attendance_out(record)
 
 
@@ -186,6 +281,9 @@ def admin_update_attendance(
         raise HTTPException(status_code=400, detail=f"Invalid status '{data.status}'")
 
     old_st = rec.status.value
+    status_changed = (old_st != new_st.value)
+
+    now_utc = datetime.now(timezone.utc)
     rec.status = new_st
     if data.review_status:
         try:
@@ -195,10 +293,30 @@ def admin_update_attendance(
     if data.od_reason is not None:
         rec.od_reason = data.od_reason
 
-    rec.marked_by_user_id = current_user.id
-    rec.marked_at = datetime.now(timezone.utc)
+    rec.last_modified_by_user_id = current_user.id
+    rec.updated_at = now_utc
+    if not rec.marked_by_user_id:
+        rec.marked_by_user_id = current_user.id
+
+    if rec.session:
+        rec.session.last_modified_by_user_id = current_user.id
+        rec.session.last_modified_at = now_utc
 
     st_roll = rec.student.roll_number if rec.student else f"Student #{rec.student_id}"
+    audit_hist = AttendanceAuditHistory(
+        session_id=rec.session_id,
+        attendance_record_id=rec.id,
+        student_id=rec.student_id,
+        action="ADMIN_CORRECTION",
+        old_status=old_st,
+        new_status=new_st.value,
+        changed_by_user_id=current_user.id,
+        changed_by_role="ADMIN",
+        reason=f"Admin corrected record #{record_id}: {old_st} -> {new_st.value}",
+        timestamp=now_utc
+    )
+    db.add(audit_hist)
+
     audit = AuditLog(
         user_id=current_user.id,
         action="ATTENDANCE_CORRECTED",
@@ -208,6 +326,22 @@ def admin_update_attendance(
     db.add(audit)
     db.commit()
     db.refresh(rec)
+    sync_bus.publish(entity="attendance", action="ADMIN_UPDATE", entity_id=rec.id)
+
+    # Dispatches student notification if status genuinely changed
+    if status_changed:
+        try:
+            from app.services.notification_service import NotificationService
+            NotificationService.send_attendance_status_change_notification(
+                db=db,
+                record=rec,
+                old_status=old_st,
+                new_status=new_st,
+                actor_name="Administrator",
+            )
+        except Exception as e:
+            logger.error(f"Failed to dispatch attendance status change notification for record #{record_id}: {e}", exc_info=True)
+
     return _build_attendance_out(rec)
 
 
@@ -223,15 +357,29 @@ def admin_delete_attendance(
         raise HTTPException(status_code=404, detail="Attendance record not found")
 
     st_roll = rec.student.roll_number if rec.student else f"Student #{rec.student_id}"
+    old_st_val = rec.status.value if hasattr(rec.status, "value") else str(rec.status)
+    db.add(AttendanceAuditHistory(
+        session_id=rec.session_id,
+        attendance_record_id=rec.id,
+        student_id=rec.student_id,
+        action="ADMIN_DELETE",
+        old_status=old_st_val,
+        new_status="DELETED",
+        changed_by_user_id=current_user.id,
+        changed_by_role="ADMIN",
+        reason=f"Admin deleted record #{record_id} ({st_roll})",
+        timestamp=datetime.now(timezone.utc),
+    ))
     audit = AuditLog(
         user_id=current_user.id,
         action="ATTENDANCE_DELETED",
         target=st_roll,
-        details=f"Deleted attendance record #{record_id} ({st_roll}, Status: {rec.status.value}) from session #{rec.session_id}"
+        details=f"Deleted attendance record #{record_id} ({st_roll}, Status: {old_st_val}) from session #{rec.session_id}"
     )
     db.add(audit)
     db.delete(rec)
     db.commit()
+    sync_bus.publish(entity="attendance", action="ADMIN_DELETE", entity_id=record_id)
     return {"message": "Attendance record deleted successfully", "record_id": record_id}
 
 
@@ -258,7 +406,7 @@ def admin_list_sessions(
             st_enum = SessionStatus(status.upper())
             query = query.filter(ClassSession.status == st_enum)
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail=f"Invalid session status filter '{status}'")
     if class_id is not None:
         query = (
             query.join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
@@ -266,7 +414,36 @@ def admin_list_sessions(
             .filter(FacultyAssignment.class_id == class_id)
         )
 
-    sessions = query.order_by(ClassSession.id.desc()).all()
+    from sqlalchemy import func as sa_func
+
+    sessions = (
+        query.options(
+            joinedload(ClassSession.faculty),
+            joinedload(ClassSession.timetable_entry)
+            .joinedload(TimetableEntry.assignment)
+            .joinedload(FacultyAssignment.subject),
+            joinedload(ClassSession.timetable_entry)
+            .joinedload(TimetableEntry.assignment)
+            .joinedload(FacultyAssignment.class_section),
+        )
+        .order_by(
+            ClassSession.date.desc(),
+            ClassSession.id.desc(),
+        )
+        .all()
+    )
+
+    session_ids = [s.id for s in sessions]
+    count_map = {}
+    if session_ids:
+        rows = (
+            db.query(AttendanceRecord.session_id, sa_func.count(AttendanceRecord.id))
+            .filter(AttendanceRecord.session_id.in_(session_ids))
+            .group_by(AttendanceRecord.session_id)
+            .all()
+        )
+        count_map = {sid: cnt for sid, cnt in rows}
+
     result = []
     for s in sessions:
         tt_entry = s.timetable_entry
@@ -282,7 +459,7 @@ def admin_list_sessions(
             "subject_code": assignment.subject.code if assignment and assignment.subject else "N/A",
             "subject_name": assignment.subject.name if assignment and assignment.subject else "N/A",
             "class_name": assignment.class_section.name if assignment and assignment.class_section else "N/A",
-            "attendance_count": len(s.attendance_records or []),
+            "attendance_count": count_map.get(s.id, 0),
             "start_timestamp": s.start_timestamp.isoformat() if s.start_timestamp else None,
             "end_timestamp": s.end_timestamp.isoformat() if s.end_timestamp else None
         })
@@ -310,6 +487,16 @@ def admin_create_session(
         tt = db.query(TimetableEntry).filter(TimetableEntry.id == data.timetable_entry_id).first()
         if not tt:
             raise HTTPException(status_code=404, detail=f"Timetable Entry ID {data.timetable_entry_id} not found")
+        existing = db.query(ClassSession).filter(
+            ClassSession.timetable_entry_id == data.timetable_entry_id,
+            ClassSession.date == data.date,
+            ClassSession.status.in_([SessionStatus.ACTIVE, SessionStatus.COMPLETED])
+        ).first()
+        if existing:
+            raise HTTPException(
+                status_code=400,
+                detail=f"A session (#{existing.id}, status={existing.status.value}) already exists for this timetable slot on {data.date}."
+            )
 
     sess_status = SessionStatus.SCHEDULED
     if data.status:
@@ -467,6 +654,7 @@ def admin_correct_session_attendance(
         reason=data.reason,
         admin_user_id=current_user.id
     )
+    sync_bus.publish(entity="attendance", action="ADMIN_CORRECTION", entity_id=record.id)
 
     return {
         "message": "Admin correction applied and logged to AuditLog",

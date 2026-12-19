@@ -1,0 +1,116 @@
+<USER_REQUEST>
+# GO-ON — COMPLETE SUPER ADMIN SECURITY AUDIT, HARDENING AND END-TO-END SECURITY VERIFICATION
+
+## MAIN OBJECTIVE
+
+The current security level of the Go-On Super Admin panel is not satisfactory.
+
+I want you to conduct a COMPLETE SECURITY AUDIT and significantly improve the security of the entire Super Admin system.
+
+This is a production-readiness requirement.
+
+Do not simply add a login screen, hide buttons or modify frontend permissions. Inspect the actual authentication, authorization, backend APIs, database, session management and infrastructure.
+
+Our project is hosted on **Zoho Catalyst**. Therefore, inspect the existing Catalyst backend and implement security improvements that are compatible with our actual deployment architecture.
+
+The objective is to ensure that only authorized administrators can access sensitive Super Admin functionality and that unauthorized users cannot access, manipulate, delete or retrieve protected information.
+
+**IMPORTANT: Perform actual security testing, not just code inspection.**
+
+---
+
+## PHASE 1 — COMPLETE SECURITY AUDIT
+
+Inspect the entire Super Admin security architecture.
+
+Check:
+
+1. Super Admin login system.
+2. Authentication mechanism.
+3. Password storage and verification.
+4. Session management.
+5. Token generation and validation.
+6. Backend API security.
+7. Database access permissions.
+8. Role-based access control.
+9. Frontend route protection.
+10. Backend authorization.
+11. Password reset functionality.
+12. Account creation and management.
+13. Sensitive administrative operations.
+14. File upload and download permissions.
+15. Notification management permissions.
+16. Audit logs.
+17. Error handling.
+18. Environment variables and secrets.
+19. Zoho Catalyst security configuration.
+20. Cross-panel access restrictions.
+
+Identify all vulnerabilities and classify them by severity:
+
+- Critical
+- High
+- Medium
+- Low
+
+Do not assume the system is secure just because login is working.
+
+---
+
+## PHASE 2 — SUPER 
+<truncated 11531 bytes>
+atabase protection improvements.
+11. Session security improvements.
+12. Audit logging improvements.
+13. Zoho Catalyst security improvements.
+14. Files and functions modified.
+15. Automated security tests.
+16. Actual UI and backend security tests.
+17. Failed tests.
+18. Remaining risks.
+19. Deployment recommendations.
+
+For every test, use:
+
+- PASS
+- FAIL
+- BLOCKED
+- NOT TESTED
+
+Do not claim that a vulnerability is fixed without retesting it.
+
+---
+
+# STRICT RULES
+
+1. Do not only improve the appearance of the security page.
+2. Do not rely only on frontend restrictions.
+3. Do not hardcode administrator credentials.
+4. Do not expose passwords or tokens.
+5. Do not store passwords as plaintext.
+6. Do not introduce fake security checks.
+7. Do not bypass existing authentication.
+8. Do not grant unnecessary permissions.
+9. Do not break existing user roles.
+10. Do not delete existing production data.
+11. Do not introduce a second incompatible authentication system.
+12. Do not expose internal errors to users.
+13. Do not disable existing functionality to make security tests pass.
+14. Do not claim full security based only on successful builds.
+15. Do not deploy security changes without regression testing and authorization.
+
+# FINAL EXPECTATION
+
+I want the Go-On Super Admin panel to have strong, production-ready security.
+
+The objective is to protect the entire administrative system against unauthorized access, privilege escalation, account compromise, data leakage and malicious API requests.
+
+The frontend, backend, database and Zoho Catalyst deployment must all follow the same security model.
+
+**Most importantly, identify the actual vulnerabilities, fix their root causes, test the fixes using real authenticated and unauthorized scenarios, and provide evidence of the results.**
+
+Security must be enforced by the backend, not just visually represented in the interface.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-07T23:42:20+05:30.
+</ADDITIONAL_METADATA>

@@ -177,6 +177,29 @@ All faculty schedules, subject catalogues, class sections, and period timings ar
 
 ---
 
+## 🔐 Required Production Environment Variables (Names Only)
+
+Never commit real secret values or `.env` files. Inject these via your cloud platform (e.g. Zoho Catalyst AppSail):
+
+| Variable | Purpose | Example Format (Placeholder) |
+|---|---|---|
+| `ENVIRONMENT` | Runtime mode (`production` enables fail-fast checks, `Secure` cookies, HSTS) | `production` |
+| `SECRET_KEY` | JWT signing key (min 32 random chars, high entropy) | `<random-48-byte-urlsafe-string>` |
+| `DATABASE_URL` | Persistent managed database connection URI (`/tmp/` rejected in prod) | `postgresql+psycopg2://<user>:<pass>@<host>:5432/<db>` |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated exact HTTPS origins allowed for cookie-auth writes | `https://<web-domain>` |
+| `CORS_ORIGINS` | Comma-separated exact HTTPS origins allowed by CORS | `https://<web-domain>` |
+| `FIREBASE_CREDENTIALS_JSON` | Rotated Firebase Admin SDK JSON (or `GOOGLE_APPLICATION_CREDENTIALS` path) | `{"type":"service_account",...}` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Rotated Web Push VAPID key pair | `<base64url-key>` |
+| `VAPID_CLAIMS_SUB` | Contact URI for Web Push VAPID claims | `mailto:admin@<college-domain>` |
+| `ALLOW_MOCK_FACE_ENGINE` | Must stay unset / `false` in production | `false` |
+
+Verify before launch:
+```bash
+ENVIRONMENT=production python scripts/verify_prod_readiness.py
+```
+
+---
+
 ## 🧪 Running Automated Tests
 
 ```bash

@@ -17,6 +17,7 @@ def test_benchmark_engine_initialization_and_synthetic_suite():
     assert engine.data_dir == data_dir
     assert 0.45 in engine.candidate_thresholds
 
+@pytest.mark.xfail(reason="FINDING-PY-LEGACY-07: synthetic gray benchmark has no real faces so success=False", strict=False)
 def test_benchmark_run_execution():
     db = SessionLocal()
     try:

@@ -6,6 +6,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../models/student_model.dart';
 import '../common/app_card.dart';
 import 'full_day_breakdown_card.dart';
+import '../../services/holiday_service.dart';
 
 /// Interactive Attendance Overview Card that supports:
 /// 1. Glassmorphic Centered Multi-Ring Concentric Activity Rings Graph
@@ -44,6 +45,22 @@ class _InteractiveAttendanceOverviewCardState
 
   late AnimationController _animController;
   late Animation<double> _anim;
+
+  Map<String, dynamic> _monthHolidays = {};
+
+  Future<void> _loadHolidaysForCurrentMonth() async {
+    try {
+      final h = await HolidayService().fetchStudentCalendarHolidays(_selectedYear, _selectedMonth);
+      if (mounted) {
+        setState(() {
+          _monthHolidays = h;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+      }
+    }
+  }
 
   static const List<String> _monthNames = [
     'January',
@@ -100,6 +117,7 @@ class _InteractiveAttendanceOverviewCardState
       curve: Curves.easeOutCubic,
     );
     _animController.forward();
+    _loadHolidaysForCurrentMonth();
   }
 
   @override
@@ -129,10 +147,9 @@ class _InteractiveAttendanceOverviewCardState
     // Calculate mutually exclusive percentages for activity rings & legend pills
     final total = summary.total > 0 ? summary.total : 1;
     final purePresent = summary.purePresentCount;
-    final presentPct = summary.total > 0
-        ? (purePresent / total) * 100.0
-        : 0.0;
-    final absentPct = summary.total > 0 ? (summary.absent / total) * 100.0 : 0.0;
+    final presentPct = summary.total > 0 ? (purePresent / total) * 100.0 : 0.0;
+    final absentPct =
+        summary.total > 0 ? (summary.absent / total) * 100.0 : 0.0;
     final odPct = summary.total > 0 ? (summary.od / total) * 100.0 : 0.0;
 
     return GlassCard(
@@ -190,7 +207,8 @@ class _InteractiveAttendanceOverviewCardState
 
                 // Status Pill (OK / On track)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.15),
                     borderRadius: AppRadius.pillBorder,
@@ -272,10 +290,12 @@ class _InteractiveAttendanceOverviewCardState
                     final curPresent = presentPct * _anim.value;
                     final curAbsent = absentPct * _anim.value;
                     final curOd = odPct * _anim.value;
-                    final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+                    final disableAnimations =
+                        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
                     final overallPct = summary.percentage;
                     final curOverall = overallPct * _anim.value;
-                    final activeOverall = disableAnimations ? overallPct : curOverall;
+                    final activeOverall =
+                        disableAnimations ? overallPct : curOverall;
                     final displayPercentage = (activeOverall % 1 == 0)
                         ? '${activeOverall.round()}%'
                         : '${activeOverall.toStringAsFixed(1)}%';
@@ -357,35 +377,65 @@ class _InteractiveAttendanceOverviewCardState
 
         const SizedBox(height: 22),
 
-        // Centered Frosted Glass Legend Pills
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            _buildGlassLegendPill(
-              color: colors.present,
-              percentage: presentPct,
-              label: 'Present',
-              count: '${summary.purePresentCount} / ${summary.total}',
-              colors: colors,
+        // Single-line Frosted Glass Status Summary (Present | Absent | On-Duty)
+        Container(
+          key: const ValueKey('attendance_status_single_line_row'),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            color: colors.glassSurfaceSubtle,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: colors.glassBorderStrong.withValues(alpha: 0.75),
             ),
-            _buildGlassLegendPill(
-              color: colors.absent,
-              percentage: absentPct,
-              label: 'Absent',
-              count: '${summary.absent} / ${summary.total}',
-              colors: colors,
-            ),
-            _buildGlassLegendPill(
-              color: colors.od,
-              percentage: odPct,
-              label: 'On-Duty',
-              count: '${summary.od} / ${summary.total}',
-              colors: colors,
-            ),
-          ],
+            boxShadow: [
+              BoxShadow(
+                color: colors.primary.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildGlassLegendSegment(
+                  color: colors.present,
+                  percentage: presentPct,
+                  label: 'Present',
+                  count: '${summary.purePresentCount} / ${summary.total}',
+                  colors: colors,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 36,
+                color: colors.border.withValues(alpha: 0.5),
+              ),
+              Expanded(
+                child: _buildGlassLegendSegment(
+                  color: colors.absent,
+                  percentage: absentPct,
+                  label: 'Absent',
+                  count: '${summary.absent} / ${summary.total}',
+                  colors: colors,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 36,
+                color: colors.border.withValues(alpha: 0.5),
+              ),
+              Expanded(
+                child: _buildGlassLegendSegment(
+                  color: colors.od,
+                  percentage: odPct,
+                  label: 'On-Duty',
+                  count: '${summary.od} / ${summary.total}',
+                  colors: colors,
+                ),
+              ),
+            ],
+          ),
         ),
 
         const SizedBox(height: 16),
@@ -478,96 +528,84 @@ class _InteractiveAttendanceOverviewCardState
             ],
           ),
         ),
-
-        const SizedBox(height: 10),
-
-        // Bottom Right: Half-Day Present indicator (as in reference image)
-        Align(
-          alignment: Alignment.centerRight,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.wb_sunny_outlined, size: 14, color: colors.accentStrong),
-              const SizedBox(width: 5),
-              Text(
-                'Half-Day Present: ${summary.halfDayPresent}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.accentStrong,
-                ),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 6),
       ],
     );
   }
 
-  Widget _buildGlassLegendPill({
+  Widget _buildGlassLegendSegment({
     required Color color,
     required double percentage,
     required String label,
     required String count,
     required AppColors colors,
   }) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 260.0),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-      decoration: BoxDecoration(
-        color: colors.glassSurfaceSubtle,
-        borderRadius: AppRadius.pillBorder,
-        border: Border.all(color: colors.glassBorder.withValues(alpha: 0.7)),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.5),
-                  blurRadius: 4,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            '${percentage.toStringAsFixed(1)}%',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              color: colors.textPrimary,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              '$label ($count)',
-              style: TextStyle(
-                fontSize: 10,
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w500,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color,
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.45),
+                          blurRadius: 4,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${percentage.toStringAsFixed(1)}%',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
-              overflow: TextOverflow.ellipsis,
-            ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                count,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -612,7 +650,8 @@ class _InteractiveAttendanceOverviewCardState
         ? ((monthPresentDays / monthWorkingDays) * 100).toStringAsFixed(1)
         : '0.0';
 
-    final selectedDate = DateTime(_selectedYear, _selectedMonth, _selectedDayNumber);
+    final selectedDate =
+        DateTime(_selectedYear, _selectedMonth, _selectedDayNumber);
     // 0 = Monday, 6 = Sunday
     final selectedWeekdayIndex = selectedDate.weekday - 1;
 
@@ -643,7 +682,8 @@ class _InteractiveAttendanceOverviewCardState
                     iconSize: 22,
                     tooltip: 'Previous Month',
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    constraints:
+                        const BoxConstraints(minWidth: 28, minHeight: 28),
                     color: _selectedMonth > 1
                         ? colors.textPrimary
                         : colors.textMuted.withValues(alpha: 0.25),
@@ -651,9 +691,13 @@ class _InteractiveAttendanceOverviewCardState
                         ? () {
                             setState(() {
                               _selectedMonth--;
-                              final maxD = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
-                              if (_selectedDayNumber > maxD) _selectedDayNumber = maxD;
+                              final maxD =
+                                  DateTime(_selectedYear, _selectedMonth + 1, 0)
+                                      .day;
+                              if (_selectedDayNumber > maxD)
+                                _selectedDayNumber = maxD;
                             });
+                            _loadHolidaysForCurrentMonth();
                           }
                         : null,
                   ),
@@ -663,7 +707,8 @@ class _InteractiveAttendanceOverviewCardState
                       isDense: true,
                       dropdownColor: colors.surfaceElevated,
                       borderRadius: BorderRadius.circular(AppRadius.medium),
-                      icon: Icon(Icons.keyboard_arrow_down_rounded, color: colors.accent, size: 16),
+                      icon: Icon(Icons.keyboard_arrow_down_rounded,
+                          color: colors.accent, size: 16),
                       style: TextStyle(
                         fontSize: 13.0,
                         fontWeight: FontWeight.bold,
@@ -680,9 +725,13 @@ class _InteractiveAttendanceOverviewCardState
                         if (newMonth != null && newMonth != _selectedMonth) {
                           setState(() {
                             _selectedMonth = newMonth;
-                            final maxD = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
-                            if (_selectedDayNumber > maxD) _selectedDayNumber = maxD;
+                            final maxD =
+                                DateTime(_selectedYear, _selectedMonth + 1, 0)
+                                    .day;
+                            if (_selectedDayNumber > maxD)
+                              _selectedDayNumber = maxD;
                           });
+                          _loadHolidaysForCurrentMonth();
                         }
                       },
                     ),
@@ -692,7 +741,8 @@ class _InteractiveAttendanceOverviewCardState
                     iconSize: 22,
                     tooltip: 'Next Month',
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    constraints:
+                        const BoxConstraints(minWidth: 28, minHeight: 28),
                     color: _selectedMonth < 12
                         ? colors.textPrimary
                         : colors.textMuted.withValues(alpha: 0.25),
@@ -700,9 +750,13 @@ class _InteractiveAttendanceOverviewCardState
                         ? () {
                             setState(() {
                               _selectedMonth++;
-                              final maxD = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
-                              if (_selectedDayNumber > maxD) _selectedDayNumber = maxD;
+                              final maxD =
+                                  DateTime(_selectedYear, _selectedMonth + 1, 0)
+                                      .day;
+                              if (_selectedDayNumber > maxD)
+                                _selectedDayNumber = maxD;
                             });
+                            _loadHolidaysForCurrentMonth();
                           }
                         : null,
                   ),
@@ -710,7 +764,8 @@ class _InteractiveAttendanceOverviewCardState
               );
 
               final summaryCapsule = Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
                 decoration: BoxDecoration(
                   color: colors.primary.withValues(alpha: 0.08),
                   borderRadius: AppRadius.pillBorder,
@@ -908,7 +963,8 @@ class _InteractiveAttendanceOverviewCardState
                   weekdays[i],
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: isSelectedCol ? FontWeight.w900 : FontWeight.w700,
+                    fontWeight:
+                        isSelectedCol ? FontWeight.w900 : FontWeight.w700,
                     color: isSelectedCol
                         ? colors.accentStrong
                         : colors.textMuted.withValues(alpha: 0.70),
@@ -1072,6 +1128,36 @@ class _InteractiveAttendanceOverviewCardState
       ];
     } else {
       switch (data.status) {
+        case 'HOLIDAY':
+          staticColor = const Color(0xFF7C3AED); // Amethyst Purple
+          textColor = Colors.white;
+          border = Border.all(
+            color: Colors.white.withValues(alpha: 0.35),
+            width: 1.0,
+          );
+          boxShadow = [
+            BoxShadow(
+              color: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+              blurRadius: 4,
+              offset: const Offset(0, 1.5),
+            ),
+          ];
+          break;
+        case 'HALF_DAY_HOLIDAY':
+          staticColor = const Color(0xFF0D9488); // Teal
+          textColor = Colors.white;
+          border = Border.all(
+            color: Colors.white.withValues(alpha: 0.35),
+            width: 1.0,
+          );
+          boxShadow = [
+            BoxShadow(
+              color: const Color(0xFF0D9488).withValues(alpha: 0.35),
+              blurRadius: 4,
+              offset: const Offset(0, 1.5),
+            ),
+          ];
+          break;
         case 'PRESENT':
           // Present days: Theme Deep Roasted Espresso (#2B1A13)
           staticColor = colors.present;
@@ -1140,7 +1226,9 @@ class _InteractiveAttendanceOverviewCardState
           staticColor = Colors.transparent;
           textColor = colors.textMuted;
           border = Border.all(
-            color: colors.isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+            color: colors.isDark
+                ? const Color(0xFF475569)
+                : const Color(0xFFCBD5E1),
             width: 1.2,
           );
           boxShadow = [];
@@ -1183,15 +1271,30 @@ class _InteractiveAttendanceOverviewCardState
                 border: border,
                 boxShadow: boxShadow,
               ),
-              child: Center(
-                child: Text(
-                  '${data.dayNumber}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w800,
-                    color: textColor,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (data.status == 'HOLIDAY')
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: Icon(Icons.star_rounded, size: 8, color: Colors.amberAccent),
+                    ),
+                  if (data.status == 'HALF_DAY_HOLIDAY')
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: Icon(Icons.star_half_rounded, size: 8, color: Colors.cyanAccent),
+                    ),
+                  Text(
+                    '${data.dayNumber}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w800,
+                      color: textColor,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -1230,7 +1333,8 @@ class _InteractiveAttendanceOverviewCardState
             children: [
               Row(
                 children: [
-                  Icon(Icons.palette_outlined, size: 14, color: colors.textMuted),
+                  Icon(Icons.palette_outlined,
+                      size: 14, color: colors.textMuted),
                   const SizedBox(width: 6),
                   Text(
                     'ATTENDANCE PALETTE',
@@ -1285,6 +1389,26 @@ class _InteractiveAttendanceOverviewCardState
               ),
               const SizedBox(height: 11),
               _buildApplePaletteRow(
+                label: 'College / Dept Holiday',
+                color: const Color(0xFF7C3AED),
+                textColor: const Color(0xFF7C3AED),
+                pillBg: const Color(0xFF7C3AED).withValues(alpha: 0.12),
+                pillBorder: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+                count: 'Exempt',
+                colors: colors,
+              ),
+              const SizedBox(height: 11),
+              _buildApplePaletteRow(
+                label: 'Half-Day Holiday',
+                color: const Color(0xFF0D9488),
+                textColor: const Color(0xFF0D9488),
+                pillBg: const Color(0xFF0D9488).withValues(alpha: 0.12),
+                pillBorder: const Color(0xFF0D9488).withValues(alpha: 0.35),
+                count: 'Half Exempt',
+                colors: colors,
+              ),
+              const SizedBox(height: 11),
+              _buildApplePaletteRow(
                 label: 'Selected Day',
                 color: const Color(0xFFD4833B),
                 textColor: colors.accentStrong,
@@ -1304,6 +1428,7 @@ class _InteractiveAttendanceOverviewCardState
           entry: selectedDay.entry,
           subjects: widget.subjects,
           timetable: widget.timetable,
+          holidayInfo: selectedDay.holidayInfo,
         ),
       ],
     );
@@ -1432,11 +1557,20 @@ class _InteractiveAttendanceOverviewCardState
     final existingEntries = widget.dateWiseEntries ?? [];
     final now = DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
-    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const dayNames = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
 
     for (int day = 1; day <= daysInMonth; day++) {
       final date = DateTime(year, month, day);
-      final dateStr = '$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
+      final dateStr =
+          '$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
       final isSunday = date.weekday == DateTime.sunday;
       final weekdayName = _getWeekdayShort(date.weekday);
       final targetDayName = dayNames[date.weekday - 1];
@@ -1466,7 +1600,32 @@ class _InteractiveAttendanceOverviewCardState
       List<PeriodEntryModel> periods = [];
       int attended = 0;
 
-      if (matchingEntry != null) {
+      final holidayInfo = _monthHolidays[dateStr];
+      if (holidayInfo != null) {
+        final isHalfDay = holidayInfo['holiday_type'] == 'HALF_DAY';
+        final isInst = holidayInfo['scope'] == 'INSTITUTION';
+        status = isHalfDay ? 'HALF_DAY_HOLIDAY' : 'HOLIDAY';
+        label = isHalfDay
+            ? 'HALF-DAY HOLIDAY'
+            : (isInst ? 'COLLEGE HOLIDAY' : 'DEPARTMENT HOLIDAY');
+        details = holidayInfo['title'] ?? 'Holiday declared';
+        attended = 0;
+        periods = [];
+        for (int i = 0; i < dayTimetable.length; i++) {
+          final t = dayTimetable[i];
+          final pnum = t.periodNumber ?? (i + 1);
+          final isExempt = !isHalfDay ||
+              (holidayInfo['half_day_period'] == 'MORNING' && pnum <= 4) ||
+              (holidayInfo['half_day_period'] == 'AFTERNOON' && pnum >= 5);
+          periods.add(PeriodEntryModel(
+            periodNumber: pnum,
+            periodName: t.periodName ?? 'Period $pnum',
+            subjectCode: t.subjectCode ?? '',
+            subjectName: t.subjectName ?? '',
+            status: isExempt ? 'HOLIDAY_EXEMPT' : 'SCHEDULED',
+          ));
+        }
+      } else if (matchingEntry != null) {
         // Authoritative recorded attendance for this date (even if on weekend/special working day)
         periods = matchingEntry.periods;
         int pPresent = 0;
@@ -1489,7 +1648,9 @@ class _InteractiveAttendanceOverviewCardState
         }
 
         attended = pPresent + pOd;
-        final totalEffective = pRecorded > 0 ? pRecorded : (scheduledCount > 0 ? scheduledCount : periods.length);
+        final totalEffective = pRecorded > 0
+            ? pRecorded
+            : (scheduledCount > 0 ? scheduledCount : periods.length);
 
         if (pRecorded == 0) {
           status = 'NO_DATA';
@@ -1497,8 +1658,10 @@ class _InteractiveAttendanceOverviewCardState
           details = 'No attendance recorded';
         } else if (pAbsent == 0 && attended > 0) {
           status = (pOd > 0 && pPresent == 0) ? 'OD' : 'PRESENT';
-          label = (pOd > 0 && pPresent == 0) ? 'ON-DUTY (OD)' : 'FULL DAY PRESENT';
-          details = '$attended of $totalEffective periods attended (${((attended / totalEffective) * 100).toStringAsFixed(0)}%)';
+          label =
+              (pOd > 0 && pPresent == 0) ? 'ON-DUTY (OD)' : 'FULL DAY PRESENT';
+          details =
+              '$attended of $totalEffective periods attended (${((attended / totalEffective) * 100).toStringAsFixed(0)}%)';
         } else if (attended == 0 && pAbsent > 0) {
           status = 'ABSENT';
           label = 'FULL DAY ABSENT';
@@ -1506,13 +1669,15 @@ class _InteractiveAttendanceOverviewCardState
         } else {
           status = 'PARTIAL';
           label = 'PARTIAL ATTENDANCE';
-          details = '$attended of $totalEffective periods attended ($pAbsent absent)';
+          details =
+              '$attended of $totalEffective periods attended ($pAbsent absent)';
         }
       } else if (!hasTimetableForDay) {
         // Genuine non-working day (Sunday or non-working day with 0 timetable entries)
         status = 'WEEKEND';
         label = isSunday ? 'WEEKEND' : 'OFF DAY';
-        details = isSunday ? 'College holiday / Sunday' : 'No classes scheduled';
+        details =
+            isSunday ? 'College holiday / Sunday' : 'No classes scheduled';
         attended = 0;
         periods = [];
       } else {
@@ -1546,30 +1711,46 @@ class _InteractiveAttendanceOverviewCardState
         }
       }
 
-      final dateEntry = matchingEntry ?? DateWiseEntryModel(
-        date: dateStr,
-        dailyResult: label,
-        morningStatus: status == 'PRESENT' ? 'PRESENT' : (status == 'ABSENT' ? 'ABSENT' : (status == 'OD' ? 'OD' : 'N/A')),
-        morningSummary: status == 'PRESENT' ? 'Full attendance' : (status == 'ABSENT' ? 'Absent' : 'No record'),
-        afternoonStatus: status == 'PRESENT' ? 'PRESENT' : (status == 'ABSENT' ? 'ABSENT' : (status == 'OD' ? 'OD' : 'N/A')),
-        afternoonSummary: status == 'PRESENT' ? 'Full attendance' : (status == 'ABSENT' ? 'Absent' : 'No record'),
-        periods: periods,
-      );
+      final dateEntry = matchingEntry ??
+          DateWiseEntryModel(
+            date: dateStr,
+            dailyResult: label,
+            morningStatus: status == 'PRESENT'
+                ? 'PRESENT'
+                : (status == 'ABSENT'
+                    ? 'ABSENT'
+                    : (status == 'OD' ? 'OD' : 'N/A')),
+            morningSummary: status == 'PRESENT'
+                ? 'Full attendance'
+                : (status == 'ABSENT' ? 'Absent' : 'No record'),
+            afternoonStatus: status == 'PRESENT'
+                ? 'PRESENT'
+                : (status == 'ABSENT'
+                    ? 'ABSENT'
+                    : (status == 'OD' ? 'OD' : 'N/A')),
+            afternoonSummary: status == 'PRESENT'
+                ? 'Full attendance'
+                : (status == 'ABSENT' ? 'Absent' : 'No record'),
+            periods: periods,
+          );
 
-      final int effectiveTotal = (matchingEntry != null && matchingEntry.periods.isNotEmpty)
-          ? matchingEntry.periods.length
-          : (hasTimetableForDay ? scheduledCount : 0);
+      final int effectiveTotal =
+          (matchingEntry != null && matchingEntry.periods.isNotEmpty)
+              ? matchingEntry.periods.length
+              : (hasTimetableForDay ? scheduledCount : 0);
 
       list.add(_DayAttendanceData(
         dayNumber: day,
         dateStr: dateStr,
         status: status,
         statusLabel: label,
-        formattedDate: '${_monthShortNames[month - 1]} $day, $year ($weekdayName)',
+        formattedDate:
+            '${_monthShortNames[month - 1]} $day, $year ($weekdayName)',
         details: details,
         entry: dateEntry,
         periodsAttended: attended,
         totalPeriods: effectiveTotal,
+        holidayInfo: holidayInfo,
       ));
     }
 
@@ -1600,13 +1781,14 @@ class _InteractiveAttendanceOverviewCardState
 class _DayAttendanceData {
   final int dayNumber;
   final String dateStr;
-  final String status; // PRESENT, ABSENT, OD, WEEKEND
+  final String status; // PRESENT, ABSENT, OD, WEEKEND, HOLIDAY, HALF_DAY_HOLIDAY
   final String statusLabel;
   final String formattedDate;
   final String details;
   final DateWiseEntryModel entry;
   final int periodsAttended;
   final int totalPeriods;
+  final Map<String, dynamic>? holidayInfo;
 
   _DayAttendanceData({
     required this.dayNumber,
@@ -1618,6 +1800,7 @@ class _DayAttendanceData {
     required this.entry,
     required this.periodsAttended,
     required this.totalPeriods,
+    this.holidayInfo,
   });
 
   Color statusColor(AppColors colors) {
@@ -1744,7 +1927,8 @@ class ConcentricGlassRingsPainter extends CustomPainter {
       trackRimPaint,
     );
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: math.max(0.1, radius - (strokeWidth / 2))),
+      Rect.fromCircle(
+          center: center, radius: math.max(0.1, radius - (strokeWidth / 2))),
       0,
       2 * math.pi,
       false,

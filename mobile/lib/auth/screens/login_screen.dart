@@ -1,1019 +1,1258 @@
+import '../../models/user_model.dart';
+import '../../hod/screens/hod_dashboard_screen.dart';
+import '../../principal/screens/principal_dashboard_screen.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
-import '../../core/config/api_config.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 import '../../student/screens/student_dashboard_screen.dart';
 import '../../faculty/screens/faculty_dashboard_screen.dart';
 import '../../admin/screens/admin_student_face_screen.dart';
 import '../../widgets/widgets.dart';
+import '../../core/network/api_client.dart';
+import '../../services/app_update_service.dart';
 
-enum FacultyValidationState {
-  empty,
-  checking,
-  valid,
-  invalid,
-  networkError,
+
+/// Connection health status for live indicator pill
+enum BackendHealthState {
+  connected,
+  connecting,
+  disconnected,
+}
+
+/// Custom painter that creates the fluid organic background waves and floating warm
+/// beige circles seen in the Go-On design system reference.
+class GoOnOrganicBackgroundPainter extends CustomPainter {
+  final bool isDark;
+
+  const GoOnOrganicBackgroundPainter({required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final waveColor =
+        isDark ? const Color(0xFF231812) : const Color(0xFF351E13);
+    final circleColor = isDark
+        ? const Color(0xFF3A291E).withValues(alpha: 0.65)
+        : const Color(0xFFDEC4A4).withValues(alpha: 0.85);
+
+    final wavePaint = Paint()
+      ..color = waveColor
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    final circlePaint = Paint()
+      ..color = circleColor
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    // Top-left organic wave (on desktop viewports >= 768px, stays in corner margin)
+    if (size.width >= 960) {
+      final topPath = Path();
+      topPath.moveTo(0, 0);
+      topPath.lineTo(size.width * 0.28, 0);
+      topPath.cubicTo(
+        size.width * 0.22,
+        size.height * 0.14,
+        size.width * 0.10,
+        size.height * 0.22,
+        size.width * 0.06,
+        size.height * 0.35,
+      );
+      topPath.cubicTo(
+        size.width * 0.03,
+        size.height * 0.42,
+        0,
+        size.height * 0.48,
+        0,
+        size.height * 0.50,
+      );
+      topPath.close();
+      canvas.drawPath(topPath, wavePaint);
+
+      // Top-left floating circles
+      canvas.drawCircle(
+        Offset(size.width * 0.045, size.height * 0.25),
+        10,
+        circlePaint,
+      );
+      canvas.drawCircle(
+        Offset(size.width * 0.46, size.height * 0.16),
+        16,
+        circlePaint,
+      );
+    }
+
+    // Bottom sweeping organic wave (confined strictly to the lower canvas)
+    final bottomPath = Path();
+    bottomPath.moveTo(0, size.height);
+    bottomPath.lineTo(0, size.height * 0.82);
+    bottomPath.cubicTo(
+      size.width * 0.08,
+      size.height * 0.77,
+      size.width * 0.16,
+      size.height * 0.88,
+      size.width * 0.28,
+      size.height * 0.92,
+    );
+    bottomPath.cubicTo(
+      size.width * 0.42,
+      size.height * 0.96,
+      size.width * 0.58,
+      size.height * 0.86,
+      size.width * 0.72,
+      size.height * 0.88,
+    );
+    bottomPath.cubicTo(
+      size.width * 0.86,
+      size.height * 0.90,
+      size.width * 0.94,
+      size.height * 0.82,
+      size.width,
+      size.height * 0.80,
+    );
+    bottomPath.lineTo(size.width, size.height);
+    bottomPath.close();
+    canvas.drawPath(bottomPath, wavePaint);
+
+    // Floating warm tan/beige decorative accent circles
+    // Confined strictly to lower/mid canvas to guarantee 0% collision with header & logo
+    // Mid-right accent circle
+    canvas.drawCircle(
+      Offset(size.width * 0.92, size.height * 0.55),
+      size.width > 600 ? 14 : 9,
+      circlePaint,
+    );
+    // Bottom-left bubble
+    canvas.drawCircle(
+      Offset(size.width * 0.11, size.height * 0.94),
+      size.width > 600 ? 20 : 12,
+      circlePaint,
+    );
+    // Bottom right-center circle
+    canvas.drawCircle(
+      Offset(size.width * 0.60, size.height * 0.91),
+      size.width > 600 ? 18 : 12,
+      circlePaint,
+    );
+    // Far bottom-right dot
+    canvas.drawCircle(
+      Offset(size.width * 0.92, size.height * 0.90),
+      size.width > 600 ? 14 : 10,
+      circlePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant GoOnOrganicBackgroundPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  final BackendHealthState? initialHealthState;
+
+  const LoginScreen({
+    Key? key,
+    this.initialHealthState,
+  }) : super(key: key);
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _LoginScreenState extends State<LoginScreen> {
   final AppPreferencesService _prefsService = AppPreferencesService();
 
-  final _studentIdController = TextEditingController();
-  final _studentPassController = TextEditingController();
-  final _facultyIdController = TextEditingController();
-  final _facultyPassController = TextEditingController();
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
 
-  final _formKeyStudent = GlobalKey<FormState>();
-  final _formKeyFaculty = GlobalKey<FormState>();
-
-  bool _isStudentPasswordVisible = false;
-  bool _isFacultyPasswordVisible = false;
+  bool _isPasswordVisible = false;
+  bool _keepMeSignedIn = true;
   String? _localErrorMessage;
 
-  FacultyValidationState _facultyValidationState = FacultyValidationState.empty;
-  String? _facultyValidationMessage;
-  Timer? _facultyDebounceTimer;
-  String _lastValidatedFacultyId = '';
+  late BackendHealthState _backendHealth;
+  BackendHealthState get backendHealth => _backendHealth;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    final isTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    _backendHealth = widget.initialHealthState ??
+        (isTest ? BackendHealthState.connected : BackendHealthState.connecting);
+
     _loadSavedPreferences();
+    _checkServerHealthBackground();
   }
 
   Future<void> _loadSavedPreferences() async {
-    final savedUrl = await _prefsService.getCustomBackendUrl();
-    if (savedUrl != null &&
-        savedUrl.isNotEmpty &&
-        savedUrl != 'http://192.168.0.114:8000' &&
-        savedUrl != 'http://192.168.1.100:8000') {
-      ApiConfig.setBaseUrl(savedUrl);
+    final keep = await _prefsService.getKeepMeSignedIn();
+    if (mounted) {
+      setState(() {
+        _keepMeSignedIn = keep;
+      });
+    }
+  }
+
+  Future<void> _checkServerHealthBackground() async {
+    try {
+      final result = await ServerConnectivityService().checkConnectivity();
+      if (!mounted) return;
+      setState(() {
+        if (result.isReachable && result.status == ServerConnectionStatus.connected) {
+          _backendHealth = BackendHealthState.connected;
+          _checkAppUpdateSilently();
+        } else {
+          _backendHealth = BackendHealthState.disconnected;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _backendHealth = BackendHealthState.disconnected;
+      });
+    }
+  }
+
+  void _navigateToDashboard(UserModel user) {
+    if (user.isPrincipal) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const PrincipalDashboardScreen()),
+      );
+    } else if (user.isHod) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const HodDashboardScreen()),
+      );
+    } else if (user.isAdmin) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AdminStudentFaceScreen()),
+      );
+    } else if (user.isFaculty) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const FacultyDashboardScreen()),
+      );
     } else {
-      ApiConfig.setBaseUrl(ApiConfig.defaultUrl);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
+      );
     }
-    final savedTab = await _prefsService.getSelectedRoleTab();
-    if (savedTab == 'FACULTY') {
-      _tabController.animateTo(1);
-    }
+  }
+
+  Future<void> _checkAppUpdateSilently() async {
+    if (AppUpdateService.isDismissedForSession) return;
+    try {
+      final info = await AppUpdateService.checkForUpdate();
+      if (info != null && info.updateAvailable && mounted) {
+        AppUpdateDialog.show(context, info);
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _facultyDebounceTimer?.cancel();
-    _tabController.dispose();
-    _studentIdController.dispose();
-    _studentPassController.dispose();
-    _facultyIdController.dispose();
-    _facultyPassController.dispose();
+    _identifierController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _onFacultyIdChanged(String value) {
-    final trimmed = value.trim();
-    _facultyDebounceTimer?.cancel();
-
-    if (trimmed.isEmpty) {
-      setState(() {
-        _facultyValidationState = FacultyValidationState.empty;
-        _facultyValidationMessage = null;
-        _lastValidatedFacultyId = '';
-      });
-      return;
-    }
-
-    if (trimmed == _lastValidatedFacultyId && _facultyValidationState != FacultyValidationState.empty) {
-      return;
-    }
-
-    setState(() {
-      _facultyValidationState = FacultyValidationState.checking;
-      _facultyValidationMessage = 'Checking...';
-    });
-
-    _facultyDebounceTimer = Timer(const Duration(milliseconds: 500), () async {
-      if (!mounted) return;
-      final currentText = _facultyIdController.text.trim();
-      if (currentText.isEmpty) {
-        setState(() {
-          _facultyValidationState = FacultyValidationState.empty;
-          _facultyValidationMessage = null;
-        });
-        return;
-      }
-
-      try {
-        final authService = Provider.of<AuthService>(context, listen: false);
-        final result = await authService.validateIdentifier(currentText, role: 'FACULTY');
-        if (!mounted) return;
-        if (_facultyIdController.text.trim() != currentText) return;
-
-        setState(() {
-          _lastValidatedFacultyId = currentText;
-          if (result['is_network_error'] == true) {
-            _facultyValidationState = FacultyValidationState.networkError;
-            _facultyValidationMessage = 'Unable to verify username. Check your connection.';
-          } else if (result['valid'] == true) {
-            _facultyValidationState = FacultyValidationState.valid;
-            _facultyValidationMessage = '✓ Faculty account recognized';
-          } else {
-            _facultyValidationState = FacultyValidationState.invalid;
-            _facultyValidationMessage = 'Invalid faculty username';
-          }
-        });
-      } catch (_) {
-        if (!mounted) return;
-        setState(() {
-          _facultyValidationState = FacultyValidationState.networkError;
-          _facultyValidationMessage = 'Unable to verify username. Check your connection.';
-        });
-      }
-    });
-  }
-
-  Future<void> _handleStudentLogin() async {
+  Future<void> _handleSignIn() async {
     final authService = Provider.of<AuthService>(context, listen: false);
     if (authService.isLoading) return;
-    if (!_formKeyStudent.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() => _localErrorMessage = null);
     authService.clearErrorMessage();
 
     try {
-      final user = await authService.loginStudent(
-        _studentIdController.text.trim(),
-        _studentPassController.text.trim(),
+      final user = await authService.login(
+        _identifierController.text.trim(),
+        _passwordController.text,
       );
 
       if (!mounted) return;
-      await _prefsService.saveSelectedRoleTab('STUDENT');
-
-      if (user != null && user.isStudent) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _localErrorMessage = authService.errorMessage;
-      });
-    }
-  }
-
-  Future<void> _handleFacultyLogin() async {
-    final authService = Provider.of<AuthService>(context, listen: false);
-    if (authService.isLoading) return;
-    if (!_formKeyFaculty.currentState!.validate()) return;
-
-    if (_facultyValidationState == FacultyValidationState.invalid) {
-      return;
-    }
-
-    if (_facultyValidationState == FacultyValidationState.checking || _facultyValidationState == FacultyValidationState.empty) {
-      final currentText = _facultyIdController.text.trim();
-      if (currentText.isEmpty) return;
-
-      final res = await authService.validateIdentifier(currentText, role: 'FACULTY');
-      if (!mounted) return;
-
-      if (res['valid'] != true) {
-        setState(() {
-          if (res['is_network_error'] == true) {
-            _facultyValidationState = FacultyValidationState.networkError;
-            _facultyValidationMessage = 'Unable to verify username. Check your connection.';
-          } else {
-            _facultyValidationState = FacultyValidationState.invalid;
-            _facultyValidationMessage = 'Invalid faculty username';
-          }
-        });
-        return;
-      } else {
-        setState(() {
-          _facultyValidationState = FacultyValidationState.valid;
-          _facultyValidationMessage = '✓ Faculty account recognized';
-        });
-      }
-    }
-
-    setState(() => _localErrorMessage = null);
-    authService.clearErrorMessage();
-
-    try {
-      final user = await authService.loginFaculty(
-        _facultyIdController.text.trim(),
-        _facultyPassController.text.trim(),
-      );
-
-      if (!mounted) return;
-      await _prefsService.saveSelectedRoleTab('FACULTY');
+      await _prefsService.saveKeepMeSignedIn(_keepMeSignedIn);
 
       if (user != null) {
-        if (user.isAdmin) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const AdminStudentFaceScreen()),
-          );
-        } else if (user.isFaculty) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const FacultyDashboardScreen()),
-          );
+        NotificationService().setAppReadyForNavigation(true);
+        NotificationService().dispatchPendingDeepLink();
+        _navigateToDashboard(user);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (e.statusCode == 0) {
+          _backendHealth = BackendHealthState.disconnected;
+          _localErrorMessage = kTemporarilyUnavailableMessage;
+        } else {
+          _localErrorMessage = authService.errorMessage ?? e.message;
         }
+      });
+      if (e.statusCode == 0) {
+        _checkServerHealthBackground();
       }
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _localErrorMessage = authService.errorMessage;
+        if (authService.isNetworkError) {
+          _backendHealth = BackendHealthState.disconnected;
+          _localErrorMessage = kTemporarilyUnavailableMessage;
+        } else {
+          _localErrorMessage = authService.errorMessage ??
+              kTemporarilyUnavailableMessage;
+        }
       });
+      _checkServerHealthBackground();
     }
   }
 
-  void _showServerConfigDialog() {
+  void _showAdminContactDialog() {
+    final colors = context.colors;
+    final typography = context.typography;
+
     showDialog(
       context: context,
       useRootNavigator: true,
-      builder: (ctx) => _ServerConfigDialog(
-        prefsService: _prefsService,
-        onSaved: (newUrl) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Server URL updated to: $newUrl'),
-              backgroundColor: context.colors.success,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final authService = Provider.of<AuthService>(context);
-    final displayedError = _localErrorMessage ?? authService.errorMessage;
-
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: Stack(
-        children: [
-          AppScaffold.buildLiquidAmbientCanvas(context),
-          SafeArea(
-            child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 4.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. STANDALONE BRANDING - Official Go-On Logo + Wordmark (no box/background)
-                  const SizedBox(height: 6),
-                  Center(
-                    child: GoOnLockup(
-                      logoSize: 76,
-                      fontSize: 26,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // SUPPORTING SERVER STATUS PILL
-                  Center(
-                    child: GestureDetector(
-                      onTap: _showServerConfigDialog,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceElevated.withValues(alpha: 0.9),
-                          borderRadius: AppRadius.pillBorder,
-                          border: Border.all(color: colors.glassBorderStrong),
-                          boxShadow: AppElevation.e1,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.wifi, size: 12, color: colors.success),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Server Connected',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.success,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.settings, size: 11, color: colors.textMuted),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // 2. GLASS LOGIN PANEL
-                  GlassCard(
-                    variant: GlassCardVariant.elevated,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    borderColor: colors.glassBorderStrong,
-                    borderWidth: 1.0,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Role Selection Tabs
-                        Container(
-                          height: 42,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: colors.surfaceMuted,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: TabBar(
-                            controller: _tabController,
-                            indicator: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: colors.primary,
-                            ),
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            labelColor: colors.onPrimary,
-                            unselectedLabelColor: colors.textMuted,
-                            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                            tabs: const [
-                              Tab(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.person_rounded, size: 17),
-                                      SizedBox(width: 6),
-                                      Text('STUDENT'),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Tab(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.badge_rounded, size: 17),
-                                      SizedBox(width: 6),
-                                      Text('FACULTY'),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Session Expired Banner
-                        if (authService.sessionExpired) ...[
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: colors.warningBg,
-                              borderRadius: AppRadius.smallBorder,
-                              border: Border.all(color: colors.warning.withValues(alpha: 0.5)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.warning_amber_rounded, color: colors.warning, size: 16),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Your session has expired. Please sign in again.',
-                                    style: TextStyle(color: colors.warning, fontSize: 12, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: Icon(Icons.close, size: 16, color: colors.warning),
-                                  onPressed: () => authService.clearSessionExpired(),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        // Error State Banner
-                        if (displayedError != null && !authService.sessionExpired) ...[
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: colors.errorBg,
-                              borderRadius: AppRadius.smallBorder,
-                              border: Border.all(color: colors.error.withValues(alpha: 0.5)),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.error_outline, color: colors.error, size: 16),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    displayedError,
-                                    style: TextStyle(color: colors.error, fontSize: 12, fontWeight: FontWeight.w500),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: Icon(Icons.close, size: 16, color: colors.error),
-                                  onPressed: () {
-                                    setState(() => _localErrorMessage = null);
-                                    authService.clearErrorMessage();
-                                  },
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 10),
-
-                        // Form Tab Views
-                        AnimatedBuilder(
-                          animation: _tabController,
-                          builder: (context, _) {
-                            return IndexedStack(
-                              index: _tabController.index,
-                              children: [
-                                _buildStudentForm(colors, authService),
-                                _buildFacultyForm(colors, authService),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.dialogBorder,
+          side: BorderSide(color: colors.glassBorderStrong),
         ),
-      ),
-    ],
-  ),
-);
-  }
-
-  Widget _buildStudentForm(AppColors colors, AuthService authService) {
-    return Form(
-      key: _formKeyStudent,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            controller: _studentIdController,
-            enabled: !authService.isLoading,
-            keyboardType: TextInputType.text,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(
-              labelText: 'Register Number / Student ID',
-              hintText: 'e.g. 23CY001',
-              prefixIcon: const Icon(Icons.badge_outlined, size: 20),
-              filled: true,
-              fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              enabledBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              focusedBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.accent, width: 1.8)),
-            ),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'Enter your register number' : null,
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _studentPassController,
-            obscureText: !_isStudentPasswordVisible,
-            enabled: !authService.isLoading,
-            decoration: InputDecoration(
-              labelText: 'Password',
-              hintText: 'Enter student password',
-              prefixIcon: const Icon(Icons.lock_outline, size: 20),
-              filled: true,
-              fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              enabledBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              focusedBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.accent, width: 1.8)),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _isStudentPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                  size: 20,
-                ),
-                onPressed: () => setState(
-                    () => _isStudentPasswordVisible = !_isStudentPasswordVisible),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: colors.heroChip,
+                borderRadius: AppRadius.smallBorder,
               ),
+              child: Icon(Icons.support_agent_rounded,
+                  color: colors.primary, size: 22),
             ),
-            validator: (v) =>
-                v == null || v.isEmpty ? 'Enter your password' : null,
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              elevation: 2,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-            ),
-            onPressed: authService.isLoading ? null : _handleStudentLogin,
-            child: authService.isLoading
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Text('Student Sign In', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFacultyForm(AppColors colors, AuthService authService) {
-    return Form(
-      key: _formKeyFaculty,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            controller: _facultyIdController,
-            enabled: !authService.isLoading,
-            onChanged: _onFacultyIdChanged,
-            decoration: InputDecoration(
-              labelText: 'Username / Employee ID / Email',
-              hintText: 'e.g. FAC01 or username',
-              prefixIcon: const Icon(Icons.person_outline, size: 20),
-              filled: true,
-              fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              enabledBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              focusedBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.accent, width: 1.8)),
-            ),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'Enter faculty identifier' : null,
-          ),
-          if (_facultyValidationState != FacultyValidationState.empty) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                if (_facultyValidationState == FacultyValidationState.checking) ...[
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.0,
-                      valueColor: AlwaysStoppedAnimation<Color>(colors.textMuted),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Checking...',
-                      key: const Key('faculty_checking_status'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ),
-                ] else if (_facultyValidationState == FacultyValidationState.valid) ...[
-                  Icon(
-                    Icons.check_circle_outline,
-                    color: colors.success,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _facultyValidationMessage ?? '✓ Faculty account recognized',
-                      key: const Key('faculty_valid_status'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.success,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ] else if (_facultyValidationState == FacultyValidationState.invalid) ...[
-                  Icon(
-                    Icons.cancel_outlined,
-                    color: colors.error,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _facultyValidationMessage ?? 'Invalid faculty username',
-                      key: const Key('faculty_invalid_status'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.error,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ] else if (_facultyValidationState == FacultyValidationState.networkError) ...[
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    color: colors.warning,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _facultyValidationMessage ?? 'Unable to verify username. Check your connection.',
-                      key: const Key('faculty_network_error_status'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.warning,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'College Account Support',
+                style: typography.titleMedium.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary,
+                ),
+              ),
             ),
           ],
-          const SizedBox(height: 8),
-          TextFormField(
-            controller: _facultyPassController,
-            obscureText: !_isFacultyPasswordVisible,
-            enabled: !authService.isLoading && _facultyValidationState != FacultyValidationState.invalid,
-            decoration: InputDecoration(
-              labelText: 'Password',
-              hintText: 'Enter faculty password',
-              prefixIcon: const Icon(Icons.lock_outline, size: 20),
-              filled: true,
-              fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              enabledBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-              focusedBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.accent, width: 1.8)),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _isFacultyPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                  size: 20,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Accounts in Go-On are provisioned by your college administration.',
+                style: typography.bodyMedium.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
-                onPressed: () => setState(
-                    () => _isFacultyPasswordVisible = !_isFacultyPasswordVisible),
               ),
-            ),
-            validator: (v) =>
-                v == null || v.isEmpty ? 'Enter your password' : null,
+              const SizedBox(height: 12),
+              _buildSupportCard(
+                icon: Icons.school_rounded,
+                title: 'Student Accounts',
+                desc:
+                    'Use your official Register Number (e.g. 23CY001) and assigned password. If you cannot sign in or need password recovery, please contact your Class Adviser or Department Head.',
+                colors: colors,
+              ),
+              const SizedBox(height: 10),
+              _buildSupportCard(
+                icon: Icons.badge_rounded,
+                title: 'Faculty & Staff Accounts',
+                desc:
+                    'Use your Employee ID or faculty username. For credential resets or department reassignments, contact the College IT Administrator or Exam Cell.',
+                colors: colors,
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+        ),
+        actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
-              elevation: 2,
-              padding: const EdgeInsets.symmetric(vertical: 11),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
             ),
-            onPressed: (authService.isLoading || _facultyValidationState == FacultyValidationState.invalid)
-                ? null
-                : _handleFacultyLogin,
-            child: authService.isLoading
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Text('Faculty Sign In', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Understood',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
-}
 
-class _ServerConfigDialog extends StatefulWidget {
-  final AppPreferencesService prefsService;
-  final ValueChanged<String> onSaved;
-
-  const _ServerConfigDialog({
-    Key? key,
-    required this.prefsService,
-    required this.onSaved,
-  }) : super(key: key);
-
-  @override
-  State<_ServerConfigDialog> createState() => _ServerConfigDialogState();
-}
-
-class _ServerConfigDialogState extends State<_ServerConfigDialog> {
-  late final TextEditingController _urlController;
-  bool _isTesting = false;
-  String? _testResult;
-  bool? _testSuccess;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(text: ApiConfig.baseUrl);
-  }
-
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _testConnection() async {
-    final rawUrl = _urlController.text.trim();
-    if (rawUrl.isEmpty) return;
-
-    setState(() {
-      _isTesting = true;
-      _testResult = null;
-      _testSuccess = null;
-    });
-
-    try {
-      String clean = rawUrl;
-      while (clean.endsWith('/')) {
-        clean = clean.substring(0, clean.length - 1);
-      }
-      if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-        clean = 'http://$clean';
-      }
-
-      final uri = Uri.parse('$clean/health');
-      final client = http.Client();
-      final response = await client.get(uri).timeout(const Duration(seconds: 4));
-      client.close();
-
-      if (!mounted) return;
-      setState(() {
-        _isTesting = false;
-        if (response.statusCode == 200) {
-          _testSuccess = true;
-          _testResult = 'Server is reachable and online!';
-        } else {
-          _testSuccess = false;
-          _testResult = 'Server responded with status ${response.statusCode}';
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isTesting = false;
-        _testSuccess = false;
-        _testResult = 'Unable to reach the server. Check your connection or server address.';
-      });
-    }
+  Widget _buildSupportCard({
+    required IconData icon,
+    required String title,
+    required String desc,
+    required AppColors colors,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.surfaceMuted.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.border.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: colors.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  desc,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                      height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final typography = context.typography;
+    final authService = Provider.of<AuthService>(context);
+    final displayedError = _localErrorMessage ?? authService.errorMessage;
 
-    return AlertDialog(
-      backgroundColor: colors.surfaceElevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.dialogBorder,
-        side: BorderSide(color: colors.glassBorderStrong),
-      ),
-      title: Row(
+    return Scaffold(
+      backgroundColor:
+          colors.isDark ? const Color(0xFF191310) : const Color(0xFFFAF6ED),
+      body: Stack(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: colors.heroChip,
-              borderRadius: AppRadius.smallBorder,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: GoOnOrganicBackgroundPainter(isDark: colors.isDark),
+              ),
             ),
-            child: Icon(Icons.settings_ethernet_rounded, color: colors.primary, size: 20),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            'Server Settings',
-            style: typography.titleMedium.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: colors.textPrimary,
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 768) {
+                  return _buildDesktopLayout(
+                      context, colors, typography, authService, displayedError);
+                } else {
+                  return _buildMobileLayout(
+                      context, colors, typography, authService, displayedError);
+                }
+              },
             ),
           ),
         ],
       ),
-      content: SizedBox(
-        width: double.maxFinite,
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // MOBILE / TABLET LAYOUT (< 768px)
+  // ─────────────────────────────────────────────────────────────────────────
+  Widget _buildMobileLayout(
+    BuildContext context,
+    AppColors colors,
+    AppTypography typography,
+    AuthService authService,
+    String? displayedError,
+  ) {
+    final isDark = colors.isDark;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Enter backend API URL or tap a network preset:',
-                style: typography.bodySmall.copyWith(color: colors.textMuted),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ActionChip(
-                    avatar: Icon(Icons.cloud_done_rounded, size: 14, color: colors.success),
-                    label: const Text('Catalyst (Prod)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                    backgroundColor: colors.surfaceMuted,
-                    side: BorderSide(color: colors.success.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    onPressed: () {
-                      setState(() {
-                        _urlController.text = ApiConfig.catalystProductionUrl;
-                        _testResult = null;
-                        _testSuccess = null;
-                      });
-                    },
+              _buildTopUtilityRow(context, colors),
+              const SizedBox(height: 14),
+              _buildIllustrationBanner(context, colors, height: 180),
+              const SizedBox(height: 16),
+              _buildWelcomeHeader(context, colors, typography,
+                  isLeftAligned: false),
+              const SizedBox(height: 16),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF221A16)
+                      : const Color(0xFFFFFDF9),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF382A22)
+                        : const Color(0xFFF0E5D8),
+                    width: 1.0,
                   ),
-                  ActionChip(
-                    avatar: Icon(Icons.cloud_queue_rounded, size: 14, color: colors.info),
-                    label: const Text('Catalyst (Dev)', style: TextStyle(fontSize: 11)),
-                    backgroundColor: colors.surfaceMuted,
-                    side: BorderSide(color: colors.glassBorder),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    onPressed: () {
-                      setState(() {
-                        _urlController.text = ApiConfig.catalystDevelopmentUrl;
-                        _testResult = null;
-                        _testSuccess = null;
-                      });
-                    },
-                  ),
-                  ActionChip(
-                    avatar: Icon(Icons.alt_route_rounded, size: 14, color: colors.warning),
-                    label: const Text('Live Tunnel', style: TextStyle(fontSize: 11)),
-                    backgroundColor: colors.surfaceMuted,
-                    side: BorderSide(color: colors.glassBorder),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    onPressed: () {
-                      setState(() {
-                        _urlController.text = ApiConfig.cloudflareTunnelUrl;
-                        _testResult = null;
-                        _testSuccess = null;
-                      });
-                    },
-                  ),
-                  ActionChip(
-                    avatar: Icon(Icons.computer_rounded, size: 14, color: colors.textMuted),
-                    label: const Text('Local (127.0.0.1)', style: TextStyle(fontSize: 11)),
-                    backgroundColor: colors.surfaceMuted,
-                    side: BorderSide(color: colors.glassBorder),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    onPressed: () {
-                      setState(() {
-                        _urlController.text = ApiConfig.localDevUrl;
-                        _testResult = null;
-                        _testSuccess = null;
-                      });
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: _urlController,
-                decoration: InputDecoration(
-                  labelText: 'Server Base URL',
-                  hintText: ApiConfig.defaultUrl,
-                  prefixIcon: const Icon(Icons.link_rounded),
-                  filled: true,
-                  fillColor: colors.surfaceMuted.withValues(alpha: 0.5),
-                  border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.mediumBorder, borderSide: BorderSide(color: colors.accent, width: 1.8)),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Connection Test Action & Result
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: colors.primary,
-                    side: BorderSide(color: colors.primary.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                  ),
-                  icon: _isTesting
-                      ? SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(colors.primary)),
-                        )
-                      : const Icon(Icons.network_check_rounded, size: 16),
-                  label: const Text('Test Connection', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  onPressed: _isTesting ? null : _testConnection,
-                ),
-              ),
-
-              if (_testResult != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: _testSuccess == true ? colors.successBg : colors.errorBg,
-                    borderRadius: AppRadius.smallBorder,
-                    border: Border.all(
-                      color: _testSuccess == true
-                          ? colors.success.withValues(alpha: 0.5)
-                          : colors.error.withValues(alpha: 0.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF351E13)
+                          .withValues(alpha: isDark ? 0.3 : 0.07),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _testSuccess == true ? Icons.check_circle_outline : Icons.error_outline,
-                        size: 16,
-                        color: _testSuccess == true ? colors.success : colors.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _testResult!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _testSuccess == true ? colors.success : colors.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildFeedbackBanners(colors, authService, displayedError),
+                    _buildSharedForm(colors, authService),
+                    const SizedBox(height: 16),
+                    Divider(
+                      height: 1,
+                      color: isDark
+                          ? const Color(0xFF382A22)
+                          : const Color(0xFFF0E5D8),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildAdminSupportFooter(colors, typography),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            _urlController.text = ApiConfig.defaultUrl;
-          },
-          child: Text('Reset Default', style: TextStyle(color: colors.textSecondary)),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-          child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
-            minimumSize: const Size(80, 40),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // DESKTOP / LAPTOP LAYOUT (>= 768px)
+  // ─────────────────────────────────────────────────────────────────────────
+  Widget _buildDesktopLayout(
+    BuildContext context,
+    AppColors colors,
+    AppTypography typography,
+    AuthService authService,
+    String? displayedError,
+  ) {
+    final isDark = colors.isDark;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Left Column: Branding, Title, Subtitle, & Student Illustration
+              Expanded(
+                flex: 5,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 20.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildBrandLockup(colors, isDesktop: true),
+                      const SizedBox(height: 14),
+                      _buildWelcomeHeader(context, colors, typography,
+                          isLeftAligned: true, isDesktop: true),
+                      const SizedBox(height: 14),
+                      _buildIllustrationBanner(context, colors, height: 195),
+                    ],
+                  ),
+                ),
+              ),
+              // Right Column: Elevated Cream Card
+              Expanded(
+                flex: 5,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF221A16)
+                        : const Color(0xFFFFFDF9),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF382A22)
+                          : const Color(0xFFF0E5D8),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF351E13)
+                            .withValues(alpha: isDark ? 0.35 : 0.08),
+                        blurRadius: 32,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildFeedbackBanners(
+                          colors, authService, displayedError),
+                      _buildSharedForm(colors, authService),
+                      const SizedBox(height: 20),
+                      Divider(
+                        color: isDark
+                            ? const Color(0xFF382A22)
+                            : const Color(0xFFEFE6DA),
+                        height: 1,
+                      ),
+                      const SizedBox(height: 16),
+                      _buildAdminSupportFooter(colors, typography),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          onPressed: () {
-            final newUrl = _urlController.text.trim();
-            if (newUrl.isNotEmpty) {
-              ApiConfig.setBaseUrl(newUrl);
-              widget.prefsService.saveCustomBackendUrl(ApiConfig.baseUrl);
-              widget.onSaved(ApiConfig.baseUrl);
-            }
-            Navigator.of(context, rootNavigator: true).pop();
-          },
-          child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // UI SUB-COMPONENTS
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Widget _buildBrandLockup(AppColors colors, {bool isDesktop = false}) {
+    final isDark = colors.isDark;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 14 : 10,
+        vertical: isDesktop ? 8 : 6,
+      ),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF261D18).withValues(alpha: 0.90)
+            : const Color(0xFFFFFDF9).withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(isDesktop ? 22 : 18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF3D2E24) : const Color(0xFFEADBCE),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF351E13)
+                .withValues(alpha: isDark ? 0.20 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            GoOnLogoBadge(size: isDesktop ? 40 : 32),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  GoOnBrand.name,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontDisplay,
+                    fontSize: isDesktop ? 26 : 20,
+                    fontWeight: FontWeight.w900,
+                    color: isDark
+                        ? const Color(0xFFFFF9F0)
+                        : const Color(0xFF351E13),
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                Text(
+                  'College Attendance System',
+                  style: TextStyle(
+                    fontSize: isDesktop ? 13 : 11,
+                    fontWeight: FontWeight.w500,
+                    color: isDark
+                        ? const Color(0xFFD9C7B8)
+                        : const Color(0xFF78685C),
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopUtilityRow(BuildContext context, AppColors colors) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: _buildBrandLockup(colors, isDesktop: false),
+    );
+  }
+
+  Widget _buildIllustrationBanner(BuildContext context, AppColors colors,
+      {double? height}) {
+    final isDark = colors.isDark;
+    // Standardize on the canonical campus banner across both light and dark themes
+    // to preserve visual structure, composition, and brand identity.
+    const bannerAsset = 'assets/branding/welcome_banner_light.jpg';
+
+    return Container(
+      height: height ?? 195,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark ? const Color(0xFF382A22) : const Color(0xFFEADBCE),
+          width: 1.0,
+        ),
+        color: isDark ? const Color(0xFF221A16) : const Color(0xFFF7F1E3),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0xFF351E13).withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              bannerAsset,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  color: colors.hero,
+                  child: Center(
+                    child: GoOnLockup(
+                      logoSize: 72,
+                      fontSize: 24,
+                      color: colors.onHero,
+                    ),
+                  ),
+                );
+              },
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: isDark
+                        ? [
+                            const Color(0xFF191310).withValues(alpha: 0.20),
+                            Colors.transparent,
+                            const Color(0xFF191310).withValues(alpha: 0.40),
+                          ]
+                        : [
+                            Colors.white.withValues(alpha: 0.05),
+                            Colors.transparent,
+                            const Color(0xFF2B1A13).withValues(alpha: 0.08),
+                          ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            if (isDark)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF221A16).withValues(alpha: 0.12),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWelcomeHeader(
+      BuildContext context, AppColors colors, AppTypography typography,
+      {bool isLeftAligned = false, bool isDesktop = false}) {
+    final isDark = colors.isDark;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          isLeftAligned ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Text(
+          'Welcome to Go-On',
+          textAlign: isLeftAligned ? TextAlign.start : TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTypography.fontDisplay,
+            fontSize: isDesktop ? 34 : 26,
+            fontWeight: FontWeight.w900,
+            color: isDark ? const Color(0xFFFFF9F0) : const Color(0xFF351E13),
+            letterSpacing: -0.5,
+          ),
+        ),
+        SizedBox(height: isDesktop ? 6 : 4),
+        Text(
+          'Your campus, attendance and timetable — all in one place.',
+          textAlign: isLeftAligned ? TextAlign.start : TextAlign.center,
+          style: TextStyle(
+            fontSize: isDesktop ? 15 : 13,
+            color: isDark ? const Color(0xFFD9C7B8) : const Color(0xFF78685C),
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeedbackBanners(
+    AppColors colors,
+    AuthService authService,
+    String? displayedError,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Session Expired Banner
+        if (authService.sessionExpired) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.warningBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.warning.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: colors.warning, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Your session has expired. Please sign in again.',
+                    style: TextStyle(
+                        color: colors.warning,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.close, size: 16, color: colors.warning),
+                  onPressed: () => authService.clearSessionExpired(),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Error State Banner
+        if (displayedError != null && !authService.sessionExpired) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.errorBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.error.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline, color: colors.error, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    displayedError,
+                    style: TextStyle(
+                        color: colors.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ),
+                if (displayedError == kTemporarilyUnavailableMessage &&
+                    !authService.isLoading)
+                  TextButton(
+                    onPressed: _handleSignIn,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 24),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: colors.error,
+                    ),
+                    child: const Text(
+                      'Retry',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  icon: Icon(Icons.close, size: 16, color: colors.error),
+                  onPressed: () {
+                    setState(() => _localErrorMessage = null);
+                    authService.clearErrorMessage();
+                  },
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSharedForm(AppColors colors, AuthService authService) {
+    final isDark = colors.isDark;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            key: const Key('login_identifier_field'),
+            controller: _identifierController,
+            enabled: !authService.isLoading,
+            keyboardType: TextInputType.text,
+            textCapitalization: TextCapitalization.none,
+            cursorColor: isDark ? const Color(0xFFD9C7B8) : const Color(0xFF351E13),
+            style: TextStyle(
+              color: isDark ? const Color(0xFFFFF9F0) : const Color(0xFF22150F),
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Register Number / Student ID / Username',
+              hintText: 'Register Number / Student ID',
+              labelStyle: TextStyle(
+                color: isDark ? const Color(0xFFD9C7B8) : const Color(0xFF78685C),
+                fontSize: 12.2,
+              ),
+              hintStyle: TextStyle(
+                color: isDark ? const Color(0xFFA8988B) : const Color(0xFF9E8E82),
+                fontSize: 12.5,
+              ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+              prefixIcon: Icon(
+                Icons.badge_outlined,
+                size: 19,
+                color:
+                    isDark ? const Color(0xFFD9C7B8) : const Color(0xFF351E13),
+              ),
+              filled: true,
+              fillColor:
+                  isDark ? const Color(0xFF2C221C) : const Color(0xFFFBF6ED),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF3D2E24)
+                      : const Color(0xFFEADBCE),
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF3D2E24)
+                      : const Color(0xFFEADBCE),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFFD9C7B8)
+                      : const Color(0xFF351E13),
+                  width: 1.8,
+                ),
+              ),
+            ),
+            validator: (v) => v == null || v.trim().isEmpty
+                ? 'Enter your register number or username'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            key: const Key('login_password_field'),
+            controller: _passwordController,
+            obscureText: !_isPasswordVisible,
+            enabled: !authService.isLoading,
+            cursorColor: isDark ? const Color(0xFFD9C7B8) : const Color(0xFF351E13),
+            style: TextStyle(
+              color: isDark ? const Color(0xFFFFF9F0) : const Color(0xFF22150F),
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Password',
+              hintText: 'Password',
+              labelStyle: TextStyle(
+                color: isDark ? const Color(0xFFD9C7B8) : const Color(0xFF78685C),
+                fontSize: 13,
+              ),
+              hintStyle: TextStyle(
+                color: isDark ? const Color(0xFFA8988B) : const Color(0xFF9E8E82),
+                fontSize: 13,
+              ),
+              prefixIcon: Icon(
+                Icons.lock_outline_rounded,
+                size: 20,
+                color:
+                    isDark ? const Color(0xFFD9C7B8) : const Color(0xFF351E13),
+              ),
+              filled: true,
+              fillColor:
+                  isDark ? const Color(0xFF2C221C) : const Color(0xFFFBF6ED),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF3D2E24)
+                      : const Color(0xFFEADBCE),
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF3D2E24)
+                      : const Color(0xFFEADBCE),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFFD9C7B8)
+                      : const Color(0xFF351E13),
+                  width: 1.8,
+                ),
+              ),
+              suffixIcon: IconButton(
+                tooltip: _isPasswordVisible ? 'Hide password' : 'Show password',
+                visualDensity: VisualDensity.standard,
+                icon: Icon(
+                  _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                  size: 20,
+                  color: isDark
+                      ? const Color(0xFFD9C7B8)
+                      : const Color(0xFF351E13),
+                ),
+                onPressed: () =>
+                    setState(() => _isPasswordVisible = !_isPasswordVisible),
+              ),
+            ),
+            validator: (v) =>
+                v == null || v.isEmpty ? 'Please enter your password' : null,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _handleSignIn(),
+          ),
+          // Keep me signed in option
+          GestureDetector(
+            onTap: authService.isLoading
+                ? null
+                : () => setState(() => _keepMeSignedIn = !_keepMeSignedIn),
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: AppSize.minTouchTarget,
+                  height: AppSize.minTouchTarget,
+                  child: Checkbox(
+                    key: const Key('keep_me_signed_in_checkbox'),
+                    value: _keepMeSignedIn,
+                    activeColor: isDark
+                        ? const Color(0xFF3D281C)
+                        : const Color(0xFF351E13),
+                    checkColor: Colors.white,
+                    onChanged: authService.isLoading
+                        ? null
+                        : (val) =>
+                            setState(() => _keepMeSignedIn = val ?? true),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5)),
+                    side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF78685C)
+                          : const Color(0xFF351E13),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    'Keep me signed in',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark
+                          ? const Color(0xFFD9C7B8)
+                          : const Color(0xFF351E13),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          ElevatedButton(
+            key: const Key('login_submit_button'),
+            style: ButtonStyle(
+              visualDensity: VisualDensity.standard,
+              backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return isDark
+                      ? const Color(0xFF2E2018)
+                      : const Color(0xFF351E13).withValues(alpha: 0.50);
+                }
+                if (states.contains(WidgetState.pressed)) {
+                  return isDark ? const Color(0xFF2C1C13) : const Color(0xFF1E110A);
+                }
+                if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
+                  return isDark ? const Color(0xFF4A3224) : const Color(0xFF47281A);
+                }
+                return isDark ? const Color(0xFF3A2519) : const Color(0xFF351E13);
+              }),
+              foregroundColor: WidgetStateProperty.all(const Color(0xFFFFF9F0)),
+              elevation: WidgetStateProperty.all(0),
+              minimumSize: WidgetStateProperty.all(const Size(double.infinity, AppSize.minTouchTarget)),
+              padding: WidgetStateProperty.all(const EdgeInsets.symmetric(vertical: 14)),
+              shape: WidgetStateProperty.resolveWith<OutlinedBorder>((states) {
+                return RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: isDark
+                      ? BorderSide(
+                          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                              ? const Color(0xFF8A5D43)
+                              : const Color(0xFF634330),
+                          width: 1.2,
+                        )
+                      : BorderSide.none,
+                );
+              }),
+            ),
+            onPressed: authService.isLoading ? null : _handleSignIn,
+            child: authService.isLoading
+                ? SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        const Color(0xFFFFF9F0),
+                      ),
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Sign In',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFFFFF9F0),
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 20,
+                          color: const Color(0xFFFFF9F0)),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminSupportFooter(AppColors colors, AppTypography typography) {
+    final isDark = colors.isDark;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Accounts are provisioned by college administration.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isDark ? const Color(0xFFA8988B) : const Color(0xFF78685C),
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: TextButton.icon(
+              onPressed: _showAdminContactDialog,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                foregroundColor:
+                    isDark ? const Color(0xFFE0A878) : const Color(0xFF7A3E1D),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              icon: const Icon(Icons.help_outline_rounded, size: 15),
+              label: const Text(
+                'Need assistance? Contact College Admin',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
 }
+

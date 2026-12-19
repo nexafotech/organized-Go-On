@@ -1,8 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+}
+
+val qaSuffixEarly = System.getenv("GOON_QA_SUFFIX") ?: project.findProperty("qaSuffix")?.toString()
+if (file("google-services.json").exists() && qaSuffixEarly.isNullOrBlank()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -19,6 +25,10 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.aifaceattendance.mobile_app"
+        val qaSuffix = System.getenv("GOON_QA_SUFFIX") ?: project.findProperty("qaSuffix")?.toString()
+        if (!qaSuffix.isNullOrBlank()) {
+            applicationIdSuffix = qaSuffix
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -31,11 +41,40 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        val keyPropsFile = rootProject.file("key.properties")
+        val hasKeyProps = keyPropsFile.exists()
+        val envStorePath = System.getenv("GOON_KEYSTORE_PATH")
+        if (hasKeyProps || !envStorePath.isNullOrBlank()) {
+            create("release") {
+                if (hasKeyProps) {
+                    val props = Properties()
+                    keyPropsFile.inputStream().use { props.load(it) }
+                    storeFile = file(props.getProperty("storeFile"))
+                    storePassword = props.getProperty("storePassword")
+                    keyAlias = props.getProperty("keyAlias")
+                    keyPassword = props.getProperty("keyPassword")
+                } else {
+                    storeFile = file(envStorePath!!)
+                    storePassword = System.getenv("GOON_KEYSTORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("GOON_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("GOON_KEY_PASSWORD") ?: ""
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning != null) {
+                signingConfig = releaseSigning
+            } else if (System.getenv("GOON_REQUIRE_RELEASE_SIGNING") == "true") {
+                throw GradleException("Release signing config missing: provide mobile/android/key.properties or GOON_KEYSTORE_* env vars.")
+            } else {
+                // Fallback for local non-release CI checks only; owner must supply key.properties for store builds.
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

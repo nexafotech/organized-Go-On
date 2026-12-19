@@ -6,10 +6,11 @@ import 'package:attendance_marker_mobile/widgets/attendance/period_status_chip.d
 import 'package:attendance_marker_mobile/widgets/attendance/attendance_legend.dart';
 import 'package:attendance_marker_mobile/widgets/attendance/attendance_summary_card.dart';
 
-
 void main() {
   group('Attendance Report Models', () {
-    test('DateWiseEntryModel parses morningSummary and afternoonSummary correctly', () {
+    test(
+        'DateWiseEntryModel parses morningSummary and afternoonSummary correctly',
+        () {
       final json = {
         'date': '2026-09-28',
         'morning_status': 'PRESENT',
@@ -176,7 +177,9 @@ void main() {
       expect(model.students[0].dailyResult, 'PRESENT');
     });
 
-    test('FacultyHistoricalMatrixModel parses date breakdown and aggregate students', () {
+    test(
+        'FacultyHistoricalMatrixModel parses date breakdown and aggregate students',
+        () {
       final json = {
         'class_id': 4,
         'class_name': 'Class 4',
@@ -324,8 +327,9 @@ void main() {
       expect(model.periodSummary[0].periodName, 'Period 1');
     });
 
-
-    test('FacultyDateMatrixModel hasAttendanceRecords correctly differentiates recorded vs unrecorded dates', () {
+    test(
+        'FacultyDateMatrixModel hasAttendanceRecords correctly differentiates recorded vs unrecorded dates',
+        () {
       final unrecordedJson = {
         'class_id': 4,
         'class_name': 'Class 4',
@@ -419,7 +423,9 @@ void main() {
       expect(allAbsent.hasAttendanceRecords, isTrue);
     });
 
-    test('FacultyClassSummaryModel hasAttendanceRecords correctly identifies unrecorded class summary', () {
+    test(
+        'FacultyClassSummaryModel hasAttendanceRecords correctly identifies unrecorded class summary',
+        () {
       final emptySummary = FacultyClassSummaryModel(
         classId: 4,
         className: 'Class 4',
@@ -445,7 +451,9 @@ void main() {
       expect(activeSummary.hasAttendanceRecords, isTrue);
     });
 
-    test('FacultyHistoricalMatrixModel hasAttendanceRecords identifies empty range', () {
+    test(
+        'FacultyHistoricalMatrixModel hasAttendanceRecords identifies empty range',
+        () {
       final emptyHist = FacultyHistoricalMatrixModel(
         classId: 4,
         className: 'Class 4',
@@ -502,7 +510,8 @@ void main() {
       expect(find.text('Lunch Break'), findsNothing);
     });
 
-    testWidgets('AttendanceSummaryCard renders percentage and stats', (tester) async {
+    testWidgets('AttendanceSummaryCard renders percentage and stats',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -521,7 +530,7 @@ void main() {
       expect(find.text('85.5%'), findsOneWidget);
       expect(find.text('OVERALL ATTENDANCE'), findsOneWidget);
       expect(find.text('16'), findsOneWidget); // Present
-      expect(find.text('3'), findsOneWidget);  // Absent
+      expect(find.text('3'), findsOneWidget); // Absent
     });
   });
 }

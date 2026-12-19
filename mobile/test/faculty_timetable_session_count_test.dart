@@ -32,7 +32,8 @@ class MockAuthForSessionCount extends ChangeNotifier implements AuthService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockFacultyForSessionCount extends ChangeNotifier implements FacultyService {
+class MockFacultyForSessionCount extends ChangeNotifier
+    implements FacultyService {
   List<FacultyScheduleItem> _schedule;
   List<FacultyScheduleItem> _classAdvisorSchedule;
   String? _classAdvisorClassName;
@@ -86,7 +87,8 @@ class MockFacultyForSessionCount extends ChangeNotifier implements FacultyServic
   @override
   bool get isClassAdvisorScheduleLoading => _isClassAdvisorScheduleLoading;
   @override
-  String? get classAdvisorScheduleErrorMessage => _classAdvisorScheduleErrorMessage;
+  String? get classAdvisorScheduleErrorMessage =>
+      _classAdvisorScheduleErrorMessage;
   @override
   bool get isClassAdvisor => _isClassAdvisor;
   @override
@@ -121,7 +123,8 @@ class MockFacultyForSessionCount extends ChangeNotifier implements FacultyServic
   }) {
     if (schedule != null) _schedule = schedule;
     if (isScheduleLoading != null) _isScheduleLoading = isScheduleLoading;
-    if (scheduleErrorMessage != null) _scheduleErrorMessage = scheduleErrorMessage;
+    if (scheduleErrorMessage != null)
+      _scheduleErrorMessage = scheduleErrorMessage;
     if (errorMessage != null) _errorMessage = errorMessage;
     notifyListeners();
   }
@@ -210,11 +213,13 @@ void main() {
       ),
     ];
 
-    Widget buildTestApp(MockFacultyForSessionCount mockFaculty, [MockAuthForSessionCount? mockAuth]) {
+    Widget buildTestApp(MockFacultyForSessionCount mockFaculty,
+        [MockAuthForSessionCount? mockAuth]) {
       return MultiProvider(
         providers: [
           ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
-          ChangeNotifierProvider<AuthService>.value(value: mockAuth ?? MockAuthForSessionCount()),
+          ChangeNotifierProvider<AuthService>.value(
+              value: mockAuth ?? MockAuthForSessionCount()),
         ],
         child: const MaterialApp(
           home: FacultyDashboardScreen(),
@@ -222,8 +227,10 @@ void main() {
       );
     }
 
-    testWidgets('Monday with 1 session displays "1 Session" badge and card', (tester) async {
-      final mockFaculty = MockFacultyForSessionCount(schedule: singleSessionSchedule);
+    testWidgets('Monday with 1 session displays "1 Session" badge and card',
+        (tester) async {
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: singleSessionSchedule);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -237,7 +244,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify the badge displays "1 Session"
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('1 Session'), findsOneWidget);
 
       // Verify card content
@@ -245,7 +253,8 @@ void main() {
       expect(find.textContaining('Period 1'), findsOneWidget);
     });
 
-    testWidgets('Tuesday with 3 sessions displays "3 Sessions" badge', (tester) async {
+    testWidgets('Tuesday with 3 sessions displays "3 Sessions" badge',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -253,7 +262,8 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final mockFaculty = MockFacultyForSessionCount(schedule: multiSessionSchedule);
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: multiSessionSchedule);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -264,15 +274,18 @@ void main() {
       await tester.tap(find.text('Tue'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('3 Sessions'), findsOneWidget);
       expect(find.text('Foundations of Data Science'), findsOneWidget);
       expect(find.text('Machine Learning'), findsOneWidget);
       expect(find.text('Deep Learning Lab'), findsOneWidget);
     });
 
-    testWidgets('Day with 0 sessions displays "0 Sessions" and empty state', (tester) async {
-      final mockFaculty = MockFacultyForSessionCount(schedule: singleSessionSchedule);
+    testWidgets('Day with 0 sessions displays "0 Sessions" and empty state',
+        (tester) async {
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: singleSessionSchedule);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -284,13 +297,17 @@ void main() {
       await tester.tap(find.text('Thu'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('0 Sessions'), findsOneWidget);
       expect(find.textContaining('No Classes'), findsWidgets);
     });
 
-    testWidgets('Weekend (Sunday) displays "0 Sessions" and weekend resting state', (tester) async {
-      final mockFaculty = MockFacultyForSessionCount(schedule: singleSessionSchedule);
+    testWidgets(
+        'Weekend (Sunday) displays "0 Sessions" and weekend resting state',
+        (tester) async {
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: singleSessionSchedule);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -301,12 +318,16 @@ void main() {
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('0 Sessions'), findsOneWidget);
-      expect(find.textContaining('Sunday has no scheduled classes'), findsOneWidget);
+      expect(find.textContaining('Sunday has no scheduled classes'),
+          findsOneWidget);
     });
 
-    testWidgets('CRITICAL: Attendance errorMessage does NOT cause badge to display "Error"', (tester) async {
+    testWidgets(
+        'CRITICAL: Attendance errorMessage does NOT cause badge to display "Error"',
+        (tester) async {
       // In this scenario, an attendance or photo API call failed, setting facultyService.errorMessage.
       // But the timetable schedule was successfully fetched!
       final mockFaculty = MockFacultyForSessionCount(
@@ -326,13 +347,17 @@ void main() {
 
       // The badge must NOT say "Error", it MUST say "1 Session"!
       expect(find.text('Error'), findsNothing);
-      expect(find.byKey(const Key('timetable_session_count_badge_error')), findsNothing);
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge_error')),
+          findsNothing);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('1 Session'), findsOneWidget);
       expect(find.text('Foundations of Data Science'), findsOneWidget);
     });
 
-    testWidgets('Network failure with empty schedule displays Retry badge and tapping triggers fetchSchedule', (tester) async {
+    testWidgets(
+        'Network failure with empty schedule displays Retry badge and tapping triggers fetchSchedule',
+        (tester) async {
       final mockFaculty = MockFacultyForSessionCount(
         schedule: [],
         scheduleErrorMessage: 'Failed to connect to timetable server',
@@ -345,18 +370,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // Badge must show Retry error state
-      expect(find.byKey(const Key('timetable_session_count_badge_error')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge_error')),
+          findsOneWidget);
       expect(find.text('Retry'), findsWidgets);
 
       // Tap the badge retry
-      await tester.tap(find.byKey(const Key('timetable_session_count_badge_error')));
+      await tester
+          .tap(find.byKey(const Key('timetable_session_count_badge_error')));
       await tester.pumpAndSettle();
 
       // Verify fetchSchedule was invoked
       expect(mockFaculty.fetchScheduleCallCount, greaterThan(0));
     });
 
-    testWidgets('Network failure with cached schedule keeps displaying verified session count', (tester) async {
+    testWidgets(
+        'Network failure with cached schedule keeps displaying verified session count',
+        (tester) async {
       // If timetable was already loaded and a background refresh failed:
       final mockFaculty = MockFacultyForSessionCount(
         schedule: singleSessionSchedule,
@@ -374,12 +403,15 @@ void main() {
 
       // When cached data is available, do not break the session count UI
       expect(find.text('Error'), findsNothing);
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('1 Session'), findsOneWidget);
       expect(find.text('Foundations of Data Science'), findsOneWidget);
     });
 
-    testWidgets('Break and Lunch intervals are excluded from teaching session count', (tester) async {
+    testWidgets(
+        'Break and Lunch intervals are excluded from teaching session count',
+        (tester) async {
       final scheduleWithBreaks = [
         FacultyScheduleItem(
           id: 701,
@@ -425,7 +457,8 @@ void main() {
         ),
       ];
 
-      final mockFaculty = MockFacultyForSessionCount(schedule: scheduleWithBreaks);
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: scheduleWithBreaks);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -437,11 +470,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Only 1 teaching session should be counted, breaks are excluded!
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('1 Session'), findsOneWidget);
     });
 
-    testWidgets('Duplicate period entries from table joins are deduplicated by periodNumber', (tester) async {
+    testWidgets(
+        'Duplicate period entries from table joins are deduplicated by periodNumber',
+        (tester) async {
       final duplicateJoinSchedule = [
         FacultyScheduleItem(
           id: 701,
@@ -474,7 +510,8 @@ void main() {
         ),
       ];
 
-      final mockFaculty = MockFacultyForSessionCount(schedule: duplicateJoinSchedule);
+      final mockFaculty =
+          MockFacultyForSessionCount(schedule: duplicateJoinSchedule);
 
       await tester.pumpWidget(buildTestApp(mockFaculty));
       await tester.pumpAndSettle();
@@ -486,11 +523,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Deduplication guarantees 1 Session
-      expect(find.byKey(const Key('timetable_session_count_badge')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge')),
+          findsOneWidget);
       expect(find.text('1 Session'), findsOneWidget);
     });
 
-    testWidgets('Loading state with empty schedule displays loading badge indicator', (tester) async {
+    testWidgets(
+        'Loading state with empty schedule displays loading badge indicator',
+        (tester) async {
       final mockFaculty = MockFacultyForSessionCount(
         schedule: [],
         isScheduleLoading: true,
@@ -504,7 +544,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byKey(const Key('timetable_session_count_badge_loading')), findsOneWidget);
+      expect(find.byKey(const Key('timetable_session_count_badge_loading')),
+          findsOneWidget);
       expect(find.text('Loading...'), findsOneWidget);
     });
   });

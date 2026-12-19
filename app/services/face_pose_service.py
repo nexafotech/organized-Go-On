@@ -1,4 +1,7 @@
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Tuple, Optional
@@ -9,25 +12,37 @@ from app.engines.recognition.factory import RecognitionEngineFactory
 class PoseThresholds:
     """Configurable acceptance ranges and quality thresholds for biometric enrollment."""
 
-    # Capture 1: FRONTAL Reference
-    frontal_yaw_min: float = -5.0
-    frontal_yaw_max: float = 5.0
-    frontal_pitch_min: float = -5.0
-    frontal_pitch_max: float = 5.0
-    frontal_roll_min: float = -5.0
-    frontal_roll_max: float = 5.0
+    # Capture 1: FRONTAL Reference (ISO/IEC 19794-5 & ICAO Doc 9303 compliant +-8.0 deg tolerance)
+    frontal_yaw_min: float = -8.0
+    frontal_yaw_max: float = 8.0
+    frontal_pitch_min: float = -8.0
+    frontal_pitch_max: float = 8.0
+    frontal_roll_min: float = -8.0
+    frontal_roll_max: float = 8.0
 
-    # Capture 2: Slight Left (target -15°)
+    # Capture 2: Slight Left (target -15°, range [-21.0°, -9.0°])
     left_yaw_target: float = -15.0
-    left_yaw_tolerance: float = 5.0    # [-20.0, -10.0]
-    left_pitch_tolerance: float = 7.0  # [-7.0, +7.0]
-    left_roll_tolerance: float = 5.0   # [-5.0, +5.0]
+    left_yaw_tolerance: float = 6.0    # [-21.0, -9.0]
+    left_pitch_tolerance: float = 8.0  # [-8.0, +8.0]
+    left_roll_tolerance: float = 8.0   # [-8.0, +8.0]
 
-    # Capture 3: Slight Right (target +15°)
+    # Capture 3: Slight Right (target +15°, range [+9.0°, +21.0°])
     right_yaw_target: float = 15.0
-    right_yaw_tolerance: float = 5.0   # [+10.0, +20.0]
-    right_pitch_tolerance: float = 7.0 # [-7.0, +7.0]
-    right_roll_tolerance: float = 5.0  # [-5.0, +5.0]
+    right_yaw_tolerance: float = 6.0   # [+9.0, +21.0]
+    right_pitch_tolerance: float = 8.0 # [-8.0, +8.0]
+    right_roll_tolerance: float = 8.0  # [-8.0, +8.0]
+
+    # Capture 4: Look Up (target pitch +15°, range [+8.0°, +24.0°])
+    up_pitch_target: float = 15.0
+    up_pitch_tolerance: float = 8.0    # [+7.0, +23.0]
+    up_yaw_tolerance: float = 8.0      # [-8.0, +8.0]
+    up_roll_tolerance: float = 8.0     # [-8.0, +8.0]
+
+    # Capture 5: Look Down (target pitch -15°, range [-24.0°, -8.0°])
+    down_pitch_target: float = -15.0
+    down_pitch_tolerance: float = 8.0  # [-23.0, -7.0]
+    down_yaw_tolerance: float = 8.0    # [-8.0, +8.0]
+    down_roll_tolerance: float = 8.0   # [-8.0, +8.0]
 
     # Common quality thresholds
     min_confidence: float = 0.80
@@ -60,6 +75,18 @@ STEP_GUIDANCE = {
         "Do not move the camera.",
         "Keep both eyes visible.",
         "Do not tilt your head upward or downward."
+    ],
+    "UP": [
+        "Tilt your head slightly UPWARDS.",
+        "Keep your face centered in the frame.",
+        "Keep both eyes visible.",
+        "Do not turn your head left or right."
+    ],
+    "DOWN": [
+        "Tilt your head slightly DOWNWARDS.",
+        "Keep your face centered in the frame.",
+        "Keep your forehead and eyes visible.",
+        "Do not turn your head left or right."
     ]
 }
 
@@ -151,8 +178,26 @@ class FacePoseService:
                 "roll_min": -t.right_roll_tolerance,                    # -5.0
                 "roll_max": t.right_roll_tolerance,                     # +5.0
             }
+        elif s in ["UP", "LOOK_UP", "STEP_4", "4"]:
+            return {
+                "yaw_min": -t.up_yaw_tolerance,
+                "yaw_max": t.up_yaw_tolerance,
+                "pitch_min": t.up_pitch_target - t.up_pitch_tolerance,
+                "pitch_max": t.up_pitch_target + t.up_pitch_tolerance,
+                "roll_min": -t.up_roll_tolerance,
+                "roll_max": t.up_roll_tolerance,
+            }
+        elif s in ["DOWN", "LOOK_DOWN", "STEP_5", "5"]:
+            return {
+                "yaw_min": -t.down_yaw_tolerance,
+                "yaw_max": t.down_yaw_tolerance,
+                "pitch_min": t.down_pitch_target - t.down_pitch_tolerance,
+                "pitch_max": t.down_pitch_target + t.down_pitch_tolerance,
+                "roll_min": -t.down_roll_tolerance,
+                "roll_max": t.down_roll_tolerance,
+            }
         else:
-            raise ValueError(f"Unknown capture step: '{step}'. Expected FRONTAL, LEFT_15, or RIGHT_15.")
+            raise ValueError(f"Unknown capture step: '{step}'. Expected FRONTAL, LEFT_15, RIGHT_15, UP, or DOWN.")
 
     @staticmethod
     def decode_and_orient(image_bytes: bytes, mirrored: bool = False) -> Optional[np.ndarray]:
@@ -171,17 +216,18 @@ class FacePoseService:
             pil_img = ImageOps.exif_transpose(pil_img)
             if pil_img.mode != "RGB":
                 pil_img = pil_img.convert("RGB")
-            img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+            img = np.array(pil_img)[:, :, ::-1].copy()
         except Exception:
-            try:
-                nparr = np.frombuffer(image_bytes, np.uint8)
-                if nparr.size > 0:
-                    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-            except Exception:
-                img = None
+            if cv2 is not None:
+                try:
+                    nparr = np.frombuffer(image_bytes, np.uint8)
+                    if nparr.size > 0:
+                        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+                except Exception:
+                    img = None
 
         if img is not None and mirrored:
-            img = cv2.flip(img, 1)
+            img = img[:, ::-1, :].copy()
         return img
 
     def validate_image_and_pose(
@@ -226,18 +272,27 @@ class FacePoseService:
         if engine is None:
             engine = RecognitionEngineFactory.get_engine("scrfd_arcface")
 
+        if not getattr(engine, "is_available", True):
+            return {
+                "valid": False,
+                "status": "ENGINE_UNAVAILABLE",
+                "message": "Face recognition engine is currently unavailable on this server.",
+                "guidance": guidance_list,
+                "step": step_clean,
+                "target_range": ranges,
+                "frame_size": {"width": img_w, "height": img_h}
+            }
+
         detected_faces = []
         if hasattr(engine, "detect_faces_with_landmarks"):
             detected_faces = engine.detect_faces_with_landmarks(img)
         else:
-            # Fallback wrapper
             locs = engine.detect_faces(img)
             for loc in locs:
-                top, right, bottom, left = loc
                 detected_faces.append({
                     "bbox": loc,
                     "confidence": 0.95,
-                    "landmarks": np.zeros((5, 2), dtype=np.float32)
+                    "landmarks": None
                 })
 
         # 3. Check Face Cardinality (Exactly ONE face required)
@@ -369,9 +424,28 @@ class FacePoseService:
         face_crop = img[safe_top:safe_bottom, safe_left:safe_right]
 
         if face_crop.size > 0:
-            gray_crop = cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
-            mean_brightness = float(np.mean(gray_crop))
-            laplacian_var = float(cv2.Laplacian(gray_crop, cv2.CV_64F).var())
+            if cv2 is not None:
+                gray_crop = cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
+                mean_brightness = float(np.mean(gray_crop))
+                laplacian_var = float(cv2.Laplacian(gray_crop, cv2.CV_64F).var())
+            else:
+                gray_f = (
+                    0.114 * face_crop[:, :, 0].astype(np.float64)
+                    + 0.587 * face_crop[:, :, 1].astype(np.float64)
+                    + 0.299 * face_crop[:, :, 2].astype(np.float64)
+                )
+                mean_brightness = float(np.mean(gray_f))
+                if gray_f.shape[0] >= 3 and gray_f.shape[1] >= 3:
+                    lap = (
+                        gray_f[0:-2, 1:-1]
+                        + gray_f[2:, 1:-1]
+                        + gray_f[1:-1, 0:-2]
+                        + gray_f[1:-1, 2:]
+                        - 4.0 * gray_f[1:-1, 1:-1]
+                    )
+                    laplacian_var = float(np.var(lap))
+                else:
+                    laplacian_var = 100.0
         else:
             mean_brightness = float(np.mean(img))
             laplacian_var = 100.0
@@ -456,10 +530,16 @@ class FacePoseService:
 
         # Pitch Check (Looking too high or too low)
         if pitch > ranges["pitch_max"]:
+            if step_clean == "UP":
+                msg = "Tilted too far up. Lower your head slightly."
+            elif step_clean == "DOWN":
+                msg = "Tilt your head slightly MORE DOWNWARDS."
+            else:
+                msg = "Lower your head slightly to eye level."
             return {
                 "valid": False,
                 "status": "HEAD_TOO_HIGH",
-                "message": "Lower your head slightly to eye level.",
+                "message": msg,
                 "guidance": guidance_list,
                 "step": step_clean,
                 "pose": pose_dict,
@@ -470,10 +550,16 @@ class FacePoseService:
                 "confidence": round(confidence, 3)
             }
         if pitch < ranges["pitch_min"]:
+            if step_clean == "UP":
+                msg = "Tilt your head slightly MORE UPWARDS."
+            elif step_clean == "DOWN":
+                msg = "Tilted too far down. Raise your head slightly."
+            else:
+                msg = "Raise your head slightly to eye level."
             return {
                 "valid": False,
                 "status": "HEAD_TOO_LOW",
-                "message": "Raise your head slightly to eye level.",
+                "message": msg,
                 "guidance": guidance_list,
                 "step": step_clean,
                 "pose": pose_dict,
@@ -593,6 +679,36 @@ class FacePoseService:
                     "valid": False,
                     "status": "POSE_TOO_RIGHT",
                     "message": "You turned too far right. Turn back slightly towards the center.",
+                    "guidance": guidance_list,
+                    "step": step_clean,
+                    "pose": pose_dict,
+                    "target_range": ranges,
+                    "face_box": face_box_dict,
+                    "face_center": face_center_dict,
+                    "frame_size": {"width": img_w, "height": img_h},
+                    "confidence": round(confidence, 3)
+                }
+
+        elif step_clean in ("UP", "DOWN"):
+            if yaw < -18.0:
+                return {
+                    "valid": False,
+                    "status": "POSE_TOO_LEFT",
+                    "message": "Turn your head slightly to the RIGHT so you face forward before tilting.",
+                    "guidance": guidance_list,
+                    "step": step_clean,
+                    "pose": pose_dict,
+                    "target_range": ranges,
+                    "face_box": face_box_dict,
+                    "face_center": face_center_dict,
+                    "frame_size": {"width": img_w, "height": img_h},
+                    "confidence": round(confidence, 3)
+                }
+            if yaw > 18.0:
+                return {
+                    "valid": False,
+                    "status": "POSE_TOO_RIGHT",
+                    "message": "Turn your head slightly to the LEFT so you face forward before tilting.",
                     "guidance": guidance_list,
                     "step": step_clean,
                     "pose": pose_dict,

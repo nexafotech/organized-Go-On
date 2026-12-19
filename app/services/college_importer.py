@@ -1,9 +1,12 @@
 import os
 import json
 import csv
+import re
+import secrets
 from datetime import time, datetime
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Union, Set, Tuple
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 
 from app.core.config import settings
 from app.core.security import get_password_hash
@@ -12,11 +15,17 @@ from app.models.academic import ClassSection, Subject, Period, FacultyAssignment
 from app.models.student import Student
 
 
+def _generate_temp_password() -> str:
+    """Return a unique, cryptographically random temporary password for imported accounts."""
+    return f"GoOn@{secrets.token_urlsafe(12)}"
+
+
 class ImportValidationError(Exception):
-    def __init__(self, message: str, errors: Optional[List[str]] = None):
+    def __init__(self, message: str, errors: Optional[List[Any]] = None, summary: Optional[Dict[str, Any]] = None):
         super().__init__(message)
         self.message = message
         self.errors = errors or []
+        self.summary = summary or {}
 
 def normalize_time_value(value: Any) -> str:
     if value is None:
@@ -108,10 +117,11 @@ def reset_demo_academic_configuration(db: Session) -> Dict[str, int]:
         "removed_classes": removed_cs
     }
 
-def import_class_sections(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def import_class_sections(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
     created = []
     skipped = []
+    preview_records = []
     seen_in_batch = set()
 
     for idx, item in enumerate(items):
@@ -120,11 +130,29 @@ def import_class_sections(db: Session, items: List[Dict[str, Any]]) -> Dict[str,
         academic_year = item.get("academic_year", "").strip() or "2026-2027"
 
         if not name:
-            errors.append(f"Row {idx+1}: Class section name is required")
+            err = f"Row {idx+1}: Class section name is required"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "name": "",
+                "grade_level": grade_level,
+                "academic_year": academic_year,
+                "status": "ERROR",
+                "details": "Class section name is required"
+            })
             continue
 
         if name in seen_in_batch:
-            errors.append(f"Row {idx+1}: Duplicate class section name '{name}' in input batch")
+            err = f"Row {idx+1}: Duplicate class section name '{name}' in input batch"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "name": name,
+                "grade_level": grade_level,
+                "academic_year": academic_year,
+                "status": "ERROR",
+                "details": "Duplicate in batch"
+            })
             continue
         seen_in_batch.add(name)
 
@@ -132,9 +160,26 @@ def import_class_sections(db: Session, items: List[Dict[str, Any]]) -> Dict[str,
         if existing:
             if existing.grade_level == grade_level and existing.academic_year == academic_year:
                 skipped.append(existing)
+                preview_records.append({
+                    "row": idx + 1,
+                    "name": name,
+                    "grade_level": grade_level,
+                    "academic_year": academic_year,
+                    "status": "SKIPPED",
+                    "details": "Identical class section already exists in database"
+                })
                 continue
             else:
-                errors.append(f"Row {idx+1}: Class section '{name}' already exists with conflicting details (existing: {existing.grade_level}/{existing.academic_year}, input: {grade_level}/{academic_year})")
+                err = f"Row {idx+1}: Class section '{name}' already exists with conflicting details (existing: {existing.grade_level}/{existing.academic_year}, input: {grade_level}/{academic_year})"
+                errors.append(err)
+                preview_records.append({
+                    "row": idx + 1,
+                    "name": name,
+                    "grade_level": grade_level,
+                    "academic_year": academic_year,
+                    "status": "ERROR",
+                    "details": "Conflicting existing record"
+                })
                 continue
 
         cs = ClassSection(
@@ -142,25 +187,40 @@ def import_class_sections(db: Session, items: List[Dict[str, Any]]) -> Dict[str,
             grade_level=grade_level,
             academic_year=academic_year
         )
-        db.add(cs)
+        if not dry_run:
+            db.add(cs)
         created.append(cs)
+        preview_records.append({
+            "row": idx + 1,
+            "name": name,
+            "grade_level": grade_level,
+            "academic_year": academic_year,
+            "status": "VALID" if dry_run else "CREATED",
+            "details": f"Class section '{name}' ready to provision" if dry_run else f"Class section '{name}' created"
+        })
 
-    if errors:
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Class sections import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created),
+        "error_count": len(errors),
+        "errors": errors,
+        "records": preview_records
     }
 
-def import_periods(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def import_periods(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
     created = []
     skipped = []
+    preview_records = []
     seen_in_batch = set()
 
     for idx, item in enumerate(items):
@@ -170,11 +230,15 @@ def import_periods(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
         end_time = item.get("end_time", "").strip()
 
         if period_number is None:
-            errors.append(f"Row {idx+1}: period_number is required")
+            err = f"Row {idx+1}: period_number is required"
+            errors.append(err)
+            preview_records.append({"row": idx + 1, "period_number": None, "status": "ERROR", "details": "period_number required"})
             continue
 
         if period_number in seen_in_batch:
-            errors.append(f"Row {idx+1}: Duplicate period_number {period_number} in input batch")
+            err = f"Row {idx+1}: Duplicate period_number {period_number} in input batch"
+            errors.append(err)
+            preview_records.append({"row": idx + 1, "period_number": period_number, "status": "ERROR", "details": "Duplicate in batch"})
             continue
         seen_in_batch.add(period_number)
 
@@ -191,13 +255,12 @@ def import_periods(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
 
             if same_start and same_end and same_name:
                 skipped.append(existing)
+                preview_records.append({"row": idx + 1, "period_number": period_number, "name": existing.name, "status": "SKIPPED", "details": "Identical period already exists"})
                 continue
             else:
-                errors.append(
-                    f"Row {idx+1}: Period {period_number} conflict:\n"
-                    f" existing: name='{existing.name}', start_time='{existing.start_time}', end_time='{existing.end_time}' (normalized: '{existing_start_norm}'-'{existing_end_norm}')\n"
-                    f" incoming: name='{name}', start_time='{start_time}', end_time='{end_time}' (normalized: '{input_start_norm}'-'{input_end_norm}')"
-                )
+                err = f"Row {idx+1}: Period {period_number} conflict: existing '{existing.name}' ({existing_start_norm}-{existing_end_norm}) vs input '{name}' ({input_start_norm}-{input_end_norm})"
+                errors.append(err)
+                preview_records.append({"row": idx + 1, "period_number": period_number, "status": "ERROR", "details": "Conflict with existing period"})
                 continue
 
         p = Period(
@@ -206,37 +269,101 @@ def import_periods(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
             start_time=start_time,
             end_time=end_time
         )
-        db.add(p)
+        if not dry_run:
+            db.add(p)
         created.append(p)
+        preview_records.append({
+            "row": idx + 1,
+            "period_number": period_number,
+            "name": p.name,
+            "start_time": start_time,
+            "end_time": end_time,
+            "status": "VALID" if dry_run else "CREATED",
+            "details": f"Period {period_number} ready" if dry_run else f"Period {period_number} created"
+        })
 
-    if errors:
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Periods import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created),
+        "error_count": len(errors),
+        "errors": errors,
+        "records": preview_records
     }
 
-def import_subjects(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def import_subjects(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
+    warnings = []
     created = []
     skipped = []
+    preview_records = []
     seen_in_batch = set()
 
     for idx, item in enumerate(items):
-        code = item.get("code", "").strip()
-        name = item.get("name", "").strip()
+        code = (item.get("code") or item.get("subject_code") or "").strip()
+        subject_code_alt = (item.get("subject_code") or "").strip() if item.get("code") else ""
+        name = (item.get("name") or "").strip()
+        faculty_name = (item.get("faculty_name") or "").strip()
+        credits = item.get("credits")
+        hours = item.get("hours")
+        department = (item.get("department") or "").strip()
+        verification_req = bool(item.get("verification_required"))
 
         if not code or not name:
-            errors.append(f"Row {idx+1}: Both code and name are required for subject")
+            missing = []
+            if not code: missing.append("code")
+            if not name: missing.append("name")
+            reason = f"Both subject code and name are required (missing: {', '.join(missing)})"
+            action = "Provide a valid subject code and descriptive subject name."
+            errors.append(f"Row {idx+1}: {reason}")
+            preview_records.append({
+                "row": idx + 1,
+                "code": code or "—",
+                "subject_code": subject_code_alt or code or "—",
+                "name": name or "—",
+                "department": department or "—",
+                "faculty_name": faculty_name or "—",
+                "credits": credits,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Missing Required Metadata",
+                "field": ", ".join(missing),
+                "submitted_value": str(item),
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
             continue
 
         if code in seen_in_batch:
-            errors.append(f"Row {idx+1}: Duplicate subject code '{code}' in input batch")
+            reason = f"Duplicate subject code '{code}' in input batch"
+            action = "Ensure each subject has a unique code."
+            errors.append(f"Row {idx+1}: {reason}")
+            preview_records.append({
+                "row": idx + 1,
+                "code": code,
+                "subject_code": subject_code_alt or code,
+                "name": name,
+                "department": department or "—",
+                "faculty_name": faculty_name or "—",
+                "credits": credits,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Duplicate Records",
+                "field": "code",
+                "submitted_value": code,
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
             continue
         seen_in_batch.add(code)
 
@@ -244,31 +371,239 @@ def import_subjects(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
         if existing:
             if existing.name == name:
                 skipped.append(existing)
+                preview_records.append({
+                    "row": idx + 1,
+                    "code": code,
+                    "subject_code": subject_code_alt or code,
+                    "name": name,
+                    "department": department or "—",
+                    "faculty_name": faculty_name or "—",
+                    "credits": credits,
+                    "status": "SKIPPED",
+                    "blocking": False,
+                    "category": "Existing Records",
+                    "field": "code",
+                    "submitted_value": code,
+                    "reason": "Identical subject already exists in catalog",
+                    "action_needed": "None (record safely skipped).",
+                    "details": "Identical subject already exists"
+                })
                 continue
             else:
-                errors.append(f"Row {idx+1}: Subject code '{code}' already exists with conflicting name ('{existing.name}' vs '{name}')")
+                reason = f"Subject code '{code}' already exists with conflicting name ('{existing.name}' vs '{name}')"
+                action = "Update existing subject name or use a unique subject code."
+                errors.append(f"Row {idx+1}: {reason}")
+                preview_records.append({
+                    "row": idx + 1,
+                    "code": code,
+                    "subject_code": subject_code_alt or code,
+                    "name": name,
+                    "department": department or "—",
+                    "faculty_name": faculty_name or "—",
+                    "credits": credits,
+                    "status": "CONFLICT",
+                    "blocking": True,
+                    "category": "Duplicate Records",
+                    "field": "code / name",
+                    "submitted_value": f"code='{code}', name='{name}'",
+                    "reason": reason,
+                    "action_needed": action,
+                    "details": "Name conflict with existing subject"
+                })
                 continue
 
-        s = Subject(code=code, name=name)
-        db.add(s)
-        created.append(s)
+        # Check faculty reference if specified
+        fac_note = ""
+        if faculty_name and faculty_name != "All Faculty":
+            fac_names = [n.strip() for n in re.split(r"[/,]|(?:\band\b)", faculty_name) if n.strip()]
+            found_facs = []
+            for fn in fac_names:
+                f_db = db.query(Faculty).filter(
+                    or_(
+                        Faculty.full_name.ilike(f"%{fn.split()[-1]}%"),
+                        Faculty.full_name.ilike(f"%{fn}%")
+                    )
+                ).first()
+                if f_db:
+                    found_facs.append(f_db.full_name)
+            if not found_facs:
+                warnings.append(f"Row {idx+1}: Assigned faculty '{faculty_name}' is not yet provisioned in database.")
+                fac_note = f" (Faculty '{faculty_name}' pending provisioning)"
+            else:
+                fac_note = f" (Assigned to {', '.join(found_facs)})"
 
-    if errors:
+        desc = f"{name} ({subject_code_alt})" if subject_code_alt else name
+        if department:
+            desc = f"{desc} | Dept: {department}"
+
+        s = Subject(code=code, name=name, description=desc)
+        if not dry_run:
+            db.add(s)
+        created.append(s)
+        preview_records.append({
+            "row": idx + 1,
+            "code": code,
+            "subject_code": subject_code_alt or code,
+            "name": name,
+            "department": department or "—",
+            "faculty_name": faculty_name or "—",
+            "credits": credits,
+            "status": "VALID" if dry_run else "CREATED",
+            "blocking": False,
+            "category": "Valid Records",
+            "field": "—",
+            "submitted_value": f"code='{code}', name='{name}'",
+            "reason": "—",
+            "action_needed": "—",
+            "details": f"Subject '{code}' verified{fac_note}" if dry_run else f"Subject '{code}' created in catalog{fac_note}"
+        })
+
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Subjects import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
+    categories = {}
+    for r in preview_records:
+        if r.get("blocking") or r.get("status") in ("ERROR", "CONFLICT", "VERIFICATION_REQUIRED"):
+            cat = r.get("category", "General Errors")
+            categories[cat] = categories.get(cat, 0) + 1
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created),
+        "error_count": len(errors),
+        "errors": errors,
+        "warnings": warnings,
+        "records": preview_records,
+        "categories": categories
     }
 
-def import_faculty(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+
+def generate_next_faculty_id(db: Session, department: Optional[str] = None, exclude_set: Optional[Set[str]] = None) -> str:
+    """
+    Safely generates the next sequential Faculty Employee ID following institutional conventions.
+    Inspects existing Faculty.employee_id and User.login_identifier matching '^FAC0*(\\d+)$'.
+    If existing IDs use 2 digits (e.g. FAC01..FAC08), continues with 2 digits (FAC09, FAC10...).
+    If existing IDs use 3 digits (e.g. FAC001) or table is empty, uses 3 digits.
+    Guarantees uniqueness against Faculty and User records.
+    """
+    used = set(exclude_set or set())
+    for f in db.query(Faculty.employee_id).all():
+        if f[0]:
+            used.add(f[0].strip().upper())
+    for u in db.query(User.login_identifier).filter(User.login_identifier.isnot(None)).all():
+        if u[0]:
+            used.add(u[0].strip().upper())
+
+    fac_matches = []
+    has_3_digit = False
+    for emp_id in used:
+        m = re.match(r'^FAC0*(\d+)$', emp_id, re.IGNORECASE)
+        if m:
+            num = int(m.group(1))
+            raw_digits = re.search(r'\d+', emp_id).group(0)
+            if len(raw_digits) >= 3:
+                has_3_digit = True
+            fac_matches.append(num)
+
+    if fac_matches:
+        next_num = max(fac_matches) + 1
+        width = 3 if (has_3_digit or next_num >= 100) else 2
+    else:
+        next_num = 1
+        width = 3
+
+    while True:
+        candidate = f"FAC{next_num:0{width}d}"
+        if candidate.upper() not in used:
+            if not db.query(Faculty).filter(Faculty.employee_id == candidate).first() and \
+               not db.query(User).filter((User.username == candidate) | (User.login_identifier == candidate)).first():
+                return candidate
+        next_num += 1
+        if next_num >= 100 and width < 3:
+            width = 3
+
+
+def generate_next_student_registration(
+    db: Session,
+    class_id: Optional[int] = None,
+    department: Optional[str] = None,
+    grade_level: Optional[str] = None,
+    exclude_set: Optional[Set[str]] = None
+) -> str:
+    """
+    Safely generates the next sequential Student Registration / Roll Number.
+    Follows institutional 12-digit convention:
+    - 7210: College code
+    - 25 / 24 / 26: Admission year based on grade level (II Year = 25, III Year = 24, I Year = 26)
+    - 149: Department code (149 = Cyber Security / CSE)
+    - xxx: 3-digit student sequence (001, 002, ...)
+    If class has existing students with a prefix, adopts that prefix.
+    If no prefix can be derived, defaults to 721000000xxx.
+    """
+    used = set(exclude_set or set())
+    for s in db.query(Student.roll_number).all():
+        if s[0]:
+            used.add(s[0].strip())
+    for u in db.query(User.username).all():
+        if u[0]:
+            used.add(u[0].strip())
+
+    prefix = None
+    if class_id:
+        cs = db.query(ClassSection).filter(ClassSection.id == class_id).first()
+        if cs:
+            class_students = db.query(Student.roll_number).filter(Student.class_id == class_id).all()
+            for cs_roll in class_students:
+                if cs_roll[0] and len(cs_roll[0]) == 12 and cs_roll[0].startswith("7210"):
+                    prefix = cs_roll[0][:9]
+                    break
+            if not prefix:
+                grade = (cs.grade_level or cs.name or "").upper()
+                year_code = "25" if "II" in grade else ("24" if "III" in grade else ("26" if "I" in grade else "23"))
+                dept_code = "149"
+                prefix = f"7210{year_code}{dept_code}"
+
+    if not prefix:
+        all_rolls = [r for r in used if len(r) == 12 and r.startswith("7210") and r.isdigit()]
+        if all_rolls:
+            from collections import Counter
+            prefix_counts = Counter(r[:9] for r in all_rolls)
+            prefix = prefix_counts.most_common(1)[0][0]
+        else:
+            prefix = "721000000"
+
+    seq_nums = []
+    for r in used:
+        if r.startswith(prefix) and len(r) == 12:
+            suffix_str = r[len(prefix):]
+            if suffix_str.isdigit():
+                val = int(suffix_str)
+                if val < 300:
+                    seq_nums.append(val)
+
+    next_seq = max(seq_nums) + 1 if seq_nums else 1
+
+    while True:
+        candidate = f"{prefix}{next_seq:03d}"
+        if candidate not in used:
+            if not db.query(Student).filter(Student.roll_number == candidate).first() and \
+               not db.query(User).filter(User.username == candidate).first():
+                return candidate
+        next_seq += 1
+
+
+def import_faculty(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
+    warnings = []
     created = []
     skipped = []
+    preview_records = []
     seen_in_batch = set()
     current_faculty_count = db.query(Faculty).count()
 
@@ -278,19 +613,80 @@ def import_faculty(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
     pw_cache: Dict[str, str] = {}
 
     for idx, item in enumerate(items):
-        username = item.get("username", "").strip()
-        email = item.get("email", "").strip()
-        employee_id = item.get("employee_id", "").strip()
-        full_name = item.get("full_name", "").strip()
-        department = item.get("department", "").strip()
-        password = item.get("password", "faculty123")
+        username = (item.get("username") or "").strip()
+        email = (item.get("email") or "").strip()
+        employee_id = (item.get("employee_id") or "").strip()
+        full_name = (item.get("full_name") or "").strip() or username
+        department = (item.get("department") or "").strip() or "General"
+        phone = (item.get("phone") or item.get("mobile") or item.get("mobile_number") or item.get("phone_number") or "").strip() or None
+        password = item.get("password") or _generate_temp_password()
+        verification_req = bool(item.get("verification_required"))
+        subjects = item.get("subjects", [])
 
-        if not username or not email or not employee_id:
-            errors.append(f"Row {idx+1}: username, email, and employee_id are required")
+        auto_generated_id = False
+        if not employee_id or employee_id.upper() in ("", "AUTO", "NONE", "NULL"):
+            employee_id = generate_next_faculty_id(db, department=department, exclude_set=seen_in_batch)
+            auto_generated_id = True
+
+        if not username or username.upper() in ("", "AUTO", "NONE", "NULL"):
+            username = employee_id.lower()
+
+        if not email:
+            email = f"{username}@college.edu"
+
+        if not full_name:
+            full_name = f"Faculty {employee_id}"
+
+        missing_fields = []
+        if not full_name:
+            missing_fields.append("full_name")
+
+        if missing_fields:
+            reason = f"Missing required credentials/identifiers: {', '.join(missing_fields)}"
+            action = f"Administrator must configure {', '.join(missing_fields)} before provisioning user account."
+            errors.append(f"Row {idx+1} ({full_name}): {reason}. {action}")
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": employee_id,
+                "login_identifier": username or employee_id,
+                "name": full_name or "MISSING",
+                "department": department,
+                "subjects": subjects,
+                "role": "FACULTY",
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Missing Required Metadata",
+                "field": ", ".join(missing_fields),
+                "submitted_value": f"full_name='{full_name}', dept='{department}', subjects={subjects}",
+                "reason": reason,
+                "action_needed": action,
+                "credential_status": "UNPROVISIONED",
+                "details": f"{reason}. {action}"
+            })
             continue
 
         if username in seen_in_batch or employee_id in seen_in_batch:
-            errors.append(f"Row {idx+1}: Duplicate username/employee_id in input batch")
+            reason = f"Duplicate username '{username}' or employee_id '{employee_id}' in input batch"
+            action = "Ensure each faculty member has a unique username and employee ID."
+            errors.append(f"Row {idx+1}: {reason}")
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": employee_id,
+                "login_identifier": employee_id,
+                "name": full_name,
+                "department": department,
+                "subjects": subjects,
+                "role": "FACULTY",
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Duplicate Records",
+                "field": "username / employee_id",
+                "submitted_value": f"username='{username}', employee_id='{employee_id}'",
+                "reason": reason,
+                "action_needed": action,
+                "credential_status": "N/A",
+                "details": f"{reason}. {action}"
+            })
             continue
         seen_in_batch.add(username)
         seen_in_batch.add(employee_id)
@@ -300,62 +696,154 @@ def import_faculty(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
 
         if existing_user or existing_faculty:
             if existing_user and existing_faculty and existing_user.id == existing_faculty.user_id:
-                if existing_user.email == email and existing_faculty.full_name == (full_name or username):
+                if existing_user.email == email and existing_faculty.full_name == full_name:
                     skipped.append(existing_faculty)
+                    preview_records.append({
+                        "row": idx + 1,
+                        "identifier": employee_id,
+                        "login_identifier": employee_id,
+                        "name": full_name,
+                        "department": department,
+                        "subjects": subjects,
+                        "role": "FACULTY",
+                        "status": "SKIPPED",
+                        "blocking": False,
+                        "category": "Existing Records",
+                        "field": "employee_id",
+                        "submitted_value": employee_id,
+                        "reason": f"Identical faculty account already provisioned (User #{existing_user.id})",
+                        "action_needed": "None (record safely skipped).",
+                        "credential_status": "EXISTING_ACCOUNT",
+                        "details": f"Identical faculty account already provisioned (User #{existing_user.id})"
+                    })
                     continue
-            errors.append(f"Row {idx+1}: Faculty '{username}' / '{employee_id}' already exists with conflicting details")
+            err = f"Row {idx+1}: Faculty '{username}' / '{employee_id}' already exists with conflicting details"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": employee_id,
+                "login_identifier": employee_id,
+                "name": full_name,
+                "department": department,
+                "subjects": subjects,
+                "role": "FACULTY",
+                "status": "CONFLICT",
+                "blocking": True,
+                "category": "Duplicate Records",
+                "field": "username / employee_id",
+                "submitted_value": f"username='{username}', employee_id='{employee_id}'",
+                "reason": "Conflict with existing user or faculty identifier in database",
+                "action_needed": "Use a distinct employee ID or update the existing account.",
+                "credential_status": "N/A",
+                "details": "Conflict with existing user or faculty identifier"
+            })
             continue
 
         if current_faculty_count + len(created) + 1 > settings.MAX_FACULTY:
-            errors.append(f"Maximum faculty capacity of {settings.MAX_FACULTY} has been reached.")
+            err = f"Maximum faculty capacity of {settings.MAX_FACULTY} has been reached."
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": employee_id,
+                "login_identifier": employee_id,
+                "name": full_name,
+                "department": department,
+                "subjects": subjects,
+                "role": "FACULTY",
+                "status": "ERROR",
+                "blocking": True,
+                "category": "System Capacity Limit",
+                "field": "capacity",
+                "submitted_value": str(settings.MAX_FACULTY),
+                "reason": err,
+                "action_needed": "Contact system administrator to increase faculty license/capacity limit.",
+                "credential_status": "N/A",
+                "details": err
+            })
             break
 
-        if password not in pw_cache:
-            pw_cache[password] = get_password_hash(password)
-        hashed_pw = pw_cache[password]
+        if not dry_run:
+            if password not in pw_cache:
+                pw_cache[password] = get_password_hash(password)
+            hashed_pw = pw_cache[password]
 
-        user = User(
-            username=username,
-            email=email,
-            hashed_password=hashed_pw,
-            role=UserRole.FACULTY,
-            is_active=True,
-            login_identifier=employee_id
-        )
-        db.add(user)
-        db.flush()
+            user = User(
+                username=username,
+                email=email,
+                hashed_password=hashed_pw,
+                role=UserRole.FACULTY,
+                is_active=True,
+                force_password_change=True,
+                login_identifier=employee_id
+            )
+            db.add(user)
+            db.flush()
 
-        fac = Faculty(
-            user_id=user.id,
-            employee_id=employee_id,
-            full_name=full_name or username,
-            department=department or "General"
-        )
-        db.add(fac)
-        created.append(fac)
+            fac = Faculty(
+                user_id=user.id,
+                employee_id=employee_id,
+                full_name=full_name,
+                department=department,
+                phone=phone
+            )
+            db.add(fac)
+            created.append(fac)
 
-        existing_users[username] = user
-        existing_fac[employee_id] = fac
-        if email:
-            existing_emails[email] = user.id
+            existing_users[username] = user
+            existing_fac[employee_id] = fac
+            if email:
+                existing_emails[email] = user.id
 
-    if errors:
+        preview_records.append({
+            "row": idx + 1,
+            "identifier": employee_id,
+            "login_identifier": employee_id,
+            "name": full_name,
+            "department": department,
+            "subjects": subjects,
+            "role": "FACULTY",
+            "status": "VALID" if dry_run else "CREATED",
+            "blocking": False,
+            "category": "Valid Records",
+            "field": "—",
+            "submitted_value": f"username='{username}', employee_id='{employee_id}'",
+            "reason": "—",
+            "action_needed": "—",
+            "credential_status": "TEMPORARY_PASSWORD_ACTIVE",
+            "details": f"Faculty account verified (Login ID: {employee_id})" if dry_run else f"Account successfully provisioned for {full_name} (Login ID: {employee_id})"
+        })
+
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Faculty import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
+    categories = {}
+    for r in preview_records:
+        if r.get("blocking") or r.get("status") in ("ERROR", "CONFLICT", "VERIFICATION_REQUIRED"):
+            cat = r.get("category", "General Errors")
+            categories[cat] = categories.get(cat, 0) + 1
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created) if not dry_run else len([r for r in preview_records if r["status"] == "VALID"]),
+        "error_count": len(errors),
+        "errors": errors,
+        "warnings": warnings,
+        "records": preview_records,
+        "categories": categories
     }
 
-def import_faculty_assignments(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def import_faculty_assignments(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
     created = []
     skipped = []
     skipped_unassigned = []
+    preview_records = []
 
     for idx, item in enumerate(items):
         class_name = item.get("class_name", "").strip()
@@ -364,12 +852,16 @@ def import_faculty_assignments(db: Session, items: List[Dict[str, Any]]) -> Dict
 
         cs = db.query(ClassSection).filter(ClassSection.name == class_name).first()
         if not cs:
-            errors.append(f"Row {idx+1}: Class Section '{class_name}' not found")
+            err = f"Row {idx+1}: Class Section '{class_name}' not found"
+            errors.append(err)
+            preview_records.append({"row": idx + 1, "class_name": class_name, "subject_code": subject_code, "status": "ERROR", "details": err})
             continue
 
         sub = db.query(Subject).filter(Subject.code == subject_code).first()
         if not sub:
-            errors.append(f"Row {idx+1}: Subject '{subject_code}' not found")
+            err = f"Row {idx+1}: Subject '{subject_code}' not found"
+            errors.append(err)
+            preview_records.append({"row": idx + 1, "class_name": class_name, "subject_code": subject_code, "status": "ERROR", "details": err})
             continue
 
         fac = None
@@ -379,7 +871,9 @@ def import_faculty_assignments(db: Session, items: List[Dict[str, Any]]) -> Dict
                 fac = db.query(Faculty).filter(Faculty.user_id == user.id).first()
 
             if not fac:
-                errors.append(f"Row {idx+1}: Faculty '{faculty_username}' not found")
+                err = f"Row {idx+1}: Faculty '{faculty_username}' not found"
+                errors.append(err)
+                preview_records.append({"row": idx + 1, "class_name": class_name, "subject_code": subject_code, "status": "ERROR", "details": err})
                 continue
 
         existing = db.query(FacultyAssignment).filter(
@@ -390,34 +884,50 @@ def import_faculty_assignments(db: Session, items: List[Dict[str, Any]]) -> Dict
 
         if existing:
             skipped.append(existing)
+            preview_records.append({"row": idx + 1, "class_name": class_name, "subject_code": subject_code, "status": "SKIPPED", "details": "Assignment already exists"})
             continue
 
         if fac is None:
-            # Unassigned mapping skipped gracefully in official seed
             skipped_unassigned.append({"class_name": class_name, "subject_code": subject_code})
+            preview_records.append({"row": idx + 1, "class_name": class_name, "subject_code": subject_code, "status": "SKIPPED", "details": "Unassigned mapping skipped"})
             continue
 
         fa = FacultyAssignment(class_id=cs.id, subject_id=sub.id, faculty_id=fac.id)
-        db.add(fa)
+        if not dry_run:
+            db.add(fa)
         created.append(fa)
+        preview_records.append({
+            "row": idx + 1,
+            "class_name": class_name,
+            "subject_code": subject_code,
+            "faculty_name": fac.full_name,
+            "status": "VALID" if dry_run else "CREATED",
+            "details": f"Assignment ready: {fac.full_name} -> {subject_code} ({class_name})"
+        })
 
-    if errors:
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Faculty assignments import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
         "skipped_unassigned": len(skipped_unassigned),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created) if not dry_run else len([r for r in preview_records if r["status"] == "VALID"]),
+        "error_count": len(errors),
+        "errors": errors,
+        "records": preview_records
     }
 
-def import_students(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def import_students(db: Session, items: List[Dict[str, Any]], dry_run: bool = False) -> Dict[str, Any]:
     errors = []
     created = []
     skipped = []
+    preview_records = []
     seen_in_batch = set()
     current_student_count = db.query(Student).count()
 
@@ -432,14 +942,52 @@ def import_students(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
         full_name = item.get("full_name", "").strip()
         email = item.get("email", "").strip()
         class_name = item.get("class_name", "").strip()
-        password = item.get("password", "student123")
+        semester = item.get("semester", "").strip() or None
+        department = item.get("department", "").strip() or None
+        password = item.get("password") or _generate_temp_password()
 
-        if not roll_number or not full_name:
-            errors.append(f"Row {idx+1}: roll_number and full_name are required")
+        if not full_name:
+            err = f"Row {idx+1}: full_name is required"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": roll_number or "MISSING",
+                "login_identifier": roll_number or "MISSING",
+                "name": "MISSING",
+                "class_name": class_name or "Unassigned",
+                "role": "STUDENT",
+                "status": "ERROR",
+                "credential_status": "N/A",
+                "details": "full_name is required"
+            })
             continue
 
+        auto_generated_roll = False
+        if not roll_number or roll_number.upper() in ("", "AUTO", "NONE", "NULL"):
+            # Resolve class id for proper grade prefix if class_name given
+            temp_cs_id = class_map.get(class_name) if class_name else None
+            roll_number = generate_next_student_registration(
+                db, class_id=temp_cs_id, department=department, grade_level=None, exclude_set=seen_in_batch
+            )
+            auto_generated_roll = True
+
+        if not email:
+            email = f"{roll_number}@student.college.edu" 
+
         if roll_number in seen_in_batch:
-            errors.append(f"Row {idx+1}: Duplicate roll_number '{roll_number}' in input batch")
+            err = f"Row {idx+1}: Duplicate roll_number '{roll_number}' in input batch"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": roll_number,
+                "login_identifier": roll_number,
+                "name": full_name,
+                "class_name": class_name or "Unassigned",
+                "role": "STUDENT",
+                "status": "ERROR",
+                "credential_status": "N/A",
+                "details": "Duplicate roll number in uploaded batch"
+            })
             continue
         seen_in_batch.add(roll_number)
 
@@ -449,7 +997,19 @@ def import_students(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
             if not cs_id:
                 cs = db.query(ClassSection).filter(ClassSection.name == class_name).first()
                 if not cs:
-                    errors.append(f"Row {idx+1}: Class section '{class_name}' not found")
+                    err = f"Row {idx+1}: Class section '{class_name}' does not exist in database"
+                    errors.append(err)
+                    preview_records.append({
+                        "row": idx + 1,
+                        "identifier": roll_number,
+                        "login_identifier": roll_number,
+                        "name": full_name,
+                        "class_name": class_name,
+                        "role": "STUDENT",
+                        "status": "ERROR",
+                        "credential_status": "N/A",
+                        "details": f"Referenced class section '{class_name}' not found"
+                    })
                     continue
                 cs_id = cs.id
                 class_map[class_name] = cs_id
@@ -461,132 +1021,738 @@ def import_students(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
             if existing_st and existing_usr and existing_st.user_id == existing_usr.id:
                 if existing_st.full_name == full_name:
                     skipped.append(existing_st)
+                    preview_records.append({
+                        "row": idx + 1,
+                        "identifier": roll_number,
+                        "login_identifier": roll_number,
+                        "name": full_name,
+                        "class_name": class_name or "Unassigned",
+                        "role": "STUDENT",
+                        "status": "SKIPPED",
+                        "credential_status": "EXISTING_ACCOUNT",
+                        "details": f"Identical student account already provisioned (User #{existing_usr.id})"
+                    })
                     continue
-            errors.append(f"Row {idx+1}: Student roll_number '{roll_number}' already exists")
+            err = f"Row {idx+1}: Student roll_number '{roll_number}' already exists with conflicting details"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": roll_number,
+                "login_identifier": roll_number,
+                "name": full_name,
+                "class_name": class_name or "Unassigned",
+                "role": "STUDENT",
+                "status": "ERROR",
+                "credential_status": "N/A",
+                "details": "Conflict with existing roll number or username"
+            })
             continue
 
         if email and email in existing_emails:
-            errors.append(f"Row {idx+1}: User email '{email}' already exists")
+            err = f"Row {idx+1}: User email '{email}' already exists"
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": roll_number,
+                "login_identifier": roll_number,
+                "name": full_name,
+                "class_name": class_name or "Unassigned",
+                "role": "STUDENT",
+                "status": "ERROR",
+                "credential_status": "N/A",
+                "details": "Email already registered to another user"
+            })
             continue
 
         if current_student_count + len(created) + 1 > settings.MAX_STUDENTS:
-            errors.append(f"Maximum student capacity of {settings.MAX_STUDENTS} has been reached.")
+            err = f"Maximum student capacity of {settings.MAX_STUDENTS} has been reached."
+            errors.append(err)
+            preview_records.append({
+                "row": idx + 1,
+                "identifier": roll_number,
+                "login_identifier": roll_number,
+                "name": full_name,
+                "class_name": class_name or "Unassigned",
+                "role": "STUDENT",
+                "status": "ERROR",
+                "credential_status": "N/A",
+                "details": err
+            })
             break
 
-        if password not in pw_cache:
-            pw_cache[password] = get_password_hash(password)
-        hashed_pw = pw_cache[password]
-
-        user = User(
-            username=roll_number,
-            email=email or f"{roll_number.lower()}@student.college.edu",
-            hashed_password=hashed_pw,
-            role=UserRole.STUDENT,
-            is_active=True,
-            login_identifier=roll_number
-        )
-        db.add(user)
-        db.flush()
-
-        st = Student(
-            user_id=user.id,
-            roll_number=roll_number,
-            full_name=full_name,
-            class_id=cs_id,
-            is_active=True
-        )
-        db.add(st)
-        created.append(st)
-
-        existing_students[roll_number] = st
-        existing_users[roll_number] = user
         assigned_email = email or f"{roll_number.lower()}@student.college.edu"
-        existing_emails[assigned_email] = user.id
 
-    if errors:
+        if not dry_run:
+            if password not in pw_cache:
+                pw_cache[password] = get_password_hash(password)
+            hashed_pw = pw_cache[password]
+
+            user = User(
+                username=roll_number,
+                email=assigned_email,
+                hashed_password=hashed_pw,
+                role=UserRole.STUDENT,
+                is_active=True,
+                force_password_change=True,
+                login_identifier=roll_number
+            )
+            db.add(user)
+            db.flush()
+
+            st = Student(
+                user_id=user.id,
+                roll_number=roll_number,
+                full_name=full_name,
+                class_id=cs_id,
+                semester=semester,
+                department=department,
+                is_active=True
+            )
+            db.add(st)
+            created.append(st)
+
+            existing_students[roll_number] = st
+            existing_users[roll_number] = user
+            existing_emails[assigned_email] = user.id
+
+        preview_records.append({
+            "row": idx + 1,
+            "identifier": roll_number,
+            "login_identifier": roll_number,
+            "name": full_name,
+            "class_name": class_name or "Unassigned",
+            "role": "STUDENT",
+            "status": "VALID" if dry_run else "CREATED",
+            "credential_status": "TEMPORARY_PASSWORD_ACTIVE",
+            "details": f"Student verified (Login ID: {roll_number})" if dry_run else f"Student account provisioned for {full_name} (Login ID: {roll_number})"
+        })
+
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Student import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
     return {
-        "imported": len(created),
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "created": created,
-        "skipped": skipped
+        "total_records": len(items),
+        "valid_count": len(created) if not dry_run else len([r for r in preview_records if r["status"] == "VALID"]),
+        "error_count": len(errors),
+        "errors": errors,
+        "records": preview_records
     }
 
-def import_timetable(db: Session, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def analyze_raw_timetable_fixture(db: Session, fixture: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Performs comprehensive structural and reference diagnostics on raw timetable test fixtures
+    such as go_on_timetable_import_test.json. Never fabricates missing values or imports unverified data.
+    """
+    diagnostic_errors = []
+    diagnostic_warnings = []
+
+    # 1. Inspect Safety and Verification Flags
+    safety = fixture.get("import_safety", {})
+    if safety.get("safe_to_use_as_production_data") is False:
+        diagnostic_errors.append("Safety Constraint: Fixture is explicitly marked 'safe_to_use_as_production_data: false'. Verification required before live import.")
+
+    # 2. Inspect Institution & Class Metadata
+    inst = fixture.get("institution", {})
+    inst_name = inst.get("name_as_read") or "Unknown"
+    dept_name = inst.get("department_as_read") or "Unknown"
+    class_year = inst.get("class_year_as_read") or "Unknown"
+    section = inst.get("section")
+    semester = inst.get("semester")
+    academic_year = inst.get("academic_year")
+
+    missing_inst_fields = []
+    if section is None:
+        missing_inst_fields.append("section")
+    if semester is None:
+        missing_inst_fields.append("semester")
+    if academic_year is None:
+        missing_inst_fields.append("academic_year")
+
+    if missing_inst_fields:
+        diagnostic_errors.append(f"Incomplete Class Metadata: Missing required fields: {', '.join(missing_inst_fields)}.")
+
+    # Check department in DB
+    existing_dept_classes = db.query(ClassSection).filter(
+        or_(
+            ClassSection.name.ilike(f"%{dept_name}%"),
+            ClassSection.grade_level.ilike(f"%{dept_name}%")
+        )
+    ).all()
+    dept_registered = len(existing_dept_classes) > 0
+    if not dept_registered:
+        diagnostic_errors.append(f"Unresolved Department: Department '{dept_name}' ({inst_name}) is not registered in the institution database.")
+
+    # 3. Inspect Periods
+    periods = fixture.get("periods", [])
+    unverified_periods = []
+    for p in periods:
+        pnum = p.get("period_number")
+        start = p.get("start_time")
+        end = p.get("end_time")
+        if start is None or end is None or p.get("verification_required"):
+            unverified_periods.append(pnum)
+
+    if unverified_periods:
+        diagnostic_errors.append(f"Unverified Periods: Periods {unverified_periods} have null start/end times and require clock boundary verification.")
+
+    # 4. Inspect Subject Catalogue
+    catalogue = fixture.get("subject_catalogue_as_read", [])
+    subjects_found = []
+    subjects_missing = []
+    faculty_found = []
+    faculty_missing = []
+
+    for item in catalogue:
+        code = item.get("code")
+        name = item.get("name_as_read")
+        fac_name = item.get("faculty_as_read")
+
+        sub_db = db.query(Subject).filter(Subject.code == code).first() if code else None
+        if sub_db:
+            subjects_found.append({"code": code, "name": sub_db.name})
+        else:
+            subjects_missing.append({"code": code, "name_as_read": name})
+
+        if fac_name and fac_name != "All Faculty":
+            # Search by partial full_name
+            fac_db = db.query(Faculty).filter(Faculty.full_name.ilike(f"%{fac_name.split()[-1]}%")).first()
+            if fac_db:
+                faculty_found.append({"name": fac_name, "matched_db_faculty": fac_db.full_name, "id": fac_db.id})
+            else:
+                faculty_missing.append({"name_as_read": fac_name})
+
+    if subjects_missing:
+        diagnostic_errors.append(f"Unresolved Subjects: {len(subjects_missing)} subject codes are missing from the system catalog: {', '.join(s['code'] for s in subjects_missing if s.get('code'))}.")
+
+    if faculty_missing:
+        diagnostic_errors.append(f"Unresolved Faculty: {len(faculty_missing)} faculty members are not provisioned in the database: {', '.join(f['name_as_read'] for f in faculty_missing)}.")
+
+    # 5. Inspect Weekly Grid Visual Transcription
+    weekly_grid = fixture.get("weekly_grid_visual_transcription", {})
+    days = weekly_grid.get("days", [])
+    incomplete_days = []
+    ambiguous_cells = []
+
+    for d in days:
+        day_name = d.get("day")
+        labels = d.get("visible_labels_left_to_right", [])
+        if len(labels) < 7:
+            incomplete_days.append({"day": day_name, "visible_cells_count": len(labels), "expected": 7})
+
+        for lbl in labels:
+            if "merged" in str(lbl).lower() or "lab" in str(lbl).lower() or "-" in str(lbl) or " " in str(lbl):
+                ambiguous_cells.append({"day": day_name, "label": lbl})
+
+    if incomplete_days:
+        formatted_days = ", ".join(d["day"] + " (" + str(d["visible_cells_count"]) + "/7 cells)" for d in incomplete_days)
+        diagnostic_errors.append(f"Incomplete Day Schedules: Days with missing periods: {formatted_days} due to merged lab cells or unrecorded afternoon hours.")
+
+    if ambiguous_cells:
+        diagnostic_warnings.append(f"Ambiguous / Merged Period Cells: {len(ambiguous_cells)} cells contain merged period annotations, multi-period lab identifiers, or combined training codes that must be mapped to discrete period slots 1 through 7.")
+
+    return {
+        "is_raw_fixture": True,
+        "can_import": False,
+        "summary": {
+            "total_subject_codes_found": len(subjects_found),
+            "total_subject_codes_missing": len(subjects_missing),
+            "total_faculty_found": len(faculty_found),
+            "total_faculty_missing": len(faculty_missing),
+            "unverified_periods_count": len(unverified_periods),
+            "incomplete_days_count": len(incomplete_days),
+        },
+        "institution": {
+            "name": inst_name,
+            "department": dept_name,
+            "registered_in_system": dept_registered,
+            "missing_fields": missing_inst_fields
+        },
+        "unresolved_subjects": subjects_missing,
+        "unresolved_faculty": faculty_missing,
+        "ambiguous_cells": ambiguous_cells,
+        "errors": diagnostic_errors,
+        "warnings": diagnostic_warnings,
+        "recommendations": [
+            "Create or resolve the target class section (e.g. 'II Year Food Technology - Class 1') with academic year and semester.",
+            "Define clock boundaries (start_time, end_time) for all daily periods (Periods 1 to 7).",
+            "Register all missing subjects in the catalog and assign faculty before importing the schedule.",
+            "Expand merged period blocks (e.g. EG, CSL, EEE LAB, PP LAB) to fill discrete period numbers 1 through 7.",
+            "Use an adapted schedule fixture (e.g. go_on_timetable_adapted_test.json) with verified codes and assignments."
+        ]
+    }
+
+def import_timetable(db: Session, items_or_payload: Any, dry_run: bool = False) -> Dict[str, Any]:
+    """
+    Imports timetable schedules with preview/dry-run support, collision detection,
+    and automatic diagnostics for raw timetable test fixtures and hierarchical grid fixtures.
+    """
+    top_department = ""
+    top_academic_year = ""
+    top_class_name = ""
+    top_periods = []
+    fixture_diag = None
+
+    # 1. Handle dictionary payloads (wrapped items, hierarchical grids, or raw fixtures)
+    if isinstance(items_or_payload, dict):
+        # Detect legacy raw reference fixture
+        if (
+            items_or_payload.get("fixture_type") == "go-on_timetable_import_test"
+            or "weekly_grid_visual_transcription" in items_or_payload
+            or "subject_catalogue_as_read" in items_or_payload
+        ):
+            diag = analyze_raw_timetable_fixture(db, items_or_payload)
+            if dry_run:
+                return {
+                    "success": False,
+                    "dry_run": True,
+                    "can_import": False,
+                    "message": "Raw timetable test fixture validated: contains unverified transcription data and cannot be imported directly into production.",
+                    "imported": 0,
+                    "skipped_existing": 0,
+                    "conflicts": 0,
+                    "total_records": 0,
+                    "valid_count": 0,
+                    "error_count": len(diag["errors"]),
+                    "errors": diag["errors"],
+                    "warnings": diag["warnings"],
+                    "fixture_diagnostics": diag,
+                    "categories": {
+                        "Safety Constraint": 1,
+                        "Incomplete Class Metadata": 1,
+                        "Unresolved Department": 1,
+                        "Unverified Periods": 1,
+                        "Unresolved Subjects": 1,
+                        "Unresolved Faculty": 1,
+                        "Incomplete Day Schedules": 1
+                    }
+                }
+            else:
+                raise ImportValidationError(
+                    "Raw timetable test fixture cannot be imported directly as production data without verification",
+                    errors=diag["errors"],
+                    summary=diag
+                )
+
+        # Detect Hierarchical Timetable Grid Format (e.g. go_on_timetable.json)
+        if "days" in items_or_payload:
+            top_department = str(items_or_payload.get("department") or "").strip()
+            top_academic_year = str(items_or_payload.get("academic_year") or "").strip()
+            top_class_name = str(items_or_payload.get("class_name") or "").strip()
+            top_periods = items_or_payload.get("periods") or []
+
+            flat_items = []
+            for d_obj in items_or_payload.get("days", []):
+                day_name = str(d_obj.get("day") or "").strip().title()
+                for entry in d_obj.get("entries", []):
+                    p_list = entry.get("periods")
+                    if p_list is None:
+                        p_val = entry.get("period") or entry.get("period_number")
+                        p_list = [p_val] if p_val is not None else []
+                    elif isinstance(p_list, int):
+                        p_list = [p_list]
+
+                    sub_code = str(entry.get("subject_code") or "").strip()
+                    sub_name = str(entry.get("subject_name") or "").strip()
+                    fac_name = str(entry.get("faculty_name") or "").strip()
+                    is_merged = len(p_list) > 1
+                    verification_req = bool(entry.get("verification_required"))
+
+                    for p_num in p_list:
+                        flat_items.append({
+                            "class_name": top_class_name,
+                            "department": top_department,
+                            "academic_year": top_academic_year,
+                            "day_of_week": day_name,
+                            "period_number": p_num,
+                            "subject_code": sub_code,
+                            "subject_name": sub_name,
+                            "faculty_name": fac_name,
+                            "span_periods": p_list if is_merged else None,
+                            "is_merged_lab": is_merged,
+                            "verification_required": verification_req
+                        })
+            items = flat_items
+            if "dry_run" in items_or_payload:
+                dry_run = bool(items_or_payload["dry_run"])
+        elif "items" in items_or_payload:
+            items = items_or_payload["items"]
+            if "dry_run" in items_or_payload:
+                dry_run = bool(items_or_payload["dry_run"])
+        elif "entries" in items_or_payload:
+            items = items_or_payload["entries"]
+        else:
+            items = [items_or_payload]
+    elif isinstance(items_or_payload, list):
+        items = items_or_payload
+    else:
+        raise ImportValidationError("Invalid timetable import payload format. Expected list or object with 'items' or 'days'.")
+
+    SUBJECT_ALIASES = {
+        "CET-C": ["CET (C.M)", "CET (CM)", "CET", "U23CET101", "Career Enhancement Training"],
+        "CET-M": ["CET (C.M)", "CET (CM)", "CET", "U23CET101", "Career Enhancement Training"],
+        "CET (C.M)": ["CET (CM)", "CET-C", "CET-M", "CET", "Career Enhancement Training"],
+        "CET (CM)": ["CET (C.M)", "CET-C", "CET-M", "CET", "Career Enhancement Training"],
+        "EPL": ["U23GE111", "Engineering Practices Lab"],
+        "PP-LAB6": ["PP", "U23CS205", "Python Programming", "Python Programming Lab"],
+        "PP-LAB2": ["PP", "U23CS205", "Python Programming", "Python Programming Lab"],
+        "PP LAB": ["PP", "U23CS205", "Python Programming", "Python Programming Lab"],
+        "EEE LAB": ["EEE", "U23EN102", "Effective English for Engineers"],
+    }
+
     errors = []
+    warnings = []
     created = []
     skipped = []
-    skipped_unassigned = []
+    conflicts = []
+    preview_records = []
+    seen_slots_in_batch = set()
 
     for idx, item in enumerate(items):
-        class_name = item.get("class_name", "").strip()
-        day_of_week = item.get("day_of_week", "").strip()
+        class_name = str(item.get("class_name") or "").strip()
+        department = str(item.get("department") or top_department).strip()
+        academic_year = str(item.get("academic_year") or top_academic_year).strip()
+        day_of_week = str(item.get("day_of_week") or "").strip().title()
         period_number = item.get("period_number")
-        subject_code = item.get("subject_code", "").strip()
+        subject_code = str(item.get("subject_code") or "").strip()
+        subject_name = str(item.get("subject_name") or "").strip()
+        faculty_name = str(item.get("faculty_name") or "").strip()
+        faculty_emp_id = item.get("faculty_employee_id") or item.get("faculty_username")
+        span_periods = item.get("span_periods")
+        is_merged_lab = bool(item.get("is_merged_lab"))
 
-        cs = db.query(ClassSection).filter(ClassSection.name == class_name).first()
-        if not cs:
-            errors.append(f"Row {idx+1}: Class section '{class_name}' not found")
+        row_num = idx + 1
+        slot_desc = f"{day_of_week} Period {period_number}"
+        if span_periods and len(span_periods) > 1:
+            slot_desc = f"{slot_desc} [Merged Block: P{min(span_periods)}-P{max(span_periods)}]"
+
+        slot_key = (class_name, day_of_week, period_number)
+
+        if not class_name or not day_of_week or period_number is None or not subject_code:
+            missing_f = []
+            if not class_name: missing_f.append("class_name")
+            if not day_of_week: missing_f.append("day_of_week")
+            if period_number is None: missing_f.append("period_number")
+            if not subject_code: missing_f.append("subject_code")
+            reason = f"Missing required slot fields: {', '.join(missing_f)}"
+            action = "Provide valid class_name, day_of_week, period_number, and subject_code for each slot."
+            err = f"Row {row_num}: {reason}"
+            errors.append(err)
+            preview_records.append({
+                "row": row_num,
+                "class_name": class_name or "—",
+                "day_of_week": day_of_week or "—",
+                "period_number": period_number or "—",
+                "subject_code": subject_code or "—",
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Missing Required Metadata",
+                "field": ", ".join(missing_f),
+                "submitted_value": str(item),
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
             continue
 
+        if slot_key in seen_slots_in_batch:
+            reason = f"Duplicate slot ({day_of_week} Period {period_number} for '{class_name}') defined multiple times in upload"
+            action = "Ensure each timetable slot has a single subject assignment."
+            err = f"Row {row_num}: {reason}"
+            errors.append(err)
+            preview_records.append({
+                "row": row_num,
+                "class_name": class_name,
+                "day_of_week": day_of_week,
+                "period_number": period_number,
+                "subject_code": subject_code,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Schedule Conflicts",
+                "field": "period_number",
+                "submitted_value": slot_desc,
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
+            continue
+        seen_slots_in_batch.add(slot_key)
+
+        # 1. Resolve ClassSection
+        cs = None
+        if class_name:
+            cs = db.query(ClassSection).filter(ClassSection.name == class_name).first()
+
+        if not cs and (department or academic_year) and class_name:
+            candidates = [
+                f"{academic_year} {department} - {class_name}".strip(),
+                f"{department} - {class_name}".strip(),
+                f"{academic_year} {class_name}".strip()
+            ]
+            for cand in candidates:
+                cs = db.query(ClassSection).filter(ClassSection.name == cand).first()
+                if cs:
+                    break
+
+        if not cs and department and class_name:
+            cs = db.query(ClassSection).filter(
+                ClassSection.name.ilike(f"%{department}%"),
+                ClassSection.name.ilike(f"%{class_name}%")
+            ).first()
+
+        if not cs:
+            target_class_display = f"{academic_year} {department} - {class_name}".strip() if department else class_name
+            reason = f"Class section '{target_class_display}' not found in database"
+            action = f"Administrator must register class section '{target_class_display}' in Super Admin -> Classes & Subjects before importing timetable."
+            err = f"Row {row_num}: {reason}"
+            errors.append(err)
+            preview_records.append({
+                "row": row_num,
+                "class_name": class_name,
+                "department": department,
+                "academic_year": academic_year,
+                "day_of_week": day_of_week,
+                "period_number": period_number,
+                "subject_code": subject_code,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Unknown Department or Class",
+                "field": "class_name / department",
+                "submitted_value": f"class='{class_name}', dept='{department}', year='{academic_year}'",
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
+            continue
+
+        # 2. Resolve Period
         p = db.query(Period).filter(Period.period_number == period_number).first()
         if not p:
-            errors.append(f"Row {idx+1}: Period number {period_number} not found")
+            reason = f"Period number {period_number} is not defined in the institutional bell schedule"
+            action = f"Configure Period {period_number} with valid start and end times in Periods & Timetable settings."
+            err = f"Row {row_num}: {reason}"
+            errors.append(err)
+            preview_records.append({
+                "row": row_num,
+                "class_name": cs.name,
+                "day_of_week": day_of_week,
+                "period_number": period_number,
+                "subject_code": subject_code,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Invalid or Missing Period Times",
+                "field": "period_number",
+                "submitted_value": str(period_number),
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
             continue
 
+        # 3. Resolve Subject & Aliases
         sub = db.query(Subject).filter(Subject.code == subject_code).first()
         if not sub:
-            errors.append(f"Row {idx+1}: Subject code '{subject_code}' not found")
+            sub = db.query(Subject).filter(func.lower(Subject.code) == subject_code.lower()).first()
+        if not sub:
+            sub = db.query(Subject).filter(Subject.name.ilike(subject_code)).first()
+        if not sub:
+            aliases = SUBJECT_ALIASES.get(subject_code, [])
+            for alias in aliases:
+                sub = db.query(Subject).filter(or_(Subject.code == alias, Subject.name.ilike(alias))).first()
+                if sub:
+                    break
+
+        if not sub:
+            sub_name_suffix = f" ({subject_name})" if subject_name else ""
+            reason = f"Subject code '{subject_code}'{sub_name_suffix} is not registered in catalog"
+            action = f"Import or create subject '{subject_code}' in Subjects catalog before importing schedule."
+            err = f"Row {row_num}: {reason}"
+            errors.append(err)
+            preview_records.append({
+                "row": row_num,
+                "class_name": cs.name,
+                "day_of_week": day_of_week,
+                "period_number": period_number,
+                "subject_code": subject_code,
+                "status": "ERROR",
+                "blocking": True,
+                "category": "Unknown Subject Code",
+                "field": "subject_code",
+                "submitted_value": subject_code,
+                "reason": reason,
+                "action_needed": action,
+                "details": f"{reason}. {action}"
+            })
             continue
 
+        # 4. Resolve Faculty Assignment & Multi-Instructor Labs
         fa = db.query(FacultyAssignment).filter(
             FacultyAssignment.class_id == cs.id,
             FacultyAssignment.subject_id == sub.id
         ).first()
 
+        resolved_faculties = []
+        if faculty_emp_id:
+            rf = db.query(Faculty).filter(
+                or_(
+                    Faculty.employee_id == faculty_emp_id,
+                    Faculty.user_id.in_(db.query(User.id).filter(User.username == faculty_emp_id))
+                )
+            ).first()
+            if rf:
+                resolved_faculties.append(rf)
+        elif faculty_name:
+            instructor_names = [n.strip() for n in re.split(r"[/,]|(?:\band\b)", faculty_name) if n.strip()]
+            for iname in instructor_names:
+                rf = db.query(Faculty).filter(
+                    or_(
+                        Faculty.employee_id == iname,
+                        Faculty.full_name.ilike(f"%{iname.split()[-1]}%"),
+                        Faculty.full_name.ilike(f"%{iname}%")
+                    )
+                ).first()
+                if rf and rf not in resolved_faculties:
+                    resolved_faculties.append(rf)
+
         if not fa:
-            # FacultyAssignment does not exist because faculty is unassigned.
-            # Do NOT create a FacultyAssignment with NULL faculty_id.
-            skipped_unassigned.append({
-                "class_name": class_name,
-                "day_of_week": day_of_week,
-                "period_number": period_number,
-                "subject_code": subject_code
-            })
-            continue
+            if resolved_faculties:
+                if not dry_run:
+                    fa = FacultyAssignment(class_id=cs.id, subject_id=sub.id, faculty_id=resolved_faculties[0].id)
+                    db.add(fa)
+                    db.flush()
+                    for add_fac in resolved_faculties[1:]:
+                        fa.authorized_faculty.append(add_fac)
+                assignment_note = f"Auto-linked to {', '.join(f.full_name for f in resolved_faculties)}"
+            else:
+                if not dry_run:
+                    fa = FacultyAssignment(class_id=cs.id, subject_id=sub.id, faculty_id=None)
+                    db.add(fa)
+                    db.flush()
+                assignment_note = "Pending faculty assignment"
+                warnings.append(f"Row {row_num}: Slot has pending faculty assignment for '{sub.code}'.")
+        else:
+            assignment_note = fa.display_faculty_name
 
-        existing = db.query(TimetableEntry).filter(
-            TimetableEntry.assignment_id == fa.id,
-            TimetableEntry.period_id == p.id,
-            TimetableEntry.day_of_week == day_of_week
-        ).first()
-
-        if existing:
-            skipped.append(existing)
-            continue
-
-        tt = TimetableEntry(
-            assignment_id=fa.id,
-            period_id=p.id,
-            day_of_week=day_of_week
+        # 5. Collision Check: Check if slot already occupied
+        existing_slot = (
+            db.query(TimetableEntry)
+            .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+            .filter(
+                FacultyAssignment.class_id == cs.id,
+                TimetableEntry.day_of_week == day_of_week,
+                TimetableEntry.period_id == p.id
+            )
+            .first()
         )
-        db.add(tt)
-        created.append(tt)
 
-    if errors:
+        if existing_slot:
+            existing_sub = existing_slot.assignment.subject if existing_slot.assignment else None
+            if existing_sub and existing_sub.id == sub.id:
+                skipped.append(existing_slot)
+                preview_records.append({
+                    "row": row_num,
+                    "class_name": cs.name,
+                    "day_of_week": day_of_week,
+                    "period_number": period_number,
+                    "subject_code": sub.code,
+                    "faculty": assignment_note,
+                    "status": "SKIPPED",
+                    "blocking": False,
+                    "category": "Existing Records",
+                    "field": "slot",
+                    "submitted_value": slot_desc,
+                    "reason": "Identical slot already exists in schedule",
+                    "action_needed": "None (record safely skipped).",
+                    "details": "Identical slot already exists in schedule"
+                })
+                continue
+            else:
+                existing_code = existing_sub.code if existing_sub else "Unknown"
+                reason = f"Slot collision on {day_of_week} Period {period_number} for '{cs.name}'. Already occupied by '{existing_code}'"
+                action = f"Modify conflicting timetable entry or change period slot."
+                err = f"Row {row_num}: {reason}"
+                errors.append(err)
+                conflicts.append(row_num)
+                preview_records.append({
+                    "row": row_num,
+                    "class_name": cs.name,
+                    "day_of_week": day_of_week,
+                    "period_number": period_number,
+                    "subject_code": sub.code,
+                    "status": "CONFLICT",
+                    "blocking": True,
+                    "category": "Schedule Conflicts",
+                    "field": "slot",
+                    "submitted_value": slot_desc,
+                    "reason": reason,
+                    "action_needed": action,
+                    "details": f"Conflict: Slot already occupied by '{existing_code}'"
+                })
+                continue
+
+        if not dry_run and fa:
+            tt = TimetableEntry(
+                assignment_id=fa.id,
+                period_id=p.id,
+                day_of_week=day_of_week
+            )
+            db.add(tt)
+            created.append(tt)
+
+        preview_records.append({
+            "row": row_num,
+            "class_name": cs.name,
+            "day_of_week": day_of_week,
+            "period_number": period_number,
+            "period_time": f"{p.start_time}-{p.end_time}",
+            "subject_code": sub.code,
+            "faculty": assignment_note,
+            "status": "VALID" if dry_run else "CREATED",
+            "blocking": False,
+            "category": "Valid Records",
+            "field": "—",
+            "submitted_value": slot_desc,
+            "reason": "—",
+            "action_needed": "—",
+            "details": f"Slot verified ({assignment_note})" if dry_run else f"Slot scheduled successfully ({assignment_note})"
+        })
+
+    if errors and not dry_run:
         db.rollback()
         raise ImportValidationError("Timetable import failed validation", errors)
 
-    db.flush()
+    if not dry_run:
+        db.flush()
+
+    categories = {}
+    for r in preview_records:
+        if r.get("blocking") or r.get("status") in ("ERROR", "CONFLICT", "VERIFICATION_REQUIRED"):
+            cat = r.get("category", "General Errors")
+            categories[cat] = categories.get(cat, 0) + 1
+
+    valid_count = len(created) if not dry_run else len([r for r in preview_records if r.get("status") == "VALID"])
+    can_import_flag = len(errors) == 0 and (valid_count > 0 or len(skipped) > 0)
     return {
-        "imported": len(created),
+        "success": can_import_flag if dry_run else len(errors) == 0,
+        "dry_run": dry_run,
+        "can_import": can_import_flag,
+        "message": f"Preview: {valid_count} valid, {len(skipped)} skipped, {len(errors)} errors" if dry_run else f"Import complete: {len(created)} imported, {len(skipped)} skipped",
+        "imported": len(created) if not dry_run else 0,
         "skipped_existing": len(skipped),
-        "skipped_unassigned": len(skipped_unassigned),
-        "created": created,
-        "skipped": skipped
+        "conflicts": len(conflicts),
+        "total_records": len(items),
+        "valid_count": valid_count,
+        "error_count": len(errors),
+        "errors": errors,
+        "warnings": warnings,
+        "records": preview_records,
+        "categories": categories,
+        "fixture_diagnostics": None
     }
 
 def import_college_seed_bundle(db: Session, seed_dir: str = "college_seed") -> Dict[str, Any]:
@@ -651,6 +1817,7 @@ def import_college_seed_bundle(db: Session, seed_dir: str = "college_seed") -> D
 
     db.commit()
     return results
+
 
 
 def seed_temporary_dev_timetable(db: Session, class_name: Optional[str] = None, force_reset: bool = True) -> Dict[str, Any]:

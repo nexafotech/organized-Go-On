@@ -9,19 +9,23 @@
   "projects": [
     {
       "idx": 1,
-      "id": "80167000000013053",
+      "id": "80167000000140010",
       "name": "GO-ON",
-      "domain": {
-        "id": "50046794941",
-        "name": "go-on-60091639007.development"
-      },
       "timezone": "Asia/Kolkata",
       "env": [
         {
           "idx": 1,
           "id": "60091639007",
           "name": "Development",
-          "type": 3
+          "type": 3,
+          "env_status": "Active",
+          "project_details": {
+            "project_name": "GO-ON",
+            "id": "80167000000140010",
+            "project_type": "Live"
+          },
+          "is_default": true,
+          "action_required": false
         }
       ]
     }

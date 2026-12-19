@@ -1,14 +1,14 @@
 import os
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base, init_db
 from app.api import api_router
 
-# Ensure DB tables are created and migrated
-init_db(engine)
+# Module-level DB init deferred to lifespan to guarantee instant container cold-start
+# (Lifespan handler initializes tables and migrations safely)
 
 import asyncio
 import logging
@@ -30,6 +30,7 @@ async def next_class_reminder_scheduler_loop():
             try:
                 NotificationService.process_due_scheduled_notifications(db)
                 NotificationService.check_and_send_next_class_reminders(db)
+                NotificationService.sync_active_college_announcements(db)
             finally:
                 db.close()
         except asyncio.CancelledError:
@@ -39,8 +40,37 @@ async def next_class_reminder_scheduler_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Fail fast on insecure production config (SEC-001 / SEC-002)
+    settings.validate_production_configuration()
+
+    # Ensure database schema, tables, and indexes are initialized
+    try:
+        from app.core.database import init_db
+        init_db()
+    except Exception as exc:
+        scheduler_logger.warning("Database schema init warning: %s", exc)
+
     # Startup: Launch background scheduler task
     task = asyncio.create_task(next_class_reminder_scheduler_loop())
+    if (os.getenv("FACE_MODEL_BASE_URL") or "").strip():
+        import threading
+        def _prewarm_face_engine():
+            try:
+                from app.engines.recognition.factory import RecognitionEngineFactory
+                RecognitionEngineFactory.get_engine()
+            except Exception as exc:
+                scheduler_logger.warning("Face engine prewarm warning: %s", exc)
+        threading.Thread(target=_prewarm_face_engine, name="face-engine-prewarm", daemon=True).start()
+    try:
+        from app.core.database import SessionLocal
+        from app.services.notification_service import NotificationService
+        startup_db = SessionLocal()
+        try:
+            NotificationService.sync_active_college_announcements(startup_db)
+        finally:
+            startup_db.close()
+    except Exception as exc:
+        scheduler_logger.warning("Startup announcement sync error: %s", exc)
     yield
     # Shutdown: Cancel background scheduler task
     task.cancel()
@@ -74,6 +104,126 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def csrf_origin_protection(request: Request, call_next):
+    """SEC-010: Block cross-origin cookie-authenticated state-changing requests (CSRF).
+
+    Trusted origins are derived dynamically from:
+    - Request Host (or X-Forwarded-Host + X-Forwarded-Proto behind a reverse proxy)
+    - Env var CSRF_TRUSTED_ORIGINS (comma-separated, preferred)
+    - CORS_ORIGINS / settings.CORS_ALLOWED_ORIGINS / settings.CORS_ORIGIN_REGEX
+    """
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        has_auth_header = (request.headers.get("authorization") or "").lower().startswith("bearer ")
+        has_session_cookie = bool(
+            request.cookies.get(settings.COOKIE_NAME) or request.cookies.get("am_token")
+        )
+        if has_session_cookie and not has_auth_header:
+            import re as _re
+            from urllib.parse import urlparse as _urlparse
+            from fastapi.responses import JSONResponse as _JSONResponse
+
+            sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+            origin = (request.headers.get("origin") or "").strip()
+            referer = (request.headers.get("referer") or "").strip()
+
+            # Block explicit cross-site browser requests even when Origin is stripped
+            if sec_fetch_site == "cross-site":
+                return _JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-site cookie request rejected (CSRF protection)."},
+                )
+
+            candidate = ""
+            if origin and origin.lower() != "null":
+                candidate = origin.rstrip("/")
+            elif origin.lower() == "null":
+                return _JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin cookie request rejected (CSRF protection)."},
+                )
+            elif referer:
+                p = _urlparse(referer)
+                if p.scheme and p.netloc:
+                    candidate = f"{p.scheme}://{p.netloc}"
+
+            if candidate:
+                env_csrf = [
+                    o.strip().rstrip("/")
+                    for o in (os.getenv("CSRF_TRUSTED_ORIGINS", "")).split(",")
+                    if o.strip()
+                ]
+                req_host = (request.headers.get("host") or "").split(",")[0].strip().lower()
+                fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip().lower()
+                fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+                cand_parsed = _urlparse(candidate)
+                cand_host = (cand_parsed.netloc or "").lower()
+                cand_scheme = (cand_parsed.scheme or "").lower()
+
+                same_host = bool(req_host and cand_host == req_host)
+                same_fwd = bool(
+                    fwd_host and cand_host == fwd_host and (not fwd_proto or cand_scheme == fwd_proto)
+                )
+                in_allowlist = (candidate in cors_origins) or (candidate in env_csrf)
+                matches_regex = bool(
+                    settings.CORS_ORIGIN_REGEX and _re.match(settings.CORS_ORIGIN_REGEX, candidate)
+                )
+                if not (same_host or same_fwd or in_allowlist or matches_regex):
+                    return _JSONResponse(
+                        status_code=403,
+                        content={"detail": "Cross-origin cookie request rejected (CSRF protection)."},
+                    )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self' https: data: blob:; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https:; "
+        "style-src 'self' 'unsafe-inline' https:; "
+        "img-src 'self' data: blob: https:; "
+        "font-src 'self' data: https:; "
+        "connect-src 'self' https: wss:; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'self';"
+    )
+    if settings.ENVIRONMENT in ("production", "prod"):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.url.path.startswith("/api/") or request.url.path in (
+        "/",
+        "/index.html",
+        "/flutter_bootstrap.js",
+        "/flutter_service_worker.js",
+        "/main.dart.js",
+        "/version.json",
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+
+    # Avoid duplicate Access-Control-Allow-Origin headers when deployed on Zoho Catalyst AppSail.
+    # Catalyst ZGS edge gateway automatically injects its own Access-Control-Allow-Origin header
+    # for sibling Catalyst serverless domains. Multiple headers violate W3C Fetch specification.
+    if os.getenv("X_ZOHO_CATALYST_LISTEN_PORT"):
+        origin = request.headers.get("origin", "")
+        if origin and ("catalystserverless" in origin or "catalystappsail" in origin):
+            if "access-control-allow-origin" in response.headers:
+                del response.headers["access-control-allow-origin"]
+            if "access-control-allow-credentials" in response.headers:
+                del response.headers["access-control-allow-credentials"]
+
+    return response
+
 # Mount Static Files
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
@@ -84,6 +234,15 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 from app.api.admin_web import router as admin_web_router
 app.include_router(admin_web_router)
+
+from app.api.admin_export import router as admin_export_router
+app.include_router(admin_export_router)
+
+from fastapi.responses import JSONResponse
+
+@app.get("/openapi.json", include_in_schema=False)
+def root_openapi_alias():
+    return JSONResponse(content=app.openapi())
 
 from fastapi import Response, status
 from sqlalchemy import text
@@ -134,3 +293,6 @@ else:
             with open(template_path, "r", encoding="utf-8") as f:
                 return f.read()
         return "<h1>Go-On Attendance System API Backend</h1><p>Visit <a href='/docs'>/docs</a> for API documentation.</p>"
+
+
+

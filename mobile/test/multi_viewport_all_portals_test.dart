@@ -40,12 +40,18 @@ class MockAuth extends ChangeNotifier implements AuthService {
     _isStudent = isStudent;
   }
 
-  @override UserModel? get currentUser => _isStudent ? _studentUser : _facultyUser;
-  @override bool get isAuthenticated => true;
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override Future<void> logout() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  UserModel? get currentUser => _isStudent ? _studentUser : _facultyUser;
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  Future<void> logout() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class MockFacultyAdvisor extends ChangeNotifier implements FacultyService {
@@ -54,7 +60,15 @@ class MockFacultyAdvisor extends ChangeNotifier implements FacultyService {
 
   MockFacultyAdvisor() {
     _schedule = [
-      for (final day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+      for (final day in [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday'
+      ])
         FacultyScheduleItem(
           id: 1,
           periodId: 1,
@@ -72,26 +86,58 @@ class MockFacultyAdvisor extends ChangeNotifier implements FacultyService {
     _classAdvisorSchedule = _schedule;
   }
 
-  @override List<FacultyScheduleItem> get schedule => _schedule;
-  @override List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
-  @override String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override bool get isClassAdvisor => true;
-  @override AdvisedClassInfo? get advisedClass => AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
-  @override ActiveClassSlot? get activeSlot => null;
-  @override bool get hasActiveSlot => false;
-  @override int? get activeSessionId => null;
-  @override String? get activeSessionStatus => null;
-  @override Future<void> loadDashboardData() async {}
-  @override Future<void> fetchSchedule() async {}
-  @override Future<void> fetchClassAdvisorTimetable() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  List<FacultyScheduleItem> get schedule => _schedule;
+  @override
+  List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
+  @override
+  String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  bool get isClassAdvisor => true;
+  @override
+  AdvisedClassInfo? get advisedClass =>
+      AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
+  @override
+  ActiveClassSlot? get activeSlot => null;
+  @override
+  bool get hasActiveSlot => false;
+  @override
+  int? get activeSessionId => null;
+  @override
+  String? get activeSessionStatus => null;
+  @override
+  Future<void> loadDashboardData() async {}
+  @override
+  Future<void> fetchSchedule() async {}
+  @override
+  Future<void> fetchClassAdvisorTimetable() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockNotificationService extends ChangeNotifier implements NotificationService {
-  @override int get unreadCount => 3;
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+class MockNotificationService extends ChangeNotifier
+    implements NotificationService {
+  @override
+  bool get shouldShowPermissionNotice => false;
+  @override
+  bool get isPermissionPermanentlyDenied => false;
+  @override
+  void dismissPermissionNotice() {}
+  @override
+  Future<void> registerTokenWithBackend(dynamic apiClient, {dynamic user}) async {}
+  @override
+  Future<bool> openNotificationSettings() async => false;
+  @override
+  Future<bool> requestNotificationPermissions({bool userInitiated = false}) async => true;
+
+  @override
+  int get unreadCount => 3;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -105,7 +151,9 @@ void main() {
 
   group('Student Portal Viewport Responsiveness', () {
     for (final entry in requiredViewports.entries) {
-      testWidgets('Student Portal renders without height collapse on ${entry.key}', (tester) async {
+      testWidgets(
+          'Student Portal renders without height collapse on ${entry.key}',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -143,7 +191,15 @@ void main() {
             ),
           ],
           timetable: [
-            for (final day in ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
+            for (final day in [
+              'MONDAY',
+              'TUESDAY',
+              'WEDNESDAY',
+              'THURSDAY',
+              'FRIDAY',
+              'SATURDAY',
+              'SUNDAY'
+            ])
               TimetableItemModel(
                 dayOfWeek: day,
                 periodNumber: 1,
@@ -162,8 +218,10 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider<AuthService>.value(value: mockAuth),
-              ChangeNotifierProvider<StudentService>.value(value: studentService),
-              ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
+              ChangeNotifierProvider<StudentService>.value(
+                  value: studentService),
+              ChangeNotifierProvider<NotificationService>.value(
+                  value: mockNotif),
             ],
             child: const MaterialApp(
               home: StudentDashboardScreen(),
@@ -177,12 +235,15 @@ void main() {
         final indexedStackFinder = find.byType(IndexedStack);
         expect(indexedStackFinder, findsWidgets);
         final rect = tester.getRect(indexedStackFinder.first);
-        expect(rect.height, greaterThan(300.0), reason: 'Student body must have non-zero height on ${entry.key}');
-        expect(rect.width, greaterThan(300.0), reason: 'Student body must have non-zero width on ${entry.key}');
+        expect(rect.height, greaterThan(300.0),
+            reason: 'Student body must have non-zero height on ${entry.key}');
+        expect(rect.width, greaterThan(300.0),
+            reason: 'Student body must have non-zero width on ${entry.key}');
 
         // Verify student information is visible
         expect(find.text('Abinaya B'), findsOneWidget);
-        expect(find.text('III Year CSE Cyber Security - Class 2'), findsOneWidget);
+        expect(
+            find.text('III Year CSE Cyber Security - Class 2'), findsOneWidget);
 
         // Tap Timetable in bottom navigation
         final timetableTabFinder = find.text('Timetable');
@@ -198,7 +259,9 @@ void main() {
 
   group('Faculty Portal Viewport Responsiveness', () {
     for (final entry in requiredViewports.entries) {
-      testWidgets('Faculty Portal renders without height collapse on ${entry.key}', (tester) async {
+      testWidgets(
+          'Faculty Portal renders without height collapse on ${entry.key}',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -213,7 +276,8 @@ void main() {
             providers: [
               ChangeNotifierProvider<AuthService>.value(value: mockAuth),
               ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
-              ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
+              ChangeNotifierProvider<NotificationService>.value(
+                  value: mockNotif),
             ],
             child: const MaterialApp(
               home: FacultyDashboardScreen(),
@@ -227,8 +291,10 @@ void main() {
         final indexedStackFinder = find.byType(IndexedStack);
         expect(indexedStackFinder, findsWidgets);
         final rect = tester.getRect(indexedStackFinder.first);
-        expect(rect.height, greaterThan(300.0), reason: 'Faculty body must have non-zero height on ${entry.key}');
-        expect(rect.width, greaterThan(300.0), reason: 'Faculty body must have non-zero width on ${entry.key}');
+        expect(rect.height, greaterThan(300.0),
+            reason: 'Faculty body must have non-zero height on ${entry.key}');
+        expect(rect.width, greaterThan(300.0),
+            reason: 'Faculty body must have non-zero width on ${entry.key}');
 
         // Tap Timetable tab
         final timetableTab = find.text('Timetable');

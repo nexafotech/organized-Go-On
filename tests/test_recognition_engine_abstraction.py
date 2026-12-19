@@ -317,7 +317,11 @@ def test_faculty_recognition_filters_incompatible_embeddings(monkeypatch):
         return mock_recognition_result
 
     engine = RecognitionEngineFactory.get_engine("dlib")
-    dummy_image_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb\x00C\x00" + b"\x00" * 100
+    import io
+    from PIL import Image
+    _buf = io.BytesIO()
+    Image.new("RGB", (32, 32), color=(120, 120, 120)).save(_buf, format="JPEG")
+    dummy_image_bytes = _buf.getvalue()
 
     with patch.object(engine, "recognize_image", side_effect=mock_recognize):
         response = client.post(

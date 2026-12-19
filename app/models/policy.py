@@ -63,14 +63,14 @@ class AttendancePolicy(Base):
     # Options: RECORD_BASED, IMPACT_BASED
 
     # --- Attendance Impact Configuration ---
-    period_present_gain = Column(Float, default=0.25, nullable=False)
-    period_absent_loss = Column(Float, default=0.25, nullable=False)
+    period_present_gain = Column(Float, default=1.43, nullable=False)
+    period_absent_loss = Column(Float, default=1.43, nullable=False)
 
     class_present_gain = Column(Float, default=1.00, nullable=False)
     class_absent_loss = Column(Float, default=1.00, nullable=False)
 
-    day_present_gain = Column(Float, default=1.00, nullable=False)
-    day_absent_loss = Column(Float, default=1.00, nullable=False)
+    day_present_gain = Column(Float, default=10.0, nullable=False)
+    day_absent_loss = Column(Float, default=10.0, nullable=False)
 
     # --- Metadata ---
     description = Column(Text, nullable=True)

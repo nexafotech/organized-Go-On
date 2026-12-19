@@ -21,12 +21,41 @@ class ClassSectionOut(BaseModel):
     class_advisor_id: Optional[int] = None
     class_advisor_name: Optional[str] = None
     class_advisor_employee_id: Optional[str] = None
+    class_advisor_department: Optional[str] = None
+    class_advisor_phone: Optional[str] = None
+    class_advisor_email: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 class ClassAdvisorAssignRequest(BaseModel):
     faculty_id: int
+
+class ClassAdvisorOverviewItem(BaseModel):
+    id: int
+    name: str
+    grade_level: Optional[str] = None
+    academic_year: Optional[str] = None
+    student_count: int = 0
+    class_advisor_id: Optional[int] = None
+    class_advisor_name: Optional[str] = None
+    class_advisor_employee_id: Optional[str] = None
+    class_advisor_department: Optional[str] = None
+    class_advisor_phone: Optional[str] = None
+    class_advisor_email: Optional[str] = None
+    status: str
+
+    class Config:
+        from_attributes = True
+
+class ClassAdvisorsOverviewOut(BaseModel):
+    total_classes: int
+    assigned_count: int
+    unassigned_count: int
+    eligible_faculty_count: int
+    classes: List[ClassAdvisorOverviewItem]
+    academic_years: List[str] = []
+    grade_levels: List[str] = []
 
 # Subject Schemas
 class SubjectCreate(BaseModel):
@@ -191,6 +220,10 @@ class AttendanceRecordOut(BaseModel):
     review_status: str
     od_reason: Optional[str] = None
     marked_by_name: Optional[str] = None
+    marked_by_employee_id: Optional[str] = None
+    marked_by_faculty_id: Optional[int] = None
+    last_modified_by_name: Optional[str] = None
+    last_modified_at: Optional[str] = None
     marked_at: Optional[str] = None
 
     class Config:
@@ -291,7 +324,7 @@ class FolderPathEnrollmentRequest(BaseModel):
 
 # Phase 7.8: Canonical Face Dataset & Multi-Photo Enrollment Schemas
 class StudentPhotoItemOut(BaseModel):
-    embedding_id: int
+    embedding_id: Optional[int] = None
     filename: str
     image_path: str
     created_at: Optional[str] = None

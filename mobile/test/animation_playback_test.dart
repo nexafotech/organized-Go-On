@@ -7,22 +7,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Inspect Codec getNextFrame for WebP and GIF', () async {
-    final webpBytes = await File('assets/animations/face-character-transparent.webp').readAsBytes();
+    final webpBytes =
+        await File('assets/animations/face-character-transparent.webp')
+            .readAsBytes();
     final webpCodec = await ui.instantiateImageCodec(webpBytes);
     expect(webpCodec.frameCount, equals(96));
-    
+
     final frame0 = await webpCodec.getNextFrame();
     expect(frame0.duration.inMilliseconds, inInclusiveRange(70, 95));
     expect(frame0.image.width, equals(360));
     expect(frame0.image.height, equals(470));
 
-    final gifBytes = await File('assets/animations/face-character.gif').readAsBytes();
+    final gifBytes =
+        await File('assets/animations/face-character.gif').readAsBytes();
     final gifCodec = await ui.instantiateImageCodec(gifBytes);
     expect(gifCodec.frameCount, equals(48));
   });
 
-  test('Verify animation progresses through distinct directional poses', () async {
-    final webpBytes = await File('assets/animations/face-character-transparent.webp').readAsBytes();
+  test('Verify animation progresses through distinct directional poses',
+      () async {
+    final webpBytes =
+        await File('assets/animations/face-character-transparent.webp')
+            .readAsBytes();
     final webpCodec = await ui.instantiateImageCodec(webpBytes);
 
     final List<ui.Image> keyframes = [];
@@ -37,10 +43,14 @@ void main() {
     expect(keyframes.length, equals(4));
 
     // Convert frames to byte data and verify pixel variation
-    final ByteData? data0 = await keyframes[0].toByteData(format: ui.ImageByteFormat.rawRgba);
-    final ByteData? dataLeft = await keyframes[1].toByteData(format: ui.ImageByteFormat.rawRgba);
-    final ByteData? dataCenter = await keyframes[2].toByteData(format: ui.ImageByteFormat.rawRgba);
-    final ByteData? dataRight = await keyframes[3].toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? data0 =
+        await keyframes[0].toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? dataLeft =
+        await keyframes[1].toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? dataCenter =
+        await keyframes[2].toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? dataRight =
+        await keyframes[3].toByteData(format: ui.ImageByteFormat.rawRgba);
 
     expect(data0, isNotNull);
     expect(dataLeft, isNotNull);
@@ -63,7 +73,9 @@ void main() {
     print('Difference between Front and Right pose: $diffFrontRight');
 
     // Both should show substantial movement (over 1,000,000 pixel diff total)
-    expect(diffFrontLeft, greaterThan(500000), reason: 'Character must visibly turn head to the left');
-    expect(diffFrontRight, greaterThan(500000), reason: 'Character must visibly turn head to the right');
+    expect(diffFrontLeft, greaterThan(500000),
+        reason: 'Character must visibly turn head to the left');
+    expect(diffFrontRight, greaterThan(500000),
+        reason: 'Character must visibly turn head to the right');
   });
 }

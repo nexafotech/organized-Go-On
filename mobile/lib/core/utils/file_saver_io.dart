@@ -41,7 +41,8 @@ Future<SaveFileResult> saveAndLaunchFile(
         );
       }
     } catch (e) {
-      debugPrint('[FileSaver] Android native channel unavailable or failed: $e. Using local fallback.');
+      debugPrint(
+          '[FileSaver] Android native channel unavailable or failed: $e. Using local fallback.');
     }
   }
 

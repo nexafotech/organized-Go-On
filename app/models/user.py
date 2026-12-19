@@ -8,6 +8,8 @@ class UserRole(str, enum.Enum):
     ADMIN = "ADMIN"
     FACULTY = "FACULTY"
     STUDENT = "STUDENT"
+    HOD = "HOD"
+    PRINCIPAL = "PRINCIPAL"
 
 class PasswordChangeScope(str, enum.Enum):
     ALL_STUDENTS = "ALL_STUDENTS"
@@ -33,9 +35,15 @@ class User(Base):
     locked_until = Column(DateTime, nullable=True)
     password_changed_at = Column(DateTime, nullable=True)
     password_change_window_id = Column(Integer, ForeignKey("password_change_windows.id", ondelete="SET NULL", use_alter=True, name="fk_user_password_change_window"), nullable=True)
+    # MFA / 2FA fields
+    mfa_enabled = Column(Boolean, default=False, nullable=False)
+    totp_secret = Column(String(64), nullable=True)
+    mfa_recovery_codes = Column(String(1000), nullable=True)
     # M4: login_identifier stores the primary lookup value (employee_id, register_number)
     login_identifier = Column(String(100), nullable=True, index=True)
     avatar_id = Column(String(50), nullable=True)
+    is_deleted = Column(Boolean, default=False, nullable=False, index=True)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     faculty_profile = relationship("Faculty", back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -87,8 +95,10 @@ class Faculty(Base):
     department = Column(String(100), nullable=True, index=True)
     phone = Column(String(20), nullable=True)
     avatar_id = Column(String(50), nullable=True)
+    is_deleted = Column(Boolean, default=False, nullable=False, index=True)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     user = relationship("User", back_populates="faculty_profile")
     assignments = relationship("FacultyAssignment", back_populates="faculty", cascade="all, delete-orphan")
-    class_sessions = relationship("ClassSession", back_populates="faculty")
+    class_sessions = relationship("ClassSession", foreign_keys="[ClassSession.faculty_id]", back_populates="faculty")

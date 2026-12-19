@@ -1,0 +1,509 @@
+<USER_REQUEST>
+# GO-ON — COMPLETE SUPER ADMIN SECURITY AUDIT, HARDENING AND END-TO-END SECURITY VERIFICATION
+
+## MAIN OBJECTIVE
+
+The current security level of the Go-On Super Admin panel is not satisfactory.
+
+I want you to conduct a COMPLETE SECURITY AUDIT and significantly improve the security of the entire Super Admin system.
+
+This is a production-readiness requirement.
+
+Do not simply add a login screen, hide buttons or modify frontend permissions. Inspect the actual authentication, authorization, backend APIs, database, session management and infrastructure.
+
+Our project is hosted on **Zoho Catalyst**. Therefore, inspect the existing Catalyst backend and implement security improvements that are compatible with our actual deployment architecture.
+
+The objective is to ensure that only authorized administrators can access sensitive Super Admin functionality and that unauthorized users cannot access, manipulate, delete or retrieve protected information.
+
+**IMPORTANT: Perform actual security testing, not just code inspection.**
+
+---
+
+## PHASE 1 — COMPLETE SECURITY AUDIT
+
+Inspect the entire Super Admin security architecture.
+
+Check:
+
+1. Super Admin login system.
+2. Authentication mechanism.
+3. Password storage and verification.
+4. Session management.
+5. Token generation and validation.
+6. Backend API security.
+7. Database access permissions.
+8. Role-based access control.
+9. Frontend route protection.
+10. Backend authorization.
+11. Password reset functionality.
+12. Account creation and management.
+13. Sensitive administrative operations.
+14. File upload and download permissions.
+15. Notification management permissions.
+16. Audit logs.
+17. Error handling.
+18. Environment variables and secrets.
+19. Zoho Catalyst security configuration.
+20. Cross-panel access restrictions.
+
+Identify all vulnerabilities and classify them by severity:
+
+- Critical
+- High
+- Medium
+- Low
+
+Do not assume the system is secure just because login is working.
+
+---
+
+## PHASE 2 — SUPER ADMIN AUTHENTICATION HARDENING
+
+Strengthen the Super Admin authentication system.
+
+Implement and verify:
+
+### 1. Secure login
+
+- Validate credentials on the backend.
+- Never trust frontend authentication checks.
+- Prevent unauthorized login attempts.
+- Implement appropriate rate limiting.
+- Prevent brute-force attacks.
+- Use secure password verification.
+- Provide generic login failure messages that do not reveal whether an account exists.
+- Protect against authentication bypass.
+
+### 2. Password security
+
+Inspect how passwords are currently stored.
+
+Requirements:
+
+- Never store passwords as plaintext.
+- Never store passwords using reversible encryption.
+- Use a modern password-hashing algorithm such as Argon2id or an appropriately configured bcrypt implementation, depending on the existing authentication architecture.
+- Use secure password reset procedures.
+- Prevent unauthorized password changes.
+- Validate password changes on the backend.
+- Never expose passwords through API responses or logs.
+
+If Zoho Catalyst or the existing identity provider manages authentication, preserve its supported secure password-management mechanisms rather than implementing a competing authentication system.
+
+### 3. Multi-factor authentication
+
+Investigate implementing MFA for Super Admin accounts.
+
+Prefer an authenticator-based second factor where supported.
+
+Requirements:
+
+- MFA enrollment.
+- Secure verification.
+- Recovery procedures.
+- Protection against repeated verification attempts.
+- Secure recovery-code handling.
+
+Do not implement fake MFA that only checks a frontend value.
+
+### 4. Session management
+
+Implement secure session controls.
+
+Check:
+
+- Session expiration.
+- Idle timeout.
+- Session invalidation after logout.
+- Session invalidation after password changes.
+- Secure token storage.
+- Session renewal.
+- Concurrent session handling.
+- Unauthorized session reuse.
+- Session fixation protection.
+
+If cookie-based authentication is used, configure appropriate Secure, HttpOnly and SameSite attributes.
+
+If token-based authentication is used, protect tokens against theft and unauthorized reuse.
+
+---
+
+## PHASE 3 — ROLE-BASED ACCESS CONTROL
+
+This is one of the most important requirements.
+
+The Super Admin must have explicitly authorized access to Super Admin functionality.
+
+Other accounts must not be able to access Super Admin functionality simply by changing a URL, modifying local storage or manipulating frontend requests.
+
+Test access using:
+
+- Student accounts.
+- Faculty accounts.
+- Class Advisor accounts.
+- HOD accounts.
+- Principal accounts.
+- Super Admin accounts.
+
+Implement server-side authorization for every protected operation.
+
+Verify that:
+
+1. Students cannot access Super Admin APIs.
+2. Faculty cannot access Super Admin APIs.
+3. HOD accounts cannot access Super Admin APIs.
+4. Principal accounts cannot access Super Admin APIs.
+5. Only authorized Super Admin accounts can perform Super Admin operations.
+6. Unauthorized users cannot escalate their privileges.
+7. Changing a role in frontend storage does not grant additional permissions.
+8. Direct API requests cannot bypass role restrictions.
+
+Do not rely exclusively on hiding navigation items or buttons.
+
+---
+
+## PHASE 4 — BACKEND API SECURITY
+
+Audit every API used by the Super Admin panel.
+
+For every endpoint, verify:
+
+- Authentication.
+- Authorization.
+- Input validation.
+- Output validation.
+- HTTP method restrictions.
+- Request size limits.
+- Error handling.
+- Rate limiting.
+- Sensitive-data exposure.
+
+Check for:
+
+1. Broken access control.
+2. IDOR vulnerabilities.
+3. SQL/NoSQL injection risks.
+4. Command injection.
+5. Cross-site scripting.
+6. CSRF vulnerabilities where applicable.
+7. Insecure direct API access.
+8. Mass assignment vulnerabilities.
+9. Improper input validation.
+10. Excessive data exposure.
+11. Information leakage.
+12. Insecure file uploads.
+
+Validate that the backend independently verifies which records the current user is permitted to access.
+
+Never trust user IDs, department IDs, role names or permission values supplied by the frontend without server-side verification.
+
+---
+
+## PHASE 5 — PROTECT SENSITIVE SUPER ADMIN OPERATIONS
+
+Identify all sensitive operations available in the Super Admin panel.
+
+Apply appropriate security controls to:
+
+- Creating user accounts.
+- Updating user accounts.
+- Deleting user accounts.
+- Changing user roles.
+- Managing passwords.
+- Managing departments.
+- Managing faculty.
+- Managing students.
+- Managing HOD accounts.
+- Managing Principal accounts.
+- Modifying institutional information.
+- Modifying timetables.
+- Managing notifications.
+- Accessing sensitive reports.
+- Exporting data.
+- Importing data.
+- Modifying system settings.
+
+For particularly sensitive operations:
+
+1. Require appropriate authorization.
+2. Require reauthentication where justified.
+3. Display clear confirmation dialogs.
+4. Record the action in an audit log.
+5. Validate the operation on the backend.
+6. Prevent unauthorized or duplicate execution.
+
+Do not introduce unnecessary confirmation dialogs for ordinary operations.
+
+---
+
+## PHASE 6 — DATABASE AND DATA PROTECTION
+
+Inspect the existing Zoho Catalyst database and data-access architecture.
+
+Ensure:
+
+- Database credentials are never exposed to frontend code.
+- Sensitive data is accessible only through authorized backend operations.
+- Database operations validate user permissions.
+- Users cannot retrieve another user's protected information.
+- Destructive operations are protected.
+- Database errors do not expose sensitive information.
+- Backups and recovery procedures are reviewed.
+- Sensitive information is not unnecessarily duplicated.
+
+Check for improper access to student, faculty, Principal and HOD information.
+
+Do not modify existing production records during security testing.
+
+Use test records or a safe testing environment.
+
+---
+
+## PHASE 7 — AUDIT LOGGING AND SECURITY MONITORING
+
+Implement a proper security audit trail.
+
+Record important events such as:
+
+- Successful Super Admin login.
+- Failed login attempts.
+- Logout.
+- Password changes.
+- Password reset requests.
+- Account creation.
+- Account modification.
+- Account deletion.
+- Role changes.
+- Permission changes.
+- Sensitive data exports.
+- Administrative configuration changes.
+- Unauthorized access attempts.
+
+Each applicable log should include:
+
+- Timestamp.
+- Acting account identifier.
+- Action performed.
+- Target record identifier where applicable.
+- Result.
+- Relevant request context.
+
+Do not log passwords, authentication tokens, recovery codes or other secrets.
+
+Protect audit logs against unauthorized modification or deletion.
+
+Provide a suitable security activity view inside the Super Admin panel if appropriate.
+
+---
+
+## PHASE 8 — SUPER ADMIN PANEL UI SECURITY IMPROVEMENTS
+
+Improve the security-related interface.
+
+Inspect and optimize:
+
+1. Login screen.
+2. Password visibility controls.
+3. Password change screen.
+4. Session expiration handling.
+5. Sensitive action confirmation dialogs.
+6. Security activity logs.
+7. Account management.
+8. Role and permission management.
+9. Unauthorized access pages.
+10. Session timeout warnings.
+
+Ensure that:
+
+- Sensitive information is not unnecessarily displayed.
+- Password fields are properly protected.
+- Error messages do not expose internal technical information.
+- Unauthorized pages do not reveal protected data.
+- Security warnings are understandable.
+- Buttons cannot accidentally execute destructive operations.
+
+Maintain the existing Go-On design language and responsive layout.
+
+Do not compromise usability while improving security.
+
+---
+
+## PHASE 9 — ZOHO CATALYST DEPLOYMENT SECURITY
+
+Since Go-On is hosted on Zoho Catalyst, inspect the actual deployment configuration.
+
+Verify:
+
+- Catalyst function access controls.
+- API authentication.
+- Environment variable management.
+- Secret management.
+- Database connectivity permissions.
+- Production versus development configurations.
+- CORS configuration.
+- HTTPS enforcement.
+- Dependency vulnerabilities.
+- Deployment configuration.
+- Publicly accessible endpoints.
+- Error and debug exposure.
+
+Ensure that sensitive environment variables and API credentials are never included in frontend bundles, source maps or publicly accessible files.
+
+Check whether any development-only endpoint or debugging functionality is exposed in production.
+
+Do not expose Catalyst credentials or service credentials in frontend code.
+
+Do not change production deployment configuration without reviewing the impact.
+
+---
+
+## PHASE 10 — SECURITY TESTING
+
+Perform actual security tests using the running application and backend.
+
+Test the following scenarios:
+
+### Authentication tests
+
+1. Valid Super Admin login.
+2. Invalid password.
+3. Invalid username.
+4. Repeated failed login attempts.
+5. Logout.
+6. Session expiration.
+7. Access after logout.
+8. Password change.
+9. Access using an old session after password change.
+10. Unauthorized password reset.
+
+### Authorization tests
+
+1. Student attempts to access Super Admin dashboard.
+2. Faculty attempts to access Super Admin dashboard.
+3. HOD attempts to access Super Admin dashboard.
+4. Principal attempts to access Super Admin dashboard.
+5. Non-admin account attempts to call a protected API directly.
+6. User attempts to change their role through a request.
+7. User attempts to access another account's information.
+8. User attempts to perform unauthorized administrative actions.
+
+### API security tests
+
+1. Missing authentication token.
+2. Invalid authentication token.
+3. Expired authentication token.
+4. Unauthorized HTTP requests.
+5. Invalid request parameters.
+6. Unexpected request fields.
+7. Unauthorized record IDs.
+8. Repeated requests.
+9. Malformed input.
+10. Oversized requests where applicable.
+
+### Data protection tests
+
+1. Passwords are not exposed.
+2. Tokens are not exposed.
+3. API responses contain only permitted information.
+4. Database credentials are not publicly accessible.
+5. Audit logs do not contain secrets.
+6. Unauthorized users cannot export sensitive information.
+
+Use safe, controlled test cases. Do not conduct destructive testing on production records.
+
+---
+
+## PHASE 11 — SECURITY REGRESSION TESTING
+
+After implementing security improvements, verify that existing Go-On functionality still works.
+
+Ensure the changes do not break:
+
+- Super Admin login.
+- User management.
+- Student portal.
+- Faculty portal.
+- HOD portal.
+- Principal portal.
+- Class Advisor features.
+- Timetable management.
+- Substitution management.
+- Notifications.
+- Existing backend integrations.
+
+Verify that legitimate users can still access their authorized functionality.
+
+Do not introduce security restrictions that accidentally prevent authorized Principal or HOD operations.
+
+---
+
+## PHASE 12 — FINAL SECURITY REPORT
+
+Provide a detailed security audit report.
+
+Include:
+
+1. Initial security weaknesses.
+2. Critical vulnerabilities discovered.
+3. High-risk vulnerabilities discovered.
+4. Medium and low-risk issues.
+5. Root causes.
+6. Security fixes implemented.
+7. Authentication improvements.
+8. Authorization improvements.
+9. API security improvements.
+10. Database protection improvements.
+11. Session security improvements.
+12. Audit logging improvements.
+13. Zoho Catalyst security improvements.
+14. Files and functions modified.
+15. Automated security tests.
+16. Actual UI and backend security tests.
+17. Failed tests.
+18. Remaining risks.
+19. Deployment recommendations.
+
+For every test, use:
+
+- PASS
+- FAIL
+- BLOCKED
+- NOT TESTED
+
+Do not claim that a vulnerability is fixed without retesting it.
+
+---
+
+# STRICT RULES
+
+1. Do not only improve the appearance of the security page.
+2. Do not rely only on frontend restrictions.
+3. Do not hardcode administrator credentials.
+4. Do not expose passwords or tokens.
+5. Do not store passwords as plaintext.
+6. Do not introduce fake security checks.
+7. Do not bypass existing authentication.
+8. Do not grant unnecessary permissions.
+9. Do not break existing user roles.
+10. Do not delete existing production data.
+11. Do not introduce a second incompatible authentication system.
+12. Do not expose internal errors to users.
+13. Do not disable existing functionality to make security tests pass.
+14. Do not claim full security based only on successful builds.
+15. Do not deploy security changes without regression testing and authorization.
+
+# FINAL EXPECTATION
+
+I want the Go-On Super Admin panel to have strong, production-ready security.
+
+The objective is to protect the entire administrative system against unauthorized access, privilege escalation, account compromise, data leakage and malicious API requests.
+
+The frontend, backend, database and Zoho Catalyst deployment must all follow the same security model.
+
+**Most importantly, identify the actual vulnerabilities, fix their root causes, test the fixes using real authenticated and unauthorized scenarios, and provide evidence of the results.**
+
+Security must be enforced by the backend, not just visually represented in the interface.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-07T23:42:20+05:30.
+</ADDITIONAL_METADATA>

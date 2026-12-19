@@ -11,7 +11,8 @@ void main() {
       expect(service.errorMessage, null);
     });
 
-    test('2. Missing model weight binary returns MISSING_MODEL_WEIGHTS status', () async {
+    test('2. Missing model weight binary returns MISSING_MODEL_WEIGHTS status',
+        () async {
       final service = HybridMobileFaceDetectorService();
       final dummyFile = File('test/test_input.jpg');
       await dummyFile.writeAsBytes([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
@@ -28,7 +29,9 @@ void main() {
       }
     });
 
-    test('3. Malformed image file or non-existent path handles failure gracefully', () async {
+    test(
+        '3. Malformed image file or non-existent path handles failure gracefully',
+        () async {
       final service = HybridMobileFaceDetectorService();
       final missingFile = File('test/non_existent_file.jpg');
 

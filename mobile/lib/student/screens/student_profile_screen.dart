@@ -37,7 +37,10 @@ class StudentProfileScreen extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Text(
               'Confirm Sign Out',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary),
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary),
             ),
           ],
         ),
@@ -45,22 +48,26 @@ class StudentProfileScreen extends StatelessWidget {
           'Are you sure you want to sign out of your student account?',
           style: TextStyle(fontSize: 14, color: colors.textSecondary),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        actionsPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
+            child:
+                Text('Cancel', style: TextStyle(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.error,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill)),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
-              final authService = Provider.of<AuthService>(context, listen: false);
+              final authService =
+                  Provider.of<AuthService>(context, listen: false);
               await authService.logout();
               if (context.mounted) {
                 Navigator.of(context).pushAndRemoveUntil(
@@ -88,6 +95,18 @@ class StudentProfileScreen extends StatelessWidget {
     }
 
     if (summary == null) {
+      if (studentService.isNetworkError ||
+          (studentService.errorMessage != null &&
+              (studentService.errorMessage!.toLowerCase().contains('unable to reach') ||
+               studentService.errorMessage!.toLowerCase().contains('unable to connect') ||
+               studentService.errorMessage!.toLowerCase().contains('connection') ||
+               studentService.errorMessage!.toLowerCase().contains('server')))) {
+        return ServerConnectionFailureView(
+          isFullScreen: false,
+          onRetry: () => studentService.fetchStudentSummary(),
+        );
+      }
+
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -100,12 +119,16 @@ class StudentProfileScreen extends StatelessWidget {
                   color: colors.surfaceMuted,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.person_off_outlined, size: 48, color: colors.textMuted),
+                child: Icon(Icons.person_off_outlined,
+                    size: 48, color: colors.textMuted),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Student profile details unavailable',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -140,7 +163,8 @@ class StudentProfileScreen extends StatelessWidget {
           onRefresh: () => studentService.fetchStudentSummary(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -184,19 +208,27 @@ class StudentProfileScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Reg No: ${summary.registerNumber}',
-                        style: TextStyle(color: colors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
                             decoration: BoxDecoration(
-                              color: summary.isActive ? colors.presentBg : colors.errorBg,
+                              color: summary.isActive
+                                  ? colors.presentBg
+                                  : colors.errorBg,
                               borderRadius: AppRadius.pillBorder,
                               border: Border.all(
-                                color: summary.isActive ? colors.present : colors.error,
+                                color: summary.isActive
+                                    ? colors.present
+                                    : colors.error,
                                 width: 1,
                               ),
                             ),
@@ -204,15 +236,23 @@ class StudentProfileScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  summary.isActive ? Icons.check_circle : Icons.cancel,
+                                  summary.isActive
+                                      ? Icons.check_circle
+                                      : Icons.cancel,
                                   size: 14,
-                                  color: summary.isActive ? colors.present : colors.error,
+                                  color: summary.isActive
+                                      ? colors.present
+                                      : colors.error,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  summary.isActive ? 'Active Student' : 'Account Disabled',
+                                  summary.isActive
+                                      ? 'Active Student'
+                                      : 'Account Disabled',
                                   style: TextStyle(
-                                    color: summary.isActive ? colors.present : colors.error,
+                                    color: summary.isActive
+                                        ? colors.present
+                                        : colors.error,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -232,7 +272,8 @@ class StudentProfileScreen extends StatelessWidget {
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: colors.primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(16),
@@ -244,7 +285,8 @@ class StudentProfileScreen extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.edit_rounded, size: 12, color: colors.primary),
+                                  Icon(Icons.edit_rounded,
+                                      size: 12, color: colors.primary),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Edit Avatar',
@@ -265,6 +307,9 @@ class StudentProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
 
+                // Conditional Update Notification (Visible only when newer release is confirmed)
+                const ProfileUpdateCard(),
+
                 // Academic & Student Information
                 GlassCard(
                   variant: GlassCardVariant.standard,
@@ -273,7 +318,8 @@ class StudentProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                         child: Text(
                           'Academic Details',
                           style: TextStyle(
@@ -284,19 +330,168 @@ class StudentProfileScreen extends StatelessWidget {
                         ),
                       ),
                       Divider(height: 1, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Full Name', summary.fullName, Icons.badge_outlined),
+                      _buildInfoTile(context, 'Full Name', summary.fullName,
+                          Icons.badge_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Register Number', summary.registerNumber, Icons.pin_outlined),
+                      _buildInfoTile(context, 'Register Number',
+                          summary.registerNumber, Icons.pin_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'College Email', summary.email ?? 'Not specified', Icons.email_outlined),
+                      _buildInfoTile(
+                          context,
+                          'College Email',
+                          summary.email ?? 'Not specified',
+                          Icons.email_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Contact Phone', (summary.phone != null && summary.phone!.trim().isNotEmpty) ? summary.phone! : 'Not specified', Icons.phone_outlined),
+                      _buildInfoTile(
+                          context,
+                          'Contact Phone',
+                          (summary.phone != null &&
+                                  summary.phone!.trim().isNotEmpty)
+                              ? summary.phone!
+                              : 'Not specified',
+                          Icons.phone_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Class Section', summary.className ?? 'Not assigned', Icons.school_outlined),
+                      _buildInfoTile(
+                          context,
+                          'Class Section',
+                          summary.className ?? 'Not assigned',
+                          Icons.school_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Department', summary.department ?? 'N/A', Icons.business_outlined),
+                      _buildInfoTile(context, 'Department',
+                          summary.department ?? 'N/A', Icons.business_outlined),
                       Divider(height: 1, indent: 56, color: colors.glassBorder),
-                      _buildInfoTile(context, 'Academic Semester', semesterDisplay, Icons.calendar_today_outlined),
+                      _buildInfoTile(context, 'Academic Semester',
+                          semesterDisplay, Icons.calendar_today_outlined),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Biometric Face Recognition Status Card
+                GlassCard(
+                  variant: GlassCardVariant.standard,
+                  padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(AppSpacing.xs),
+                                decoration: BoxDecoration(
+                                  color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? colors.present.withValues(alpha: 0.15)
+                                      : colors.warning.withValues(alpha: 0.15),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? Icons.face_retouching_natural_rounded
+                                      : Icons.face_unlock_rounded,
+                                  size: 18,
+                                  color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? colors.present
+                                      : colors.warning,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                'Biometric Status',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                  ? colors.presentBg
+                                  : colors.warningBg,
+                              borderRadius: AppRadius.pillBorder,
+                              border: Border.all(
+                                color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                    ? colors.present
+                                    : colors.warning,
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? Icons.verified_rounded
+                                      : Icons.error_outline_rounded,
+                                  size: 12,
+                                  color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? colors.present
+                                      : colors.warning,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                      ? 'Enrolled (3/3)'
+                                      : 'Not Enrolled (${summary.faceTemplatesCount}/3)',
+                                  style: TextStyle(
+                                    color: (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                                        ? colors.present
+                                        : colors.warning,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                            ? 'Your face biometrics are verified and active for AI classroom attendance.'
+                            : 'Face enrollment is missing or was reset. Facial registration is required to be recognized in class.',
+                        style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colors.primary,
+                          side: BorderSide(color: colors.primary.withValues(alpha: 0.3)),
+                          shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        ),
+                        icon: Icon(
+                          (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                              ? Icons.visibility_outlined
+                              : Icons.add_a_photo_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          (summary.isFaceEnrolled || summary.faceTemplatesCount >= 3)
+                              ? 'View Enrollment Details'
+                              : 'Enroll Face Biometrics Now',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const BiometricEnrollmentScreen()),
+                          ).then((_) {
+                            studentService.fetchStudentSummary();
+                          });
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -310,7 +505,8 @@ class StudentProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                         child: Text(
                           'Session Information',
                           style: TextStyle(
@@ -321,7 +517,8 @@ class StudentProfileScreen extends StatelessWidget {
                         ),
                       ),
                       Divider(height: 1, color: colors.glassBorder),
-                      _buildInfoTile(context, 'User Role', 'STUDENT', Icons.security_rounded),
+                      _buildInfoTile(context, 'User Role', 'STUDENT',
+                          Icons.security_rounded),
                     ],
                   ),
                 ),
@@ -345,7 +542,8 @@ class StudentProfileScreen extends StatelessWidget {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Toggle between warm cream and obsidian liquid glass styles across the application.',
-                        style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                        style: TextStyle(
+                            fontSize: 12, color: colors.textSecondary),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       SafeThemeConsumer(
@@ -355,36 +553,50 @@ class StudentProfileScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: InkWell(
-                                  onTap: () => themeService.setThemeMode(ThemeMode.light),
+                                  onTap: () => themeService
+                                      .setThemeMode(ThemeMode.light),
                                   borderRadius: AppRadius.pillBorder,
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 200),
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     decoration: BoxDecoration(
-                                      color: !isDark ? colors.primary : colors.glassSurfaceSubtle,
+                                      color: !isDark
+                                          ? colors.primary
+                                          : colors.glassSurfaceSubtle,
                                       borderRadius: AppRadius.pillBorder,
                                       border: Border.all(
-                                        color: !isDark ? colors.primary : colors.glassBorder,
+                                        color: !isDark
+                                            ? colors.primary
+                                            : colors.glassBorder,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.light_mode_rounded,
-                                          size: 16,
-                                          color: !isDark ? colors.onPrimary : colors.textSecondary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Warm Light',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                            color: !isDark ? colors.onPrimary : colors.textSecondary,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.light_mode_rounded,
+                                            size: 16,
+                                            color: !isDark
+                                                ? colors.onPrimary
+                                                : colors.textSecondary,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Warm Light',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: !isDark
+                                                  ? colors.onPrimary
+                                                  : colors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -392,36 +604,50 @@ class StudentProfileScreen extends StatelessWidget {
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: InkWell(
-                                  onTap: () => themeService.setThemeMode(ThemeMode.dark),
+                                  onTap: () =>
+                                      themeService.setThemeMode(ThemeMode.dark),
                                   borderRadius: AppRadius.pillBorder,
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 200),
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     decoration: BoxDecoration(
-                                      color: isDark ? colors.primary : colors.glassSurfaceSubtle,
+                                      color: isDark
+                                          ? colors.primary
+                                          : colors.glassSurfaceSubtle,
                                       borderRadius: AppRadius.pillBorder,
                                       border: Border.all(
-                                        color: isDark ? colors.primary : colors.glassBorder,
+                                        color: isDark
+                                            ? colors.primary
+                                            : colors.glassBorder,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.dark_mode_rounded,
-                                          size: 16,
-                                          color: isDark ? colors.onPrimary : colors.textSecondary,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Obsidian Abyss',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                            color: isDark ? colors.onPrimary : colors.textSecondary,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.dark_mode_rounded,
+                                            size: 16,
+                                            color: isDark
+                                              ? colors.onPrimary
+                                              : colors.textSecondary,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Obsidian Dark',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: isDark
+                                                  ? colors.onPrimary
+                                                  : colors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -471,8 +697,12 @@ class StudentProfileScreen extends StatelessWidget {
                         onPressed: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const BiometricEnrollmentScreen()),
-                          );
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    const BiometricEnrollmentScreen()),
+                          ).then((_) {
+                            studentService.fetchStudentSummary();
+                          });
                         },
                       ),
                       const SizedBox(height: AppSpacing.sm),
@@ -486,11 +716,14 @@ class StudentProfileScreen extends StatelessWidget {
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: colors.error,
-                          side: BorderSide(color: colors.error.withValues(alpha: 0.5)),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                          side: BorderSide(
+                              color: colors.error.withValues(alpha: 0.5)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.pillBorder),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        icon: Icon(Icons.logout_rounded, size: 20, color: colors.error),
+                        icon: Icon(Icons.logout_rounded,
+                            size: 20, color: colors.error),
                         label: const Text('Sign Out'),
                         onPressed: () => _confirmLogout(context),
                       ),
@@ -507,7 +740,8 @@ class StudentProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoTile(BuildContext context, String label, String value, IconData icon) {
+  Widget _buildInfoTile(
+      BuildContext context, String label, String value, IconData icon) {
     final colors = context.colors;
     return ListTile(
       dense: true,
@@ -521,11 +755,15 @@ class StudentProfileScreen extends StatelessWidget {
       ),
       title: Text(
         label,
-        style: TextStyle(fontSize: 12, color: colors.textMuted, fontWeight: FontWeight.w500),
+        style: TextStyle(
+            fontSize: 12, color: colors.textMuted, fontWeight: FontWeight.w500),
       ),
       subtitle: Text(
         value,
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
+        style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: colors.textPrimary),
       ),
     );
   }

@@ -70,20 +70,23 @@ class FacultyAssignment(Base):
     )
 
     def is_faculty_authorized(self, target_faculty_id: int) -> bool:
-        if self.faculty_id == target_faculty_id:
+        if self.faculty_id == target_faculty_id and (not self.faculty or not getattr(self.faculty, "is_deleted", False)):
             return True
         if self.authorized_faculty:
-            return any(f.id == target_faculty_id for f in self.authorized_faculty)
+            return any(
+                f.id == target_faculty_id and not getattr(f, "is_deleted", False)
+                for f in self.authorized_faculty
+            )
         return False
 
     @property
     def all_authorized_faculty(self):
         res = []
-        if self.faculty:
+        if self.faculty and not getattr(self.faculty, "is_deleted", False):
             res.append(self.faculty)
         if self.authorized_faculty:
             for f in self.authorized_faculty:
-                if f not in res:
+                if not getattr(f, "is_deleted", False) and f not in res:
                     res.append(f)
         return res
 

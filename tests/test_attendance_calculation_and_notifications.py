@@ -85,8 +85,21 @@ def test_send_attendance_marking_notifications(db: Session):
     student = db.query(Student).join(User, Student.user_id == User.id).filter(User.is_active == True).first()
     assert student is not None, "Test requires at least one active student"
 
-    # Find a class session
+    # Find or create a class session (self-contained under isolated per-module DB resets)
     session = db.query(ClassSession).first()
+    if session is None:
+        tt = db.query(TimetableEntry).first()
+        fac = db.query(Faculty).first()
+        assert tt is not None and fac is not None, "Test requires seeded timetable entry and faculty"
+        session = ClassSession(
+            timetable_entry_id=tt.id,
+            faculty_id=fac.id,
+            date=datetime.now(timezone.utc).date().isoformat(),
+            status=SessionStatus.ACTIVE,
+        )
+        db.add(session)
+        db.commit()
+        db.refresh(session)
     assert session is not None, "Test requires at least one class session"
 
     # 1. Dispatch PRESENT notification
@@ -165,3 +178,108 @@ def test_send_attendance_marking_notifications(db: Session):
     assert "Absent" in updated_log.title
     assert "Absent" in updated_log.body
     assert updated_log.is_read is False
+
+
+def test_derive_daily_half_day_and_class_daily_summary_buckets():
+    """
+    Regression test for daily summary logical bug:
+    - Single marked morning period with no absences is PRESENT (not PARTIAL)
+    - Morning-only weekday schedule (Saturday, scheduled_afternoon_count == 0)
+      resolves directly to FULL DAY PRESENT / FULL DAY ABSENT / FULL DAY ON-DUTY
+    - Database-backed get_class_daily_summary classifies weekday & Saturday buckets cleanly.
+    """
+    from types import SimpleNamespace
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core.database import Base
+    from app.engines.policy_engine import derive_daily_half_day_status
+    from app.engines.attendance_engine import get_class_daily_summary
+    from app.models.academic import Period, ClassSection, FacultyAssignment, TimetableEntry, Subject
+    from app.models.attendance import ClassSession, AttendanceRecord, SessionStatus, AttendanceStatus
+
+    policy = SimpleNamespace(od_calculation_mode="COUNT_AS_PRESENT")
+
+    # 1. Single morning period (P3) marked PRESENT on standard full-day schedule -> HALF DAY PRESENT (MORNING)
+    derived_single = derive_daily_half_day_status(
+        [{"period_number": 3, "status": "PRESENT"}],
+        policy,
+        scheduled_morning_count=4,
+        scheduled_afternoon_count=3,
+    )
+    assert derived_single["morning"]["status"] == "PRESENT"
+    assert derived_single["daily_result"] == "HALF DAY PRESENT (MORNING)"
+
+    # 2. Morning-only schedule (Saturday, afternoon=0) -> FULL DAY PRESENT / ABSENT / ON-DUTY
+    assert derive_daily_half_day_status(
+        [{"period_number": 3, "status": "PRESENT"}],
+        policy,
+        scheduled_morning_count=2,
+        scheduled_afternoon_count=0,
+    )["daily_result"] == "FULL DAY PRESENT"
+    assert derive_daily_half_day_status(
+        [{"period_number": 3, "status": "ABSENT"}],
+        policy,
+        scheduled_morning_count=2,
+        scheduled_afternoon_count=0,
+    )["daily_result"] == "FULL DAY ABSENT"
+    assert derive_daily_half_day_status(
+        [{"period_number": 3, "status": "OD"}],
+        policy,
+        scheduled_morning_count=2,
+        scheduled_afternoon_count=0,
+    )["daily_result"] == "FULL DAY ON-DUTY"
+
+    # 3. Database-backed get_class_daily_summary (in-memory SQLite) checks weekday timetable & buckets
+    mem_engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=mem_engine)
+    MemSession = sessionmaker(bind=mem_engine)
+    mem_db = MemSession()
+    try:
+        cls = ClassSection(name="DailySummary-Test-Sec", academic_year="2026-2027", grade_level="II")
+        mem_db.add(cls)
+        u_fac = User(username="ds_fac", hashed_password="x", role=UserRole.FACULTY, is_active=True, is_deleted=False)
+        mem_db.add(u_fac)
+        mem_db.flush()
+        fac = Faculty(user_id=u_fac.id, employee_id="DSF01", full_name="DS Faculty", department="CSE", is_deleted=False)
+        mem_db.add(fac)
+        mem_db.flush()
+
+        st_p = Student(roll_number="DS01", full_name="Present Student", class_id=cls.id, department="CSE", is_active=True, is_deleted=False)
+        st_a = Student(roll_number="DS02", full_name="Absent Student", class_id=cls.id, department="CSE", is_active=True, is_deleted=False)
+        st_od = Student(roll_number="DS03", full_name="OD Student", class_id=cls.id, department="CSE", is_active=True, is_deleted=False)
+        mem_db.add_all([st_p, st_a, st_od])
+
+        subj = Subject(code="CS999", name="Daily Test Subj")
+        mem_db.add(subj)
+        p3 = Period(period_number=3, name="Period 3", start_time="11:10", end_time="12:00")
+        mem_db.add(p3)
+        mem_db.flush()
+
+        asgn = FacultyAssignment(class_id=cls.id, subject_id=subj.id, faculty_id=fac.id)
+        mem_db.add(asgn)
+        mem_db.flush()
+
+        tt_sat = TimetableEntry(assignment_id=asgn.id, period_id=p3.id, day_of_week="Saturday")
+        mem_db.add(tt_sat)
+        mem_db.flush()
+
+        # 2026-12-05 is a Saturday with only morning P3 scheduled
+        sess = ClassSession(timetable_entry_id=tt_sat.id, faculty_id=fac.id, date="2026-12-05", status=SessionStatus.COMPLETED)
+        mem_db.add(sess)
+        mem_db.flush()
+
+        mem_db.add_all([
+            AttendanceRecord(session_id=sess.id, student_id=st_p.id, status=AttendanceStatus.PRESENT),
+            AttendanceRecord(session_id=sess.id, student_id=st_a.id, status=AttendanceStatus.ABSENT),
+            AttendanceRecord(session_id=sess.id, student_id=st_od.id, status=AttendanceStatus.OD, od_reason="Hackathon"),
+        ])
+        mem_db.commit()
+
+        summary = get_class_daily_summary(mem_db, cls.id, "2026-12-05")
+        assert summary["total_students"] == 3
+        assert summary["full_day_present_count"] == 1
+        assert summary["full_day_absent_count"] == 1
+        assert summary["od_count"] == 1
+        assert summary["partial_count"] == 0
+    finally:
+        mem_db.close()

@@ -132,7 +132,9 @@ void main() {
       ),
     ];
 
-    testWidgets('Renders complete 7-day capsule selector with dynamic day labels and numbers', (tester) async {
+    testWidgets(
+        'Renders complete 7-day capsule selector with dynamic day labels and numbers',
+        (tester) async {
       final mockFaculty = MockFacultyForTimetable(schedule: testSchedule);
       final mockAuth = MockAuthForTimetable();
 
@@ -164,7 +166,9 @@ void main() {
       expect(find.text('Sun'), findsOneWidget);
     });
 
-    testWidgets('Selecting Monday renders session cards matching Reference Image 1', (tester) async {
+    testWidgets(
+        'Selecting Monday renders session cards matching Reference Image 1',
+        (tester) async {
       final mockFaculty = MockFacultyForTimetable(schedule: testSchedule);
       final mockAuth = MockAuthForTimetable();
 
@@ -197,15 +201,19 @@ void main() {
 
       // Verify Session 1 card
       expect(find.text('Design and Analysis of Algorithms'), findsOneWidget);
-      expect(find.text('Code: CS201 | Class: II Year CSE - Section A'), findsOneWidget);
+      expect(find.text('Code: CS201 | Class: II Year CSE - Section A'),
+          findsOneWidget);
       expect(find.text('Dr. Alan Turing'), findsOneWidget);
 
       // Verify Session 2 card
       expect(find.text('Computer Architecture'), findsOneWidget);
-      expect(find.text('Code: CS202 | Class: II Year CSE - Section B'), findsOneWidget);
+      expect(find.text('Code: CS202 | Class: II Year CSE - Section B'),
+          findsOneWidget);
     });
 
-    testWidgets('Selecting Sunday renders welcoming empty state with recharge message', (tester) async {
+    testWidgets(
+        'Selecting Sunday renders welcoming empty state with recharge message',
+        (tester) async {
       final mockFaculty = MockFacultyForTimetable(schedule: testSchedule);
       final mockAuth = MockAuthForTimetable();
 
@@ -232,11 +240,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Weekend — No Classes Scheduled'), findsOneWidget);
-      expect(find.text('Sunday has no scheduled classes. Relax and recharge.'), findsOneWidget);
+      expect(find.text('Sunday has no scheduled classes. Relax and recharge.'),
+          findsOneWidget);
       expect(find.text('0 Sessions'), findsOneWidget);
     });
 
-    testWidgets('Tapping non-today session card opens detail bottom sheet', (tester) async {
+    testWidgets('Tapping non-today session card opens detail bottom sheet',
+        (tester) async {
       final mockFaculty = MockFacultyForTimetable(schedule: testSchedule);
       final mockAuth = MockAuthForTimetable();
 
@@ -258,14 +268,21 @@ void main() {
       await tester.tap(find.text('Timetable'));
       await tester.pumpAndSettle();
 
-      // Switch to Friday
-      await tester.tap(find.text('Fri'));
+      // Determine a day in the test schedule that is NOT today
+      final nowWeekday = DateTime.now().weekday; // 1 = Mon, 5 = Fri
+      final targetDay = nowWeekday == DateTime.monday ? 'Fri' : 'Mon';
+      final targetSubject = nowWeekday == DateTime.monday
+          ? 'Artificial Intelligence & Neural Nets'
+          : 'Design and Analysis of Algorithms';
+
+      // Switch to non-today day
+      await tester.tap(find.text(targetDay));
       await tester.pumpAndSettle();
 
-      expect(find.text('Artificial Intelligence & Neural Nets'), findsOneWidget);
+      expect(find.text(targetSubject), findsOneWidget);
 
       // Tap the card or circular action button
-      await tester.tap(find.text('Artificial Intelligence & Neural Nets'));
+      await tester.tap(find.text(targetSubject));
       await tester.pumpAndSettle();
 
       // Modal bottom sheet should be visible

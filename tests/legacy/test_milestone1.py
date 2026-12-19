@@ -1,3 +1,4 @@
+import pytest
 import os
 import sys
 import unittest
@@ -199,6 +200,7 @@ class TestMilestone1(unittest.TestCase):
         self.assertEqual(active_res.status_code, 200)
         self.assertIn("has_active_class", active_res.json())
 
+    @pytest.mark.institutional
     def test_13_prototype_files_and_dataset_intact(self):
         if os.path.exists("dataset"):
             self.assertTrue(os.path.exists("dataset/101_Alex"))

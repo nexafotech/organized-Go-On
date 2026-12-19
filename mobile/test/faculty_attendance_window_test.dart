@@ -114,7 +114,8 @@ class MockFacultyServiceForAttendanceWindow extends ChangeNotifier
               facultyName: 'Dr. Shankar',
               status: 'ALREADY_MARKED',
               canMark: false,
-              lockReason: 'Attendance has already been recorded for this period.',
+              lockReason:
+                  'Attendance has already been recorded for this period.',
             ),
           ],
         );
@@ -189,7 +190,8 @@ class MockFacultyServiceForAttendanceWindow extends ChangeNotifier
 
 void main() {
   group('Faculty Attendance Window UI Tests', () {
-    testWidgets('Renders Today tab with completed period AVAILABLE and active/future LOCKED',
+    testWidgets(
+        'Renders Today tab with completed period AVAILABLE and active/future LOCKED',
         (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
@@ -219,18 +221,15 @@ void main() {
 
       // Verify Future Periods (P6 and P7) are LOCKED with lockReason
       expect(find.text('P6'), findsOneWidget);
-      expect(
-          find.text('Attendance opens at 2:30 PM'),
-          findsOneWidget);
+      expect(find.text('Attendance opens at 2:30 PM'), findsOneWidget);
 
       // Verify Future Period (P7) is LOCKED with lockReason
       expect(find.text('P7'), findsOneWidget);
-      expect(
-          find.text('Attendance opens at 3:20 PM'),
-          findsOneWidget);
+      expect(find.text('Attendance opens at 3:20 PM'), findsOneWidget);
     });
 
-    testWidgets('Switches to Yesterday tab and renders yesterday scheduled periods',
+    testWidgets(
+        'Switches to Yesterday tab and renders yesterday scheduled periods',
         (tester) async {
       final mockService = MockFacultyServiceForAttendanceWindow();
 
@@ -260,7 +259,8 @@ void main() {
       expect(find.text('ATTENDANCE RECORDED'), findsOneWidget);
     });
 
-    testWidgets('Renders empty state when no periods scheduled', (tester) async {
+    testWidgets('Renders empty state when no periods scheduled',
+        (tester) async {
       final mockService = MockFacultyServiceForAttendanceWindow();
       mockService.mockPeriodsResponse = AvailablePeriodsResponse(
         todayDate: '2026-09-27',
@@ -284,12 +284,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No scheduled classes.'), findsOneWidget);
-      expect(
-          find.text('There are no timetable slots scheduled for Sunday.'),
+      expect(find.text('There are no timetable slots scheduled for Sunday.'),
           findsOneWidget);
     });
 
-    testWidgets('Attendance Entry Screen renders student roster with Present/Absent/OD toggles',
+    testWidgets(
+        'Attendance Entry Screen renders student roster with Present/Absent/OD toggles',
         (tester) async {
       final mockService = MockFacultyServiceForAttendanceWindow();
 
@@ -335,6 +335,9 @@ void main() {
       // Submit attendance
       await tester.tap(find.text('Submit Attendance'));
       await tester.pumpAndSettle();
+      expect(find.text('Confirm Attendance Submission'), findsOneWidget);
+      await tester.tap(find.text('Confirm Submit'));
+      await tester.pumpAndSettle();
 
       expect(mockService.submitCalled, isTrue);
       expect(mockService.lastSubmittedRecords?.length, 3);
@@ -343,7 +346,8 @@ void main() {
       }
     });
 
-    testWidgets('Attendance Entry Screen shows error snackbar when server rejects submission',
+    testWidgets(
+        'Attendance Entry Screen shows error snackbar when server rejects submission',
         (tester) async {
       final mockService = MockFacultyServiceForAttendanceWindow();
       mockService.shouldFailSubmit = true;
@@ -371,6 +375,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Submit Attendance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm Attendance Submission'), findsOneWidget);
+      await tester.tap(find.text('Confirm Submit'));
       await tester.pumpAndSettle();
 
       expect(

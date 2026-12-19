@@ -1,10 +1,21 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
-from app.core.avatars import AVATAR_CATALOG, resolve_avatar, is_valid_avatar, VALID_AVATAR_IDS
+from app.core.avatars import (
+    AVATAR_CATALOG,
+    FACULTY_AVATAR_CATALOG,
+    resolve_avatar,
+    resolve_faculty_avatar,
+    is_valid_avatar,
+    is_valid_faculty_avatar,
+    VALID_AVATAR_IDS,
+    VALID_FACULTY_AVATAR_IDS,
+)
 from app.core.database import SessionLocal
 from app.models.student import Student
+from app.models.user import User, UserRole
 from app.core.security import create_access_token
+import os
 
 client = TestClient(app)
 
@@ -109,3 +120,77 @@ def test_student_avatar_api_endpoints():
 
     finally:
         db.close()
+
+
+def test_faculty_avatar_catalog_integrity():
+    assert len(FACULTY_AVATAR_CATALOG) == 15
+    masculine = [a for a in FACULTY_AVATAR_CATALOG if a["category"] == "masculine"]
+    feminine = [a for a in FACULTY_AVATAR_CATALOG if a["category"] == "feminine"]
+
+    assert len(masculine) == 7
+    assert len(feminine) == 8
+
+    static_dir = os.path.join(os.path.dirname(__file__), "..", "app", "static", "avatars", "faculty")
+
+    for a in FACULTY_AVATAR_CATALOG:
+        assert a["id"] in VALID_FACULTY_AVATAR_IDS
+        assert a["id"] in VALID_AVATAR_IDS
+        assert is_valid_faculty_avatar(a["id"]) is True
+        assert a["asset"].endswith(".png")
+        assert a["url"].startswith("/static/avatars/faculty/")
+        assert len(a["tags"]) >= 2
+
+        # Check physical file existence on disk
+        file_path = os.path.join(static_dir, a["asset"])
+        assert os.path.isfile(file_path), f"Missing faculty avatar file: {file_path}"
+
+
+def test_faculty_avatar_endpoints():
+    db = SessionLocal()
+    try:
+        user = (
+            db.query(User)
+            .filter(User.role == UserRole.FACULTY, User.is_active == True, User.is_deleted == False)
+            .first()
+        )
+        if not user:
+            pytest.skip("Active faculty user not found in test db")
+
+        token = create_access_token(subject=user.id, role="faculty")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # 1. Fetch faculty profile
+        res = client.get("/api/v1/faculty/profile", headers=headers)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert "avatar_id" in data
+        assert data["avatar_id"].startswith("faculty_")
+
+        # 2. Reject invalid avatar
+        res_bad = client.patch("/api/v1/faculty/avatar", json={"avatar_id": "completely_invalid_avatar"}, headers=headers)
+        assert res_bad.status_code == 400
+
+        # 3. Update to faculty_female_08
+        res_up = client.patch("/api/v1/faculty/avatar", json={"avatar_id": "faculty_female_08"}, headers=headers)
+        assert res_up.status_code == 200
+        assert res_up.json()["avatar_id"] == "faculty_female_08"
+
+        # 4. Verify persistence in profile
+        res_p2 = client.get("/api/v1/faculty/profile", headers=headers)
+        assert res_p2.status_code == 200
+        assert res_p2.json()["avatar_id"] == "faculty_female_08"
+
+        # 5. Fast-path unchanged avatar
+        res_same = client.patch("/api/v1/faculty/avatar", json={"avatar_id": "faculty_female_08"}, headers=headers)
+        assert res_same.status_code == 200
+        assert res_same.json()["message"] == "Avatar unchanged"
+
+        # 6. Update to faculty_male_01
+        res_m1 = client.patch("/api/v1/faculty/avatar", json={"avatar_id": "faculty_male_01"}, headers=headers)
+        assert res_m1.status_code == 200
+        assert res_m1.json()["avatar_id"] == "faculty_male_01"
+
+    finally:
+        db.close()
+

@@ -14,7 +14,8 @@ import 'package:attendance_marker_mobile/services/faculty_service.dart';
 import 'package:attendance_marker_mobile/student/screens/student_timetable_screen.dart';
 import 'package:attendance_marker_mobile/faculty/screens/faculty_dashboard_screen.dart';
 
-class MockStudentServiceForTimetable extends ChangeNotifier implements StudentService {
+class MockStudentServiceForTimetable extends ChangeNotifier
+    implements StudentService {
   List<TimetableItemModel> _timetable = [];
   bool _isLoading = false;
   String? _errorMessage;
@@ -39,6 +40,8 @@ class MockStudentServiceForTimetable extends ChangeNotifier implements StudentSe
   bool get isLoading => _isLoading;
   @override
   String? get errorMessage => _errorMessage;
+  @override
+  bool get isNetworkError => false;
 
   @override
   Future<void> fetchStudentSummary() async {}
@@ -49,14 +52,16 @@ class MockStudentServiceForTimetable extends ChangeNotifier implements StudentSe
   @override
   Future<void> fetchAttendanceReport() async {}
   @override
-  Future<void> fetchAttendanceReportFiltered({int? subjectId, String? startDate, String? endDate}) async {}
+  Future<void> fetchAttendanceReportFiltered(
+      {int? subjectId, String? startDate, String? endDate}) async {}
   @override
   Future<void> loadDashboardData() async {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultyService {
+class MockFacultyServiceForTimetable extends ChangeNotifier
+    implements FacultyService {
   List<FacultyScheduleItem> _schedule = [];
   ActiveClassSlot? _activeSlot;
   bool _hasActiveSlot = false;
@@ -102,11 +107,16 @@ class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultySe
   @override
   Future<void> startSession() async {}
   @override
-  Future<void> markAttendance({required int studentId, required String status, String? odReason}) async {}
+  Future<void> markAttendance(
+      {required int studentId,
+      required String status,
+      String? odReason}) async {}
   @override
   Future<void> completeSession() async {}
   @override
-  Future<RecognitionResultModel> uploadGroupPhoto(File imageFile, {List<int>? bytes, String? filename}) async => throw UnimplementedError();
+  Future<RecognitionResultModel> uploadGroupPhoto(File imageFile,
+          {List<int>? bytes, String? filename}) async =>
+      throw UnimplementedError();
   @override
   Future<void> confirmRecognition(List<int> confirmedStudentIds) async {}
   @override
@@ -160,8 +170,8 @@ class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultySe
   @override
   AdvisedClassInfo? get advisedClass => null;
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async =>
-      throw UnimplementedError();
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async => throw UnimplementedError();
   @override
   Future<ClassAdvisorAttendanceRosterResponse> fetchClassAdvisorRoster(
           int timetableEntryId, String date) async =>
@@ -175,12 +185,13 @@ class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultySe
   }) async =>
       throw UnimplementedError();
   @override
-  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(String date) async =>
+  Future<ClassDailySummaryResponse> fetchClassAdvisorDailySummary(
+          String date) async =>
       throw UnimplementedError();
 
   @override
-  Future<FacultyAuthorizedReportOptionsModel> fetchReportAuthorizedOptions() async =>
-      throw UnimplementedError();
+  Future<FacultyAuthorizedReportOptionsModel>
+      fetchReportAuthorizedOptions() async => throw UnimplementedError();
   @override
   Future<FacultyClassSummaryModel> fetchClassSummaryReport({
     required int classId,
@@ -215,11 +226,13 @@ class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultySe
       throw UnimplementedError();
 
   @override
-  Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(String dateStr) async =>
+  Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(
+          String dateStr) async =>
       throw UnimplementedError();
 
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String dateStr) async =>
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+          String dateStr) async =>
       throw UnimplementedError();
 
   @override
@@ -260,7 +273,8 @@ class MockFacultyServiceForTimetable extends ChangeNotifier implements FacultySe
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class MockAuthServiceForTimetable extends ChangeNotifier implements AuthService {
+class MockAuthServiceForTimetable extends ChangeNotifier
+    implements AuthService {
   final UserModel _user = UserModel(
     id: 1,
     username: 'FAC_DEMO',
@@ -286,17 +300,24 @@ class MockAuthServiceForTimetable extends ChangeNotifier implements AuthService 
   @override
   void clearSessionExpired() {}
   @override
-  Future<UserModel?> loginStudent(String identifier, String password) async => null;
+  Future<UserModel?> loginStudent(String identifier, String password) async =>
+      null;
   @override
-  Future<UserModel?> loginFaculty(String usernameOrEmail, String password) async => null;
+  Future<UserModel?> loginFaculty(
+          String usernameOrEmail, String password) async =>
+      null;
   @override
   Future<UserModel?> restoreSession() async => _user;
   @override
-  Future<bool> changePassword({required String currentPassword, required String newPassword}) async => true;
+  Future<bool> changePassword(
+          {required String currentPassword,
+          required String newPassword}) async =>
+      true;
   @override
   Future<void> logout() async {}
   @override
-  Future<Map<String, dynamic>> validateIdentifier(String identifier, {String role = 'FACULTY'}) async =>
+  Future<Map<String, dynamic>> validateIdentifier(String identifier,
+          {String role = 'FACULTY'}) async =>
       {'valid': true, 'role': role, 'message': null, 'is_network_error': false};
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -304,7 +325,8 @@ class MockAuthServiceForTimetable extends ChangeNotifier implements AuthService 
 
 void main() {
   group('Student Timetable UX Tests', () {
-    testWidgets('Renders all 7 weekday buttons Mon through Sun', (tester) async {
+    testWidgets('Renders all 7 weekday buttons Mon through Sun',
+        (tester) async {
       final mockStudent = MockStudentServiceForTimetable();
 
       await tester.pumpWidget(
@@ -325,7 +347,8 @@ void main() {
       expect(find.text('Sun'), findsOneWidget);
     });
 
-    testWidgets('Renders period cards with subject, code, time, and faculty', (tester) async {
+    testWidgets('Renders period cards with subject, code, time, and faculty',
+        (tester) async {
       final timetable = [
         TimetableItemModel(
           dayOfWeek: 'MONDAY',
@@ -393,7 +416,9 @@ void main() {
       expect(find.text('Data Structures'), findsNothing);
     });
 
-    testWidgets('Renders Faculty assignment pending when slot faculty is unassigned', (tester) async {
+    testWidgets(
+        'Renders Faculty assignment pending when slot faculty is unassigned',
+        (tester) async {
       final timetable = [
         TimetableItemModel(
           dayOfWeek: 'MONDAY',
@@ -440,10 +465,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('No Classes on SATURDAY'), findsOneWidget);
-      expect(find.text('No timetable schedule entries configured for this day.'), findsOneWidget);
+      expect(
+          find.text('No timetable schedule entries configured for this day.'),
+          findsOneWidget);
     });
 
-    testWidgets('Renders error state when timetable fails with retry button', (tester) async {
+    testWidgets('Renders error state when timetable fails with retry button',
+        (tester) async {
       final mockStudent = MockStudentServiceForTimetable(
         errorMessage: 'Unable to connect to server',
       );
@@ -457,14 +485,15 @@ void main() {
         ),
       );
 
-      expect(find.text('Timetable Unavailable'), findsOneWidget);
-      expect(find.text('Unable to connect to server'), findsOneWidget);
+      expect(find.text('Unable to Connect'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
     });
   });
 
   group('Faculty Dashboard Timetable Tests', () {
-    testWidgets('Renders active class card with Start Attendance button when slot active', (tester) async {
+    testWidgets(
+        'Renders active class card with Start Attendance button when slot active',
+        (tester) async {
       final activeSlot = ActiveClassSlot(
         timetableEntryId: 10,
         assignmentId: 2,
@@ -500,13 +529,15 @@ void main() {
       );
 
       expect(find.text('ACTIVE NOW'), findsOneWidget);
-      expect(find.text('Network Security (23CY301)'), findsOneWidget);
+      expect(find.text('Network Security'), findsOneWidget);
+      expect(find.text('Code: 23CY301'), findsOneWidget);
       expect(find.text('II Year CSE - Cyber Security'), findsOneWidget);
-      expect(find.text('P3'), findsOneWidget);
+      expect(find.text('Period 3'), findsOneWidget);
       expect(find.text('START ATTENDANCE SESSION'), findsOneWidget);
     });
 
-    testWidgets('Renders active session banner when session is in progress', (tester) async {
+    testWidgets('Renders active session banner when session is in progress',
+        (tester) async {
       final mockFaculty = MockFacultyServiceForTimetable(
         activeSessionId: 42,
       );
@@ -528,7 +559,8 @@ void main() {
       expect(find.text('RESUME ATTENDANCE SESSION'), findsOneWidget);
     });
 
-    testWidgets('Switches to Timetable tab and renders weekly schedule', (tester) async {
+    testWidgets('Switches to Timetable tab and renders weekly schedule',
+        (tester) async {
       final schedule = [
         FacultyScheduleItem(
           id: 1,
@@ -569,10 +601,13 @@ void main() {
       await tester.pump();
 
       expect(find.text('Database Systems'), findsOneWidget);
-      expect(find.text('Code: 23CS201 | Class: II Year CSE - Section A'), findsOneWidget);
+      expect(find.text('Code: 23CS201 | Class: II Year CSE - Section A'),
+          findsOneWidget);
     });
 
-    testWidgets('Responsive Layout Test: Long class name does not cause horizontal overflow', (tester) async {
+    testWidgets(
+        'Responsive Layout Test: Long class name does not cause horizontal overflow',
+        (tester) async {
       // Set realistic phone screen dimensions (Realme Narzo 70 Pro 5G / standard viewport 390x844)
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.75;
@@ -640,10 +675,12 @@ void main() {
 
       // Verify elements are present and rendered
       expect(find.text('ACTIVE NOW'), findsOneWidget);
-      expect(find.text('Engineering Secure Software Systems (ESSS)'), findsOneWidget);
+      expect(find.text('Engineering Secure Software Systems'),
+          findsOneWidget);
+      expect(find.text('Code: ESSS'), findsOneWidget);
       expect(find.text('III Year CSE Cyber Security - Class 2'), findsWidgets);
-      expect(find.text('P3'), findsWidgets);
-      expect(find.text('11:10 - 12:00'), findsWidgets);
+      expect(find.text('Period 3'), findsWidgets);
+      expect(find.text('11:10 AM - 12:00 PM'), findsWidgets);
       expect(find.text('START ATTENDANCE SESSION'), findsOneWidget);
       expect(find.text('Professor X'), findsOneWidget);
     });

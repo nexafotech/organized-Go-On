@@ -46,10 +46,13 @@ class FloatingNavigation extends StatelessWidget {
     final typography = context.typography;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktopOrLaptop = screenWidth >= 900.0;
-    final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     final navWidget = Padding(
-      padding: margin ?? const EdgeInsets.symmetric(horizontal: AppSpacing.xxl, vertical: AppSpacing.lg),
+      padding: margin ??
+          const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxl, vertical: AppSpacing.lg),
       child: Container(
         height: 68.0,
         decoration: BoxDecoration(
@@ -59,7 +62,8 @@ class FloatingNavigation extends StatelessWidget {
         child: ClipRRect(
           borderRadius: AppRadius.pillBorder,
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: AppGlass.blurStrong, sigmaY: AppGlass.blurStrong),
+            filter: ImageFilter.blur(
+                sigmaX: AppGlass.blurStrong, sigmaY: AppGlass.blurStrong),
             child: Container(
               height: 68.0,
               decoration: BoxDecoration(
@@ -74,13 +78,16 @@ class FloatingNavigation extends StatelessWidget {
                 children: List.generate(items.length, (index) {
                   final item = items[index];
                   final isSelected = index == currentIndex;
-                  final isCenterRaised = hasRaisedCenterItem && items.length == 5 && index == 2;
+                  final isCenterRaised =
+                      hasRaisedCenterItem && items.length == 5 && index == 2;
 
                   if (isCenterRaised) {
-                    return _buildRaisedCenterItem(context, item, isSelected, () => onTap(index));
+                    return _buildRaisedCenterItem(
+                        context, item, isSelected, () => onTap(index));
                   }
 
-                  final iconData = isSelected ? (item.activeIcon ?? item.icon) : item.icon;
+                  final iconData =
+                      isSelected ? (item.activeIcon ?? item.icon) : item.icon;
 
                   return Expanded(
                     child: Semantics(
@@ -94,17 +101,25 @@ class FloatingNavigation extends StatelessWidget {
                           height: 52.0,
                           alignment: Alignment.center,
                           child: AnimatedContainer(
-                            duration: disableAnimations ? Duration.zero : AppMotion.normal,
+                            duration: disableAnimations
+                                ? Duration.zero
+                                : AppMotion.normal,
                             curve: AppMotion.standard,
                             padding: EdgeInsets.symmetric(
-                              horizontal: isSelected ? AppSpacing.md : AppSpacing.xs,
+                              horizontal:
+                                  isSelected ? AppSpacing.md : AppSpacing.xs,
                               vertical: AppSpacing.xs,
                             ),
                             decoration: BoxDecoration(
-                              color: isSelected ? colors.primary.withValues(alpha: 0.10) : Colors.transparent,
+                              color: isSelected
+                                  ? colors.primary.withValues(alpha: 0.10)
+                                  : Colors.transparent,
                               borderRadius: AppRadius.pillBorder,
                               border: isSelected
-                                  ? Border.all(color: colors.primary.withValues(alpha: 0.18), width: 1)
+                                  ? Border.all(
+                                      color: colors.primary
+                                          .withValues(alpha: 0.18),
+                                      width: 1)
                                   : null,
                             ),
                             child: Column(
@@ -114,33 +129,39 @@ class FloatingNavigation extends StatelessWidget {
                                 Icon(
                                   iconData,
                                   size: AppIconSize.navHeader,
-                            color: isSelected ? colors.primary : colors.textMuted,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.label,
-                            style: typography.caption.copyWith(
-                              fontSize: 10.0,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                              color: isSelected ? colors.primary : colors.textMuted,
+                                  color: isSelected
+                                      ? colors.primary
+                                      : colors.textMuted,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.label,
+                                  style: typography.caption.copyWith(
+                                    fontSize: 10.0,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? colors.primary
+                                        : colors.textMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                }),
               ),
-            );
-          }),
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-),
-);
+    );
 
     if (isDesktopOrLaptop) {
       return Align(
@@ -178,6 +199,7 @@ class FloatingNavigation extends StatelessWidget {
           decoration: BoxDecoration(
             color: isSelected ? colors.accentStrong : colors.hero,
             shape: BoxShape.circle,
+            border: Border.all(color: colors.borderStrong, width: 1.2),
             boxShadow: AppElevation.e2,
           ),
           child: Column(

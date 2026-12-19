@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
 import '../models/admin_biometric_model.dart';
+import '../models/admin_class_advisor_model.dart';
 
 class AdminService extends ChangeNotifier {
   final ApiClient _apiClient;
@@ -14,11 +15,18 @@ class AdminService extends ChangeNotifier {
   String? _errorMessage;
   String? _successMessage;
 
+  List<AdminClassSectionModel> _classes = [];
+  List<AdminFacultyOptionModel> _eligibleFaculty = [];
+
+  List<AdminClassSectionModel> get classes => _classes;
+  List<AdminFacultyOptionModel> get eligibleFaculty => _eligibleFaculty;
+
   AdminService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
 
   List<AdminStudentBioModel> get students => _students;
   AdminBioOverviewModel? get overview => _overview;
-  AdminStudentBioDetailModel? get selectedStudentDetail => _selectedStudentDetail;
+  AdminStudentBioDetailModel? get selectedStudentDetail =>
+      _selectedStudentDetail;
   bool get isLoading => _isLoading;
   bool get isActionLoading => _isActionLoading;
   String? get errorMessage => _errorMessage;
@@ -63,7 +71,8 @@ class AdminService extends ChangeNotifier {
 
       if (res is List) {
         _students = res
-            .map((e) => AdminStudentBioModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map((e) => AdminStudentBioModel.fromJson(
+                Map<String, dynamic>.from(e as Map)))
             .toList();
       }
       _isLoading = false;
@@ -81,7 +90,8 @@ class AdminService extends ChangeNotifier {
 
   Future<AdminStudentBioDetailModel?> fetchStudentDetail(int studentId) async {
     try {
-      final res = await _apiClient.get(ApiConfig.adminStudentBiometrics(studentId));
+      final res =
+          await _apiClient.get(ApiConfig.adminStudentBiometrics(studentId));
       if (res is Map<String, dynamic>) {
         _selectedStudentDetail = AdminStudentBioDetailModel.fromJson(res);
         notifyListeners();
@@ -120,7 +130,8 @@ class AdminService extends ChangeNotifier {
 
       _isActionLoading = false;
       if (res is Map<String, dynamic>) {
-        _successMessage = res['message']?.toString() ?? 'Face enrolled successfully';
+        _successMessage =
+            res['message']?.toString() ?? 'Face enrolled successfully';
         // Refresh local student record & summary
         await fetchStudentDetail(studentId);
         await fetchStudents();
@@ -135,7 +146,8 @@ class AdminService extends ChangeNotifier {
       return false;
     } catch (e) {
       _isActionLoading = false;
-      _errorMessage = 'Face enrollment failed. Please check connection and retry.';
+      _errorMessage =
+          'Face enrollment failed. Please check connection and retry.';
       notifyListeners();
       return false;
     }
@@ -148,10 +160,12 @@ class AdminService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await _apiClient.post(ApiConfig.adminStudentResetBiometrics(studentId));
+      final res = await _apiClient
+          .post(ApiConfig.adminStudentResetBiometrics(studentId));
       _isActionLoading = false;
       if (res is Map<String, dynamic>) {
-        _successMessage = res['message']?.toString() ?? 'Biometric enrollment reset successfully';
+        _successMessage = res['message']?.toString() ??
+            'Biometric enrollment reset successfully';
         await fetchStudentDetail(studentId);
         await fetchStudents();
         await fetchSummary();
@@ -219,7 +233,8 @@ class AdminService extends ChangeNotifier {
       );
       _isActionLoading = false;
       if (res is Map<String, dynamic>) {
-        _successMessage = res['message']?.toString() ?? 'Folder enrollment completed';
+        _successMessage =
+            res['message']?.toString() ?? 'Folder enrollment completed';
         await fetchStudents();
         await fetchSummary();
         return res;
@@ -301,9 +316,11 @@ class AdminService extends ChangeNotifier {
     }
   }
 
-  Future<List<int>?> fetchStudentPhotoImageBytes(int studentId, int embeddingId) async {
+  Future<List<int>?> fetchStudentPhotoImageBytes(
+      int studentId, Object photoRef) async {
     try {
-      final bytes = await _apiClient.getBytes(ApiConfig.adminStudentPhotoImage(studentId, embeddingId));
+      final bytes = await _apiClient
+          .getBytes(ApiConfig.adminStudentPhotoImage(studentId, photoRef));
       return bytes;
     } catch (_) {
       return null;
@@ -312,7 +329,7 @@ class AdminService extends ChangeNotifier {
 
   Future<bool> deleteStudentPhoto({
     required int studentId,
-    required int embeddingId,
+    required Object embeddingId,
   }) async {
     _isActionLoading = true;
     _errorMessage = null;
@@ -320,10 +337,12 @@ class AdminService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await _apiClient.delete(ApiConfig.adminStudentDeletePhoto(studentId, embeddingId));
+      final res = await _apiClient
+          .delete(ApiConfig.adminStudentDeletePhoto(studentId, embeddingId));
       _isActionLoading = false;
       if (res is Map<String, dynamic>) {
-        _successMessage = res['message']?.toString() ?? 'Photo deleted successfully';
+        _successMessage =
+            res['message']?.toString() ?? 'Photo deleted successfully';
         await fetchStudentDetail(studentId);
         await fetchStudents();
         await fetchSummary();
@@ -342,5 +361,132 @@ class AdminService extends ChangeNotifier {
       return false;
     }
   }
-}
 
+  // ==========================================
+  // SUPER ADMIN CLASS ADVISOR MANAGEMENT
+  // ==========================================
+
+  Future<List<AdminClassSectionModel>> fetchClasses() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await _apiClient.get(ApiConfig.adminClasses);
+      if (res is List) {
+        _classes = res
+            .map((e) => AdminClassSectionModel.fromJson(
+                Map<String, dynamic>.from(e as Map)))
+            .toList();
+      } else if (res is Map && res['classes'] is List) {
+        _classes = (res['classes'] as List)
+            .map((e) => AdminClassSectionModel.fromJson(
+                Map<String, dynamic>.from(e as Map)))
+            .toList();
+      }
+      _isLoading = false;
+      notifyListeners();
+      return _classes;
+    } on ApiException catch (e) {
+      _isLoading = false;
+      _errorMessage = e.message;
+      notifyListeners();
+      return [];
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Failed to load class sections: $e';
+      notifyListeners();
+      return [];
+    }
+  }
+
+  Future<List<AdminFacultyOptionModel>> fetchEligibleFaculty() async {
+    try {
+      final res = await _apiClient.get(ApiConfig.adminEligibleFaculty);
+      if (res is List) {
+        _eligibleFaculty = res
+            .map((e) => AdminFacultyOptionModel.fromJson(
+                Map<String, dynamic>.from(e as Map)))
+            .where((f) => f.isActive)
+            .toList();
+        notifyListeners();
+      }
+      return _eligibleFaculty;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      notifyListeners();
+      return [];
+    } catch (e) {
+      _errorMessage = 'Failed to load eligible faculty: $e';
+      notifyListeners();
+      return [];
+    }
+  }
+
+  Future<bool> assignClassAdvisor({
+    required int classId,
+    required int facultyId,
+  }) async {
+    _isActionLoading = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await _apiClient.post(
+        ApiConfig.adminClassAdvisor(classId),
+        body: {'faculty_id': facultyId},
+      );
+
+      _isActionLoading = false;
+      if (res is Map<String, dynamic>) {
+        final updatedClass = AdminClassSectionModel.fromJson(res);
+        _successMessage =
+            'Class Advisor assigned to "${updatedClass.name}" successfully';
+        // Refresh classes list to ensure consistent state
+        await fetchClasses();
+        return true;
+      }
+      return false;
+    } on ApiException catch (e) {
+      _isActionLoading = false;
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isActionLoading = false;
+      _errorMessage = 'Failed to assign Class Advisor: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> removeClassAdvisor(int classId) async {
+    _isActionLoading = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await _apiClient.delete(ApiConfig.adminClassAdvisor(classId));
+      _isActionLoading = false;
+      if (res is Map<String, dynamic>) {
+        _successMessage =
+            res['message']?.toString() ?? 'Class Advisor removed successfully';
+        await fetchClasses();
+        return true;
+      }
+      return false;
+    } on ApiException catch (e) {
+      _isActionLoading = false;
+      _errorMessage = e.message;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _isActionLoading = false;
+      _errorMessage = 'Failed to remove Class Advisor: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+}

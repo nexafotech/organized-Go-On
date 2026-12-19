@@ -41,12 +41,18 @@ class MockAuth extends ChangeNotifier implements AuthService {
     _isStudent = isStudent;
   }
 
-  @override UserModel? get currentUser => _isStudent ? _studentUser : _facultyAdvisor;
-  @override bool get isAuthenticated => true;
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override Future<void> logout() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  UserModel? get currentUser => _isStudent ? _studentUser : _facultyAdvisor;
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  Future<void> logout() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class MockFacultyService extends ChangeNotifier implements FacultyService {
@@ -72,21 +78,37 @@ class MockFacultyService extends ChangeNotifier implements FacultyService {
     _classAdvisorSchedule = _schedule;
   }
 
-  @override List<FacultyScheduleItem> get schedule => _schedule;
-  @override List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
-  @override String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
-  @override bool get isLoading => false;
-  @override String? get errorMessage => null;
-  @override bool get isClassAdvisor => true;
-  @override AdvisedClassInfo? get advisedClass => AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
-  @override ActiveClassSlot? get activeSlot => null;
-  @override bool get hasActiveSlot => false;
-  @override int? get activeSessionId => null;
-  @override String? get activeSessionStatus => null;
-  @override Future<void> loadDashboardData() async {}
-  @override Future<void> fetchSchedule() async {}
-  @override Future<void> fetchClassAdvisorTimetable() async {}
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  List<FacultyScheduleItem> get schedule => _schedule;
+  @override
+  List<FacultyScheduleItem> get classAdvisorSchedule => _classAdvisorSchedule;
+  @override
+  String? get classAdvisorClassName => 'III Year CSE Cyber Security - Class 2';
+  @override
+  bool get isLoading => false;
+  @override
+  String? get errorMessage => null;
+  @override
+  bool get isClassAdvisor => true;
+  @override
+  AdvisedClassInfo? get advisedClass =>
+      AdvisedClassInfo(id: 2, name: 'III Year CSE Cyber Security - Class 2');
+  @override
+  ActiveClassSlot? get activeSlot => null;
+  @override
+  bool get hasActiveSlot => false;
+  @override
+  int? get activeSessionId => null;
+  @override
+  String? get activeSessionStatus => null;
+  @override
+  Future<void> loadDashboardData() async {}
+  @override
+  Future<void> fetchSchedule() async {}
+  @override
+  Future<void> fetchClassAdvisorTimetable() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 // Student service mock helper
@@ -115,14 +137,31 @@ StudentService createMockStudentService() {
   return studentService;
 }
 
-class MockNotificationService extends ChangeNotifier implements NotificationService {
-  @override int get unreadCount => 5;
-  @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+class MockNotificationService extends ChangeNotifier
+    implements NotificationService {
+  @override
+  bool get shouldShowPermissionNotice => false;
+  @override
+  bool get isPermissionPermanentlyDenied => false;
+  @override
+  void dismissPermissionNotice() {}
+  @override
+  Future<void> registerTokenWithBackend(dynamic apiClient, {dynamic user}) async {}
+  @override
+  Future<bool> openNotificationSettings() async => false;
+  @override
+  Future<bool> requestNotificationPermissions({bool userInitiated = false}) async => true;
+
+  @override
+  int get unreadCount => 5;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   group('Theme Toggle Visibility — Profile Only Rule Verification', () {
-    testWidgets('1. Faculty Dashboard does NOT display theme toggle icon', (tester) async {
+    testWidgets('1. Faculty Dashboard does NOT display theme toggle icon',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -133,7 +172,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -147,7 +187,9 @@ void main() {
       expect(find.byIcon(Icons.dark_mode_rounded), findsNothing);
     });
 
-    testWidgets('2. Faculty Attendance header does NOT display theme toggle icon', (tester) async {
+    testWidgets(
+        '2. Faculty Attendance header does NOT display theme toggle icon',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -158,7 +200,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -176,7 +219,9 @@ void main() {
       expect(find.byTooltip('Switch to Light Theme'), findsNothing);
     });
 
-    testWidgets('3. Faculty Class Advisor header does NOT display theme toggle icon', (tester) async {
+    testWidgets(
+        '3. Faculty Class Advisor header does NOT display theme toggle icon',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -187,7 +232,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -204,7 +250,9 @@ void main() {
       expect(find.byTooltip('Switch to Light Theme'), findsNothing);
     });
 
-    testWidgets('4. Faculty Timetable header does NOT display theme toggle icon', (tester) async {
+    testWidgets(
+        '4. Faculty Timetable header does NOT display theme toggle icon',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -215,7 +263,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -231,7 +280,9 @@ void main() {
       expect(find.byTooltip('Switch to Light Theme'), findsNothing);
     });
 
-    testWidgets('5. Faculty Profile page DOES display theme toggle in header and theme card in body', (tester) async {
+    testWidgets(
+        '5. Faculty Profile page DOES display theme toggle in header and theme card in body',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: false);
       final mockFaculty = MockFacultyService();
       final mockNotif = MockNotificationService();
@@ -242,7 +293,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -263,7 +315,8 @@ void main() {
       expect(find.text('Obsidian Dark'), findsOneWidget);
     });
 
-    testWidgets('6. Faculty Drawer does NOT contain theme toggle item', (tester) async {
+    testWidgets('6. Faculty Drawer does NOT contain theme toggle item',
+        (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -278,7 +331,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: FacultyDashboardScreen(),
@@ -288,7 +342,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open drawer on the root Scaffold which has the drawer
-      final rootScaffold = find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null);
+      final rootScaffold =
+          find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null);
       expect(rootScaffold, findsOneWidget);
       tester.state<ScaffoldState>(rootScaffold).openDrawer();
       await tester.pump();
@@ -302,7 +357,8 @@ void main() {
       expect(find.text('Switch to Dark Theme'), findsNothing);
     });
 
-    testWidgets('7. Student Drawer does NOT contain theme toggle item', (tester) async {
+    testWidgets('7. Student Drawer does NOT contain theme toggle item',
+        (tester) async {
       final mockAuth = MockAuth()..setRole(isStudent: true);
       final mockStudent = createMockStudentService();
       final mockNotif = MockNotificationService();
@@ -313,7 +369,8 @@ void main() {
             ChangeNotifierProvider<AuthService>.value(value: mockAuth),
             ChangeNotifierProvider<StudentService>.value(value: mockStudent),
             ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-            ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+            ChangeNotifierProvider<ThemeService>(
+                create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
           ],
           child: const MaterialApp(
             home: StudentDashboardScreen(),
@@ -324,7 +381,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Open student drawer directly on the root Scaffold with drawer
-      final studentRootScaffold = find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null);
+      final studentRootScaffold =
+          find.byWidgetPredicate((w) => w is Scaffold && w.drawer != null);
       expect(studentRootScaffold, findsOneWidget);
       tester.state<ScaffoldState>(studentRootScaffold).openDrawer();
       await tester.pump();
@@ -346,7 +404,9 @@ void main() {
     };
 
     for (final entry in viewports.entries) {
-      testWidgets('8. Viewport ${entry.key} (${entry.value.width.toInt()}x${entry.value.height.toInt()}): Header layout clean with 0 overflows', (tester) async {
+      testWidgets(
+          '8. Viewport ${entry.key} (${entry.value.width.toInt()}x${entry.value.height.toInt()}): Header layout clean with 0 overflows',
+          (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
@@ -360,8 +420,11 @@ void main() {
             providers: [
               ChangeNotifierProvider<AuthService>.value(value: mockAuth),
               ChangeNotifierProvider<FacultyService>.value(value: mockFaculty),
-              ChangeNotifierProvider<NotificationService>.value(value: mockNotif),
-              ChangeNotifierProvider<ThemeService>(create: (_) => ThemeService(initialThemeMode: ThemeMode.light)),
+              ChangeNotifierProvider<NotificationService>.value(
+                  value: mockNotif),
+              ChangeNotifierProvider<ThemeService>(
+                  create: (_) =>
+                      ThemeService(initialThemeMode: ThemeMode.light)),
             ],
             child: const MaterialApp(
               home: FacultyDashboardScreen(),

@@ -1,12 +1,14 @@
 {
-  "command": "python3 -u main.py",
+  "command": "python3 main.py",
   "stack": "python_3_11",
   "buildPath": ".",
   "memory": 1024,
+  "port": {
+    "http": 9000
+  },
   "env_variables": {
-    "ENVIRONMENT": "staging",
-    "PYTHONUNBUFFERED": "1",
-    "DATABASE_URL": "sqlite:////tmp/attendance_system.db",
-    "SECRET_KEY": "go-on-catalyst-staging-secret-key-2026-attendance-verified"
+    "PORT": "9000",
+    "ENVIRONMENT": "production",
+    "PYTHONUNBUFFERED": "1"
   }
 }

@@ -38,7 +38,8 @@ class DailySchedulePeriodItem {
     switch (status.toUpperCase()) {
       case 'PRESENT':
       case 'P':
-        return const Color(0xFF0B7A55); // Forest / Emerald Green (Design Token #0B7A55)
+        return const Color(
+            0xFF0B7A55); // Forest / Emerald Green (Design Token #0B7A55)
       case 'ABSENT':
       case 'A':
         return const Color(0xFFB42318); // Crimson Red (Design Token #B42318)
@@ -46,7 +47,9 @@ class DailySchedulePeriodItem {
         return const Color(0xFF3D4FB8); // Royal Indigo (Design Token #3D4FB8)
       case 'NO_RECORD':
       default:
-        return colors.isDark ? colors.accentStrong : const Color(0xFFB87B4B); // Accent Amber (Design Token #B87B4B)
+        return colors.isDark
+            ? colors.accentStrong
+            : const Color(0xFFB87B4B); // Accent Amber (Design Token #B87B4B)
     }
   }
 
@@ -54,12 +57,18 @@ class DailySchedulePeriodItem {
     switch (status.toUpperCase()) {
       case 'PRESENT':
       case 'P':
-        return colors.isDark ? const Color(0x240B7A55) : const Color(0xFFECFDF5);
+        return colors.isDark
+            ? const Color(0x240B7A55)
+            : const Color(0xFFECFDF5);
       case 'ABSENT':
       case 'A':
-        return colors.isDark ? const Color(0x24B42318) : const Color(0xFFFEF2F2);
+        return colors.isDark
+            ? const Color(0x24B42318)
+            : const Color(0xFFFEF2F2);
       case 'OD':
-        return colors.isDark ? const Color(0x243D4FB8) : const Color(0xFFEEF2FF);
+        return colors.isDark
+            ? const Color(0x243D4FB8)
+            : const Color(0xFFEEF2FF);
       case 'NO_RECORD':
       default:
         return colors.isDark ? colors.surfaceMuted : const Color(0xFFF6F1EA);
@@ -70,15 +79,23 @@ class DailySchedulePeriodItem {
     switch (status.toUpperCase()) {
       case 'PRESENT':
       case 'P':
-        return colors.isDark ? const Color(0x4D0B7A55) : const Color(0xFFA7F3D0);
+        return colors.isDark
+            ? const Color(0x4D0B7A55)
+            : const Color(0xFFA7F3D0);
       case 'ABSENT':
       case 'A':
-        return colors.isDark ? const Color(0x4DB42318) : const Color(0xFFFECACA);
+        return colors.isDark
+            ? const Color(0x4DB42318)
+            : const Color(0xFFFECACA);
       case 'OD':
-        return colors.isDark ? const Color(0x4D3D4FB8) : const Color(0xFFC7D2FE);
+        return colors.isDark
+            ? const Color(0x4D3D4FB8)
+            : const Color(0xFFC7D2FE);
       case 'NO_RECORD':
       default:
-        return colors.isDark ? colors.glassBorderStrong : const Color(0xFFE8D7C7);
+        return colors.isDark
+            ? colors.glassBorderStrong
+            : const Color(0xFFE8D7C7);
     }
   }
 
@@ -201,60 +218,236 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
     '19IT507': 'Mobile Application Development',
   };
 
-  static const Map<String, List<Map<String, String>>> _defaultWeeklyCurriculum = {
+  static const Map<String, List<Map<String, String>>> _defaultWeeklyCurriculum =
+      {
     'Monday': [
-      {'num': '1', 'time': '08:45 AM', 'code': 'FDS', 'name': 'Foundations of Data Science'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'FDS LAB', 'name': 'Foundations of Data Science Laboratory'},
-      {'num': '4', 'time': '11:50 AM', 'code': 'FDS LAB', 'name': 'Foundations of Data Science Laboratory'},
-      {'num': '5', 'time': '01:45 PM', 'code': 'DPCO', 'name': 'Digital Principles & Computer Organization'},
-      {'num': '6', 'time': '02:40 PM', 'code': 'OOPS', 'name': 'Object Oriented Programming Systems'},
+      {
+        'num': '1',
+        'time': '08:45 AM',
+        'code': 'FDS',
+        'name': 'Foundations of Data Science'
+      },
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'FDS LAB',
+        'name': 'Foundations of Data Science Laboratory'
+      },
+      {
+        'num': '4',
+        'time': '11:50 AM',
+        'code': 'FDS LAB',
+        'name': 'Foundations of Data Science Laboratory'
+      },
+      {
+        'num': '5',
+        'time': '01:45 PM',
+        'code': 'DPCO',
+        'name': 'Digital Principles & Computer Organization'
+      },
+      {
+        'num': '6',
+        'time': '02:40 PM',
+        'code': 'OOPS',
+        'name': 'Object Oriented Programming Systems'
+      },
       {'num': '7', 'time': '03:30 PM', 'code': 'DS', 'name': 'Data Structures'},
     ],
     'Tuesday': [
-      {'num': '1', 'time': '08:45 AM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'FDS', 'name': 'Foundations of Data Science'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'DPCO', 'name': 'Digital Principles & Computer Organization'},
-      {'num': '4', 'time': '11:50 AM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
-      {'num': '5', 'time': '01:45 PM', 'code': 'OOPS', 'name': 'Object Oriented Programming Systems'},
+      {
+        'num': '1',
+        'time': '08:45 AM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'FDS',
+        'name': 'Foundations of Data Science'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'DPCO',
+        'name': 'Digital Principles & Computer Organization'
+      },
+      {
+        'num': '4',
+        'time': '11:50 AM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
+      {
+        'num': '5',
+        'time': '01:45 PM',
+        'code': 'OOPS',
+        'name': 'Object Oriented Programming Systems'
+      },
       {'num': '6', 'time': '02:40 PM', 'code': 'LIB', 'name': 'Library Hour'},
-      {'num': '7', 'time': '03:30 PM', 'code': 'DPCO', 'name': 'Digital Principles & Computer Organization'},
+      {
+        'num': '7',
+        'time': '03:30 PM',
+        'code': 'DPCO',
+        'name': 'Digital Principles & Computer Organization'
+      },
     ],
     'Wednesday': [
-      {'num': '1', 'time': '08:45 AM', 'code': 'OOPS', 'name': 'Object Oriented Programming Systems'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'DPCO', 'name': 'Digital Principles & Computer Organization'},
+      {
+        'num': '1',
+        'time': '08:45 AM',
+        'code': 'OOPS',
+        'name': 'Object Oriented Programming Systems'
+      },
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'DPCO',
+        'name': 'Digital Principles & Computer Organization'
+      },
       {'num': '4', 'time': '11:50 AM', 'code': 'DS', 'name': 'Data Structures'},
-      {'num': '5', 'time': '01:45 PM', 'code': 'ACE-I', 'name': 'Aptitude & Communication Enhancement I'},
-      {'num': '6', 'time': '02:40 PM', 'code': 'ACE-I', 'name': 'Aptitude & Communication Enhancement I'},
-      {'num': '7', 'time': '03:30 PM', 'code': 'ACE-I', 'name': 'Aptitude & Communication Enhancement I'},
+      {
+        'num': '5',
+        'time': '01:45 PM',
+        'code': 'ACE-I',
+        'name': 'Aptitude & Communication Enhancement I'
+      },
+      {
+        'num': '6',
+        'time': '02:40 PM',
+        'code': 'ACE-I',
+        'name': 'Aptitude & Communication Enhancement I'
+      },
+      {
+        'num': '7',
+        'time': '03:30 PM',
+        'code': 'ACE-I',
+        'name': 'Aptitude & Communication Enhancement I'
+      },
     ],
     'Thursday': [
-      {'num': '1', 'time': '08:45 AM', 'code': 'DPCO', 'name': 'Digital Principles & Computer Organization'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'IKS', 'name': 'Indian Knowledge System'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'DS LAB', 'name': 'Data Structures Laboratory'},
-      {'num': '4', 'time': '11:50 AM', 'code': 'DS LAB', 'name': 'Data Structures Laboratory'},
-      {'num': '5', 'time': '01:45 PM', 'code': 'IIC', 'name': 'Innovation & Incubation Cell'},
+      {
+        'num': '1',
+        'time': '08:45 AM',
+        'code': 'DPCO',
+        'name': 'Digital Principles & Computer Organization'
+      },
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'IKS',
+        'name': 'Indian Knowledge System'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'DS LAB',
+        'name': 'Data Structures Laboratory'
+      },
+      {
+        'num': '4',
+        'time': '11:50 AM',
+        'code': 'DS LAB',
+        'name': 'Data Structures Laboratory'
+      },
+      {
+        'num': '5',
+        'time': '01:45 PM',
+        'code': 'IIC',
+        'name': 'Innovation & Incubation Cell'
+      },
       {'num': '6', 'time': '02:40 PM', 'code': 'DS', 'name': 'Data Structures'},
-      {'num': '7', 'time': '03:30 PM', 'code': 'FDS', 'name': 'Foundations of Data Science'},
+      {
+        'num': '7',
+        'time': '03:30 PM',
+        'code': 'FDS',
+        'name': 'Foundations of Data Science'
+      },
     ],
     'Friday': [
       {'num': '1', 'time': '08:45 AM', 'code': 'DS', 'name': 'Data Structures'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'FDS', 'name': 'Foundations of Data Science'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'JAVA LAB', 'name': 'Java Programming Laboratory'},
-      {'num': '4', 'time': '11:50 AM', 'code': 'JAVA LAB', 'name': 'Java Programming Laboratory'},
-      {'num': '5', 'time': '01:45 PM', 'code': 'TWM', 'name': 'Tutor Ward Meeting'},
-      {'num': '6', 'time': '02:40 PM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
-      {'num': '7', 'time': '03:30 PM', 'code': 'OOPS', 'name': 'Object Oriented Programming Systems'},
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'FDS',
+        'name': 'Foundations of Data Science'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'JAVA LAB',
+        'name': 'Java Programming Laboratory'
+      },
+      {
+        'num': '4',
+        'time': '11:50 AM',
+        'code': 'JAVA LAB',
+        'name': 'Java Programming Laboratory'
+      },
+      {
+        'num': '5',
+        'time': '01:45 PM',
+        'code': 'TWM',
+        'name': 'Tutor Ward Meeting'
+      },
+      {
+        'num': '6',
+        'time': '02:40 PM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
+      {
+        'num': '7',
+        'time': '03:30 PM',
+        'code': 'OOPS',
+        'name': 'Object Oriented Programming Systems'
+      },
     ],
     'Saturday': [
-      {'num': '1', 'time': '08:45 AM', 'code': 'IKS', 'name': 'Indian Knowledge System'},
-      {'num': '2', 'time': '09:40 AM', 'code': 'OOPS', 'name': 'Object Oriented Programming Systems'},
-      {'num': '3', 'time': '10:55 AM', 'code': 'DMC', 'name': 'Discrete Mathematics for Computing'},
+      {
+        'num': '1',
+        'time': '08:45 AM',
+        'code': 'IKS',
+        'name': 'Indian Knowledge System'
+      },
+      {
+        'num': '2',
+        'time': '09:40 AM',
+        'code': 'OOPS',
+        'name': 'Object Oriented Programming Systems'
+      },
+      {
+        'num': '3',
+        'time': '10:55 AM',
+        'code': 'DMC',
+        'name': 'Discrete Mathematics for Computing'
+      },
       {'num': '4', 'time': '11:50 AM', 'code': 'DS', 'name': 'Data Structures'},
       {'num': '5', 'time': '01:45 PM', 'code': 'LIB', 'name': 'Library Hour'},
-      {'num': '6', 'time': '02:40 PM', 'code': 'ASSOC', 'name': 'Department Association Hour'},
-      {'num': '7', 'time': '03:30 PM', 'code': 'TWM', 'name': 'Tutor Ward Meeting'},
+      {
+        'num': '6',
+        'time': '02:40 PM',
+        'code': 'ASSOC',
+        'name': 'Department Association Hour'
+      },
+      {
+        'num': '7',
+        'time': '03:30 PM',
+        'code': 'TWM',
+        'name': 'Tutor Ward Meeting'
+      },
     ],
   };
 
@@ -274,7 +467,15 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
 
     // Determine target day of week
     String targetDay = 'Monday';
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday'
+    ];
     if (widget.selectedDate != null) {
       targetDay = days[widget.selectedDate!.weekday - 1];
     } else if (entry != null && entry.date.isNotEmpty) {
@@ -312,10 +513,12 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
     }).toList();
 
     // Default slots for this day
-    final defaultDaySlots = _defaultWeeklyCurriculum[targetDay] ?? _defaultWeeklyCurriculum['Monday']!;
+    final defaultDaySlots = _defaultWeeklyCurriculum[targetDay] ??
+        _defaultWeeklyCurriculum['Monday']!;
 
     // Helper to resolve slot details for a given period number
-    Map<String, String> getSlotInfo(int num, {String? existingCode, String? existingName}) {
+    Map<String, String> getSlotInfo(int num,
+        {String? existingCode, String? existingName}) {
       String code = existingCode ?? '';
       String name = existingName ?? '';
       String time = '';
@@ -326,10 +529,14 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
           if (time.isEmpty && t.startTime != null && t.startTime!.isNotEmpty) {
             time = t.startTime!;
           }
-          if (code.isEmpty && t.subjectCode != null && t.subjectCode!.isNotEmpty) {
+          if (code.isEmpty &&
+              t.subjectCode != null &&
+              t.subjectCode!.isNotEmpty) {
             code = t.subjectCode!;
           }
-          if (name.isEmpty && t.subjectName != null && t.subjectName!.isNotEmpty) {
+          if (name.isEmpty &&
+              t.subjectName != null &&
+              t.subjectName!.isNotEmpty) {
             name = t.subjectName!;
           }
         }
@@ -338,7 +545,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
       // 2. Check general timetable for timing if still empty
       if (time.isEmpty) {
         for (final t in timetable) {
-          if (t.periodNumber == num && t.startTime != null && t.startTime!.isNotEmpty) {
+          if (t.periodNumber == num &&
+              t.startTime != null &&
+              t.startTime!.isNotEmpty) {
             time = t.startTime!;
             break;
           }
@@ -361,7 +570,8 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
           name = _knownSubjectNames[code]!;
         } else {
           for (final s in subjects) {
-            if (s.subjectCode.toUpperCase() == code.toUpperCase() && s.subjectName.isNotEmpty) {
+            if (s.subjectCode.toUpperCase() == code.toUpperCase() &&
+                s.subjectName.isNotEmpty) {
               name = s.subjectName;
               break;
             }
@@ -377,66 +587,69 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
       return {'code': code, 'name': name, 'time': time};
     }
 
-    // 1. If entry has periods, construct from entry with timetable/curriculum
+    // Build map of actual attendance records by periodNumber to avoid duplicate/orphan periods
+    final Map<int, PeriodEntryModel> entryMap = {};
     if (entry != null && entry.periods.isNotEmpty) {
-      final List<DailySchedulePeriodItem> items = [];
-      for (int i = 0; i < entry.periods.length; i++) {
-        final p = entry.periods[i];
-        final num = p.periodNumber ?? (i + 1);
-        final slotInfo = getSlotInfo(num, existingCode: p.subjectCode, existingName: p.subjectName);
-
-        String statusStr = p.status.toUpperCase();
-        if (statusStr == 'P' || statusStr == 'PRESENT') {
-          statusStr = 'PRESENT';
-        } else if (statusStr == 'A' || statusStr == 'ABSENT') {
-          statusStr = 'ABSENT';
-        } else if (statusStr == 'OD') {
-          statusStr = 'OD';
-        } else {
-          statusStr = 'NO_RECORD';
+      for (final p in entry.periods) {
+        if (p.periodNumber != null && p.periodNumber! > 0) {
+          entryMap[p.periodNumber!] = p;
         }
-
-        items.add(DailySchedulePeriodItem(
-          number: num,
-          time: slotInfo['time']!,
-          code: slotInfo['code']!,
-          name: slotInfo['name']!,
-          status: statusStr,
-        ));
       }
-
-      // If less than 7 periods, pad up to 7 with day's true timetable slots
-      if (items.length < 7) {
-        final existingNums = items.map((e) => e.number).toSet();
-        for (int i = 1; i <= 7; i++) {
-          if (!existingNums.contains(i)) {
-            final slotInfo = getSlotInfo(i);
-            items.add(DailySchedulePeriodItem(
-              number: i,
-              time: slotInfo['time']!,
-              code: slotInfo['code']!,
-              name: slotInfo['name']!,
-              status: 'NO_RECORD',
-            ));
-          }
-        }
-        items.sort((a, b) => a.number.compareTo(b.number));
-      }
-
-      return items;
     }
 
-    // 2. Fallback to full 7 periods for the target day (Canonical NO_RECORD Pending)
-    return List.generate(7, (i) {
-      final slotInfo = getSlotInfo(i + 1);
-      return DailySchedulePeriodItem(
-        number: i + 1,
+    // Determine target scheduled period numbers for this day from timetable
+    final List<int> scheduledNumbers = [];
+    if (dayTimetable.isNotEmpty) {
+      for (final t in dayTimetable) {
+        if (t.periodNumber != null &&
+            t.periodNumber! > 0 &&
+            !scheduledNumbers.contains(t.periodNumber!)) {
+          scheduledNumbers.add(t.periodNumber!);
+        }
+      }
+      scheduledNumbers.sort();
+    }
+
+    // If day timetable has no records, fallback to default day slots (1..7)
+    if (scheduledNumbers.isEmpty) {
+      final int slotCount = defaultDaySlots.isNotEmpty ? defaultDaySlots.length : 7;
+      for (int i = 1; i <= slotCount; i++) {
+        scheduledNumbers.add(i);
+      }
+    }
+
+    final List<DailySchedulePeriodItem> items = [];
+    for (final num in scheduledNumbers) {
+      final p = entryMap[num];
+      final slotInfo = getSlotInfo(
+        num,
+        existingCode: p?.subjectCode,
+        existingName: p?.subjectName,
+      );
+
+      String statusStr = 'NO_RECORD';
+      if (p != null) {
+        final st = p.status.toUpperCase();
+        if (st == 'P' || st == 'PRESENT') {
+          statusStr = 'PRESENT';
+        } else if (st == 'A' || st == 'ABSENT') {
+          statusStr = 'ABSENT';
+        } else if (st == 'OD') {
+          statusStr = 'OD';
+        }
+      }
+
+      items.add(DailySchedulePeriodItem(
+        number: num,
         time: slotInfo['time']!,
         code: slotInfo['code']!,
         name: slotInfo['name']!,
-        status: 'NO_RECORD',
-      );
-    });
+        status: statusStr,
+      ));
+    }
+
+    items.sort((a, b) => a.number.compareTo(b.number));
+    return items;
   }
 
   String _formatHeaderDate() {
@@ -445,7 +658,20 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
       return widget.dateLabel!.replaceFirst('Today • ', '');
     }
     final dt = _resolveEffectiveDate();
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return '${weekdays[dt.weekday - 1]}, ${dt.day} ${months[dt.month - 1]}';
   }
@@ -462,7 +688,8 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
 
     // Counts
     final missedCount = periods.where((p) => p.status == 'ABSENT').length;
-    final attendedCount = periods.where((p) => p.status == 'PRESENT' || p.status == 'OD').length;
+    final attendedCount =
+        periods.where((p) => p.status == 'PRESENT' || p.status == 'OD').length;
     final recordedTotal = periods.where((p) => p.status != 'NO_RECORD').length;
     final double overallTodayPct = recordedTotal > 0
         ? ((attendedCount / recordedTotal) * 100.0).clamp(0.0, 100.0)
@@ -470,9 +697,15 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
 
     final effectiveDt = _resolveEffectiveDate();
     final now = DateTime.now();
-    final isToday = effectiveDt.year == now.year && effectiveDt.month == now.month && effectiveDt.day == now.day;
-    final isFuture = DateTime(effectiveDt.year, effectiveDt.month, effectiveDt.day).isAfter(DateTime(now.year, now.month, now.day));
-    final isPast = DateTime(effectiveDt.year, effectiveDt.month, effectiveDt.day).isBefore(DateTime(now.year, now.month, now.day));
+    final isToday = effectiveDt.year == now.year &&
+        effectiveDt.month == now.month &&
+        effectiveDt.day == now.day;
+    final isFuture =
+        DateTime(effectiveDt.year, effectiveDt.month, effectiveDt.day)
+            .isAfter(DateTime(now.year, now.month, now.day));
+    final isPast =
+        DateTime(effectiveDt.year, effectiveDt.month, effectiveDt.day)
+            .isBefore(DateTime(now.year, now.month, now.day));
 
     final dateText = _formatHeaderDate();
 
@@ -483,7 +716,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
         color: colors.isDark ? colors.surfaceElevated : const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: colors.isDark ? colors.glassBorderStrong : const Color(0xFFE2E8F0),
+          color: colors.isDark
+              ? colors.glassBorderStrong
+              : const Color(0xFFE2E8F0),
           width: 1.2,
         ),
         boxShadow: [
@@ -531,7 +766,8 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                 ] else if (attendedCount > 0) ...[
                   const TextSpan(text: 'You attended '),
                   TextSpan(
-                    text: '$attendedCount class${attendedCount > 1 ? 'es' : ''}',
+                    text:
+                        '$attendedCount class${attendedCount > 1 ? 'es' : ''}',
                     style: const TextStyle(
                       color: Color(0xFF0B7A55),
                       fontWeight: FontWeight.w900,
@@ -540,9 +776,13 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                   const TextSpan(text: ' today.'),
                 ] else ...[
                   TextSpan(
-                    text: isToday || widget.dateLabel == null || widget.dateLabel!.toLowerCase().contains('today')
+                    text: isToday ||
+                            widget.dateLabel == null ||
+                            widget.dateLabel!.toLowerCase().contains('today')
                         ? 'No attendance recorded today.'
-                        : (isFuture ? 'Upcoming schedule.' : 'No attendance recorded for this date.'),
+                        : (isFuture
+                            ? 'Upcoming schedule.'
+                            : 'No attendance recorded for this date.'),
                   ),
                 ],
               ],
@@ -554,7 +794,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
           Text(
             isFuture
                 ? 'Classes have not yet begun for this date.'
-                : ((isToday || (widget.dateLabel != null && widget.dateLabel!.toLowerCase().contains('today')))
+                : ((isToday ||
+                        (widget.dateLabel != null &&
+                            widget.dateLabel!.toLowerCase().contains('today')))
                     ? 'Schedule will update as classes proceed.'
                     : (isPast && recordedTotal == 0
                         ? 'No period attendance was logged by faculty.'
@@ -583,7 +825,8 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: colors.isDark ? colors.surfaceMuted : const Color(0xFFF1E9E3),
+              color:
+                  colors.isDark ? colors.surfaceMuted : const Color(0xFFF1E9E3),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -608,7 +851,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                 } else {
                   circleBg = Colors.transparent;
                   border = Border.all(
-                    color: colors.isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                    color: colors.isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1),
                     width: 1.5,
                   );
                   textColor = colors.textMuted;
@@ -632,7 +877,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                                       ? const Color(0xFF0B7A55)
                                       : (isOd
                                           ? const Color(0xFF3D4FB8)
-                                          : (colors.isDark ? colors.accentStrong : const Color(0xFFB87B4B)))),
+                                          : (colors.isDark
+                                              ? colors.accentStrong
+                                              : const Color(0xFFB87B4B)))),
                               width: 2.5,
                             )
                           : border,
@@ -645,7 +892,10 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                                             ? const Color(0xFF0B7A55)
                                             : (isOd
                                                 ? const Color(0xFF3D4FB8)
-                                                : (colors.isDark ? colors.accentStrong : const Color(0xFFB87B4B)))))
+                                                : (colors.isDark
+                                                    ? colors.accentStrong
+                                                    : const Color(
+                                                        0xFFB87B4B)))))
                                     .withValues(alpha: 0.35),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
@@ -692,7 +942,11 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                   ),
                 ),
                 Text(
-                  periods.length >= 7 ? (periods[6].time.contains('03:20') ? '04:10 PM' : '04:20 PM') : '04:20 PM',
+                  periods.length >= 7
+                      ? (periods[6].time.contains('03:20')
+                          ? '04:10 PM'
+                          : '04:20 PM')
+                      : '04:20 PM',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -783,7 +1037,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: colors.isDark ? colors.accentStrong : const Color(0xFFB87B4B),
+                      color: colors.isDark
+                          ? colors.accentStrong
+                          : const Color(0xFFB87B4B),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -810,7 +1066,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
               borderRadius: BorderRadius.circular(20),
               border: featuredPeriod.status == 'NO_RECORD'
                   ? Border.all(
-                      color: (colors.isDark ? colors.accentStrong : const Color(0xFFB87B4B))
+                      color: (colors.isDark
+                              ? colors.accentStrong
+                              : const Color(0xFFB87B4B))
                           .withValues(alpha: 0.35),
                       width: 1.2,
                     )
@@ -818,7 +1076,9 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
               boxShadow: [
                 BoxShadow(
                   color: (featuredPeriod.status == 'NO_RECORD'
-                          ? (colors.isDark ? colors.hero : const Color(0xFF2B1A13))
+                          ? (colors.isDark
+                              ? colors.hero
+                              : const Color(0xFF2B1A13))
                           : featuredPeriod.getStatusColor(colors))
                       .withValues(alpha: 0.35),
                   blurRadius: 10,
@@ -834,16 +1094,22 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      'Period ${featuredPeriod.number} • ${featuredPeriod.time}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    Expanded(
+                      child: Text(
+                        'Period ${featuredPeriod.number} • ${featuredPeriod.time}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4.5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 4.5),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
@@ -900,7 +1166,11 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
           // 9. Remaining Periods Grid (2 columns)
           Builder(
             builder: (context) {
-              final remaining = periods.asMap().entries.where((e) => e.key != _selectedPeriodIndex).toList();
+              final remaining = periods
+                  .asMap()
+                  .entries
+                  .where((e) => e.key != _selectedPeriodIndex)
+                  .toList();
 
               return LayoutBuilder(
                 builder: (context, constraints) {
@@ -917,10 +1187,12 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                         width: tileWidth,
                         child: GestureDetector(
                           onTap: () {
-                            setState(() => _selectedPeriodIndex = originalIndex);
+                            setState(
+                                () => _selectedPeriodIndex = originalIndex);
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
                             decoration: BoxDecoration(
                               color: p.getStatusBgColor(colors),
                               borderRadius: BorderRadius.circular(16),
@@ -930,7 +1202,8 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: colors.isDark ? 0.12 : 0.02),
+                                  color: Colors.black.withValues(
+                                      alpha: colors.isDark ? 0.12 : 0.02),
                                   blurRadius: 4,
                                   offset: const Offset(0, 1),
                                 ),
@@ -976,9 +1249,12 @@ class _DailyScheduleCardState extends State<DailyScheduleCard> {
                                 ],
                                 const SizedBox(height: 4),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: p.getStatusColor(colors).withValues(alpha: 0.12),
+                                    color: p
+                                        .getStatusColor(colors)
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(

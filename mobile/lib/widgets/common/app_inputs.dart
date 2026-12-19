@@ -191,7 +191,8 @@ class AppFilterChip extends StatelessWidget {
                 if (count != null) ...[
                   const SizedBox(width: AppSpacing.xs),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? colors.onPrimary.withValues(alpha: 0.2)
@@ -201,7 +202,9 @@ class AppFilterChip extends StatelessWidget {
                     child: Text(
                       count.toString(),
                       style: typography.caption.copyWith(
-                        color: isSelected ? colors.onPrimary : colors.textSecondary,
+                        color: isSelected
+                            ? colors.onPrimary
+                            : colors.textSecondary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

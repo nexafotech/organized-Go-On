@@ -239,3 +239,7 @@ body.dark-theme {
     .roster-actions { width: 100%; justify-content: space-between; }
     .btn-touch-att { flex: 1; }
 }
+
+select option { background: var(--bg-card); color: var(--text-primary); }
+.btn:disabled, input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

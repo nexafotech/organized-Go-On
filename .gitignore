@@ -13,11 +13,24 @@ firebase-credentials.json
 *service_account*.json
 *credentials*.json
 !app/assets/firebase/README.md
+GO_ON_MASTER_CREDENTIALS_*.csv
+GO_ON_MASTER_CREDENTIALS_*.xlsx
+secrets/
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+mobile/android/key.properties
 
 # ── Production Databases (contain real student records) ────
 *.db
 *.sqlite
 *.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db-shm
+*.db-wal
 # Allow placeholder keepfiles
 !/backups/.gitkeep
 !/backups/README.md
@@ -55,6 +68,7 @@ mobile/.dart_tool/
 mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
 mobile/android/.gradle/
+mobile/android/build/
 mobile/android/local.properties
 mobile/.packages
 ios/Pods/
@@ -113,3 +127,5 @@ android_phase7_6_screens/
 # ── College data zip archives ─────────────────────────────
 college_seed/*.zip
 ui-desine.zip
+tmp_db/
+tmp_audit/

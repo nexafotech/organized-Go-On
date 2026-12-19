@@ -4,6 +4,7 @@ OD is a first-class attendance status — not simply "present".
 Faculty can mark individual or bulk OD within their own active session only.
 """
 
+from datetime import datetime, timezone
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.user import User, UserRole, Faculty
-from app.models.attendance import AttendanceStatus, AttendanceRecord, RecognitionSource, ClassSession, SessionStatus
+from app.models.attendance import AttendanceStatus, AttendanceRecord, AttendanceAuditHistory, RecognitionSource, ReviewStatus, ClassSession, SessionStatus
 from app.models.audit import AuditLog
 from app.models.policy import AttendancePolicy
 from app.schemas.student_auth import ODMarkRequest, BulkODRequest
@@ -20,9 +21,15 @@ from app.engines.attendance_engine import (
     start_class_session,
     get_session_details_with_roster,
     record_manual_attendance,
-    complete_class_session
+    complete_class_session,
+    is_faculty_authorized_for_session
 )
 from app.engines.policy_engine import get_active_policy
+import logging
+from app.services.notification_service import NotificationService
+from app.services.sync_bus import sync_bus
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/faculty/sessions", tags=["Faculty Sessions"], dependencies=[Depends(require_faculty)])
 
@@ -43,17 +50,12 @@ def _validate_session_ownership(db: Session, session_id: int, faculty_id: int) -
     session = db.query(ClassSession).filter(ClassSession.id == session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    if session.faculty_id != faculty_id:
-        is_auth = (
-            session.timetable_entry
-            and session.timetable_entry.assignment
-            and session.timetable_entry.assignment.is_faculty_authorized(faculty_id)
+    is_auth, reject_reason = is_faculty_authorized_for_session(db, session, faculty_id)
+    if not is_auth:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=reject_reason or "You are not authorized to manage attendance for this timetable slot."
         )
-        if not is_auth:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not authorized to manage attendance for this timetable slot."
-            )
     if session.status != SessionStatus.ACTIVE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -67,7 +69,11 @@ def _validate_student_in_session(db: Session, session: ClassSession, student_id:
     from app.models.student import Student
     from app.models.academic import TimetableEntry, FacultyAssignment
 
-    student = db.query(Student).filter(Student.id == student_id, Student.is_active == True).first()
+    student = db.query(Student).filter(
+        Student.id == student_id,
+        Student.is_active == True,
+        Student.is_deleted == False,
+    ).first()
     if not student:
         raise HTTPException(status_code=404, detail=f"Student {student_id} not found or not active")
 
@@ -118,15 +124,34 @@ def faculty_get_active_session(
     if not current_user.faculty_profile:
         raise HTTPException(status_code=400, detail="Faculty profile not linked")
 
+    from app.engines.timetable_engine import get_ist_now
+    today_str = get_ist_now().strftime("%Y-%m-%d")
+
     faculty_id = current_user.faculty_profile.id
     active_session = db.query(ClassSession).filter(
         ClassSession.faculty_id == faculty_id,
-        ClassSession.status == SessionStatus.ACTIVE
+        ClassSession.status == SessionStatus.ACTIVE,
+        ClassSession.date == today_str,
     ).first()
 
     if not active_session:
         from app.models.academic import TimetableEntry, FacultyAssignment, assignment_authorized_faculty
+        from app.models.hod import FacultySubstitution, SubstitutionStatus
         from sqlalchemy import or_
+        sub_tt_ids = [
+            row[0] for row in db.query(FacultySubstitution.timetable_entry_id).filter(
+                FacultySubstitution.date == today_str,
+                FacultySubstitution.substitute_faculty_id == faculty_id,
+                FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+                FacultySubstitution.timetable_entry_id.isnot(None),
+            ).all()
+        ]
+        filters = [
+            FacultyAssignment.faculty_id == faculty_id,
+            assignment_authorized_faculty.c.faculty_id == faculty_id,
+        ]
+        if sub_tt_ids:
+            filters.append(ClassSession.timetable_entry_id.in_(sub_tt_ids))
         active_session = (
             db.query(ClassSession)
             .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
@@ -134,10 +159,8 @@ def faculty_get_active_session(
             .outerjoin(assignment_authorized_faculty, assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id)
             .filter(
                 ClassSession.status == SessionStatus.ACTIVE,
-                or_(
-                    FacultyAssignment.faculty_id == faculty_id,
-                    assignment_authorized_faculty.c.faculty_id == faculty_id
-                )
+                ClassSession.date == today_str,
+                or_(*filters)
             )
             .first()
         )
@@ -178,6 +201,12 @@ def faculty_mark_attendance(
 
     faculty_id = current_user.faculty_profile.id
 
+    if data.status not in [AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.OD]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid attendance status '{data.status}' for faculty marking. Allowed: PRESENT, ABSENT, OD."
+        )
+
     # For OD: check policy allows faculty to mark OD
     if data.status == AttendanceStatus.OD:
         policy = get_active_policy(db)
@@ -194,6 +223,22 @@ def faculty_mark_attendance(
             db, session_id=session_id, student_id=data.student_id,
             status_val=data.status, faculty_id=faculty_id
         )
+        sync_bus.publish(entity="attendance", action="FACULTY_MARK", entity_id=session_id)
+        try:
+            NotificationService.send_attendance_marking_notifications(
+                db=db,
+                session_id=session_id,
+                records_data=[{
+                    "student_id": record.student_id,
+                    "status": record.status.value if hasattr(record.status, "value") else str(record.status),
+                    "od_reason": getattr(record, "od_reason", None),
+                }],
+                faculty_id=faculty_id,
+                acting_user_id=current_user.id,
+            )
+        except Exception as exc:
+            logger.error(f"Failed to dispatch attendance notification for student {data.student_id}: {exc}", exc_info=True)
+
         return {
             "message": "Attendance marked successfully",
             "record_id": record.id,
@@ -212,12 +257,31 @@ def faculty_mark_attendance(
         AttendanceRecord.student_id == data.student_id
     ).first()
 
+    now_utc = datetime.now(timezone.utc)
     if existing:
+        old_status = existing.status.value if hasattr(existing.status, "value") else str(existing.status)
         existing.status = AttendanceStatus.OD
         existing.od_reason = data.od_reason
         existing.recognized_via = RecognitionSource.OD_OVERRIDE
-        existing.marked_by_user_id = current_user.id
+        existing.review_status = ReviewStatus.APPROVED
+        existing.last_modified_by_user_id = current_user.id
+        existing.updated_at = now_utc
+        if not existing.marked_by_user_id:
+            existing.marked_by_user_id = current_user.id
         record = existing
+        audit_hist = AttendanceAuditHistory(
+            session_id=session_id,
+            attendance_record_id=existing.id,
+            student_id=data.student_id,
+            action="STATUS_CHANGE",
+            old_status=old_status,
+            new_status="OD",
+            changed_by_user_id=current_user.id,
+            changed_by_role="FACULTY",
+            reason=data.od_reason,
+            timestamp=now_utc
+        )
+        db.add(audit_hist)
     else:
         record = AttendanceRecord(
             session_id=session_id,
@@ -225,14 +289,55 @@ def faculty_mark_attendance(
             status=AttendanceStatus.OD,
             od_reason=data.od_reason,
             recognized_via=RecognitionSource.OD_OVERRIDE,
+            review_status=ReviewStatus.APPROVED,
             marked_by_user_id=current_user.id,
+            last_modified_by_user_id=current_user.id,
+            marked_at=now_utc,
+            updated_at=now_utc
         )
         db.add(record)
+        db.flush()
+        audit_hist = AttendanceAuditHistory(
+            session_id=session_id,
+            attendance_record_id=record.id,
+            student_id=data.student_id,
+            action="INITIAL_SUBMISSION",
+            old_status=None,
+            new_status="OD",
+            changed_by_user_id=current_user.id,
+            changed_by_role="FACULTY",
+            reason=data.od_reason,
+            timestamp=now_utc
+        )
+        db.add(audit_hist)
+
+    if not session.submitted_by_faculty_id:
+        session.submitted_by_faculty_id = faculty_id
+    if not session.first_submitted_at:
+        session.first_submitted_at = now_utc
+    session.last_modified_by_user_id = current_user.id
+    session.last_modified_at = now_utc
 
     _add_audit(db, current_user.id, "MARK_OD",
                f"Faculty {faculty_id} marked OD for student {data.student_id} in session {session_id}")
     db.commit()
     db.refresh(record)
+    sync_bus.publish(entity="attendance", action="FACULTY_MARK_OD", entity_id=session_id)
+
+    try:
+        NotificationService.send_attendance_marking_notifications(
+            db=db,
+            session_id=session_id,
+            records_data=[{
+                "student_id": record.student_id,
+                "status": "OD",
+                "od_reason": data.od_reason,
+            }],
+            faculty_id=faculty_id,
+            acting_user_id=current_user.id,
+        )
+    except Exception as exc:
+        logger.error(f"Failed to dispatch OD attendance notification for student {data.student_id}: {exc}", exc_info=True)
 
     return {
         "message": "OD marked successfully",
@@ -291,12 +396,30 @@ def faculty_mark_od(
             AttendanceRecord.student_id == student_id
         ).first()
 
+        now_utc = datetime.now(timezone.utc)
         if existing:
+            old_status = existing.status.value if hasattr(existing.status, "value") else str(existing.status)
             existing.status = AttendanceStatus.OD
             existing.od_reason = data.od_reason
             existing.recognized_via = RecognitionSource.OD_OVERRIDE
-            existing.marked_by_user_id = current_user.id
+            existing.last_modified_by_user_id = current_user.id
+            existing.updated_at = now_utc
+            if not existing.marked_by_user_id:
+                existing.marked_by_user_id = current_user.id
             record = existing
+            audit_hist = AttendanceAuditHistory(
+                session_id=session_id,
+                attendance_record_id=existing.id,
+                student_id=student_id,
+                action="STATUS_CHANGE",
+                old_status=old_status,
+                new_status="OD",
+                changed_by_user_id=current_user.id,
+                changed_by_role="FACULTY",
+                reason=data.od_reason,
+                timestamp=now_utc
+            )
+            db.add(audit_hist)
         else:
             record = AttendanceRecord(
                 session_id=session_id,
@@ -305,8 +428,25 @@ def faculty_mark_od(
                 od_reason=data.od_reason,
                 recognized_via=RecognitionSource.OD_OVERRIDE,
                 marked_by_user_id=current_user.id,
+                last_modified_by_user_id=current_user.id,
+                marked_at=now_utc,
+                updated_at=now_utc
             )
             db.add(record)
+            db.flush()
+            audit_hist = AttendanceAuditHistory(
+                session_id=session_id,
+                attendance_record_id=record.id,
+                student_id=student_id,
+                action="INITIAL_SUBMISSION",
+                old_status=None,
+                new_status="OD",
+                changed_by_user_id=current_user.id,
+                changed_by_role="FACULTY",
+                reason=data.od_reason,
+                timestamp=now_utc
+            )
+            db.add(audit_hist)
 
         results.append({
             "student_id": student_id,
@@ -314,9 +454,32 @@ def faculty_mark_od(
             "od_reason": data.od_reason,
         })
 
+    if not session.submitted_by_faculty_id:
+        session.submitted_by_faculty_id = faculty_id
+    if not session.first_submitted_at:
+        session.first_submitted_at = datetime.now(timezone.utc)
+    session.last_modified_by_user_id = current_user.id
+    session.last_modified_at = datetime.now(timezone.utc)
+
     _add_audit(db, current_user.id, "MARK_BULK_OD",
                f"Faculty {faculty_id} marked OD for {len(data.student_ids)} students in session {session_id}. Reason: {data.od_reason}")
     db.commit()
+    sync_bus.publish(entity="attendance", action="FACULTY_BULK_OD", entity_id=session_id)
+
+    try:
+        NotificationService.send_attendance_marking_notifications(
+            db=db,
+            session_id=session_id,
+            records_data=[{
+                "student_id": r["student_id"],
+                "status": "OD",
+                "od_reason": data.od_reason,
+            } for r in results],
+            faculty_id=faculty_id,
+            acting_user_id=current_user.id,
+        )
+    except Exception as exc:
+        logger.error(f"Failed to dispatch bulk OD notifications for session {session_id}: {exc}", exc_info=True)
 
     return {
         "message": f"OD marked for {len(data.student_ids)} student(s)",
@@ -329,6 +492,7 @@ def faculty_mark_od(
 @router.post("/{session_id}/complete")
 def faculty_complete_session(
     session_id: int,
+    force_empty: bool = False,
     current_user: User = Depends(require_faculty),
     db: Session = Depends(get_db)
 ):
@@ -337,8 +501,12 @@ def faculty_complete_session(
         raise HTTPException(status_code=400, detail="Faculty profile not linked")
 
     session = complete_class_session(
-        db, session_id=session_id, faculty_id=current_user.faculty_profile.id
+        db,
+        session_id=session_id,
+        faculty_id=current_user.faculty_profile.id,
+        force_empty=force_empty,
     )
+    sync_bus.publish(entity="attendance", action="SESSION_COMPLETE", entity_id=session.id)
 
     return {
         "message": "Attendance session completed successfully",

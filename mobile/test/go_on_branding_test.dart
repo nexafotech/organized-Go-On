@@ -11,7 +11,8 @@ void main() {
       expect(GoOnBrand.logoSemanticLabel, 'Go-On logo');
     });
 
-    testWidgets('official logo asset is bundled and is a valid image', (tester) async {
+    testWidgets('official logo asset is bundled and is a valid image',
+        (tester) async {
       final data = await rootBundle.load(GoOnBrand.logoAsset);
       expect(data.lengthInBytes, greaterThan(1000));
       // PNG signature
@@ -20,7 +21,8 @@ void main() {
       expect(data.getUint8(3), 0x47);
     });
 
-    testWidgets('vertical lockup renders logo + Go-On, never wraps, at 2x text', (tester) async {
+    testWidgets('vertical lockup renders logo + Go-On, never wraps, at 2x text',
+        (tester) async {
       final semantics = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
@@ -30,7 +32,9 @@ void main() {
               data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
               child: const Scaffold(
                 body: Center(
-                  child: SizedBox(width: 160, child: GoOnLockup(logoSize: 104, fontSize: 30)),
+                  child: SizedBox(
+                      width: 160,
+                      child: GoOnLockup(logoSize: 104, fontSize: 30)),
                 ),
               ),
             ),
@@ -49,7 +53,8 @@ void main() {
       }
     });
 
-    testWidgets('logo keeps its square aspect ratio (never stretched)', (tester) async {
+    testWidgets('logo keeps its square aspect ratio (never stretched)',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -62,7 +67,9 @@ void main() {
       expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.contain);
     });
 
-    testWidgets('badge (cream surfaces) and horizontal lockup render without error', (tester) async {
+    testWidgets(
+        'badge (cream surfaces) and horizontal lockup render without error',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -70,7 +77,10 @@ void main() {
             body: Column(
               children: [
                 GoOnLogoBadge(size: 30),
-                GoOnLockup(axis: GoOnLockupAxis.horizontal, logoSize: 32, fontSize: 18),
+                GoOnLockup(
+                    axis: GoOnLockupAxis.horizontal,
+                    logoSize: 32,
+                    fontSize: 18),
               ],
             ),
           ),

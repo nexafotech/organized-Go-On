@@ -42,11 +42,6 @@ class DailyAttendanceSummaryMetrics extends StatelessWidget {
         color: colors.present,
       ),
       _DailySummaryMetricItem(
-        label: 'Half-Day Present',
-        value: '${summary.halfDayPresentCount}',
-        color: colors.present,
-      ),
-      _DailySummaryMetricItem(
         label: 'Full Day Absent',
         value: '${summary.fullDayAbsentCount}',
         color: colors.error,

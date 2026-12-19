@@ -46,7 +46,9 @@ void main() {
   }
 
   group('DailyAttendanceSummaryMetrics Layout Tests', () {
-    testWidgets('renders all 6 metrics on mobile without text collision or overflow', (tester) async {
+    testWidgets(
+        'renders all 6 metrics on mobile without text collision or overflow',
+        (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
           width: 300,
@@ -55,9 +57,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify all 6 labels are rendered
+      // Verify all 5 metrics are rendered cleanly without collision or overflow
       expect(find.text('Full Day Present'), findsOneWidget);
-      expect(find.text('Half-Day Present'), findsOneWidget);
+      expect(find.text('Half-Day Present'), findsNothing);
       expect(find.text('Full Day Absent'), findsOneWidget);
       expect(find.text('On Duty (OD)'), findsOneWidget);
       expect(find.text('Partial / Mixed'), findsOneWidget);
@@ -65,7 +67,6 @@ void main() {
 
       // Verify counts
       expect(find.text('48'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('1'), findsNWidgets(2)); // odCount=1, partialCount=1
       expect(find.text('0'), findsOneWidget);
@@ -81,7 +82,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('renders 3 columns (2 rows) on tablet/wide viewport (>= 460px)', (tester) async {
+    testWidgets('renders 3 columns (2 rows) on tablet/wide viewport (>= 460px)',
+        (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
           width: 500,
@@ -119,7 +121,8 @@ void main() {
   });
 
   group('DailyAttendanceLunchBreakCard Tests', () {
-    testWidgets('renders SizedBox.shrink without visible break text', (tester) async {
+    testWidgets('renders SizedBox.shrink without visible break text',
+        (tester) async {
       await tester.pumpWidget(
         buildTestableWidget(
           width: 320,
@@ -138,7 +141,9 @@ void main() {
   });
 
   group('Full Dialog Integration Test', () {
-    testWidgets('opens and displays dialog cleanly with no layout overflows on small screen', (tester) async {
+    testWidgets(
+        'opens and displays dialog cleanly with no layout overflows on small screen',
+        (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -159,14 +164,20 @@ void main() {
                         final typography = dialogCtx.typography;
                         return AlertDialog(
                           backgroundColor: colors.surface,
-                          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
-                          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                          contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                          insetPadding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 24),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: AppRadius.cardBorder),
+                          titlePadding:
+                              const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                          contentPadding:
+                              const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                          actionsPadding:
+                              const EdgeInsets.fromLTRB(20, 0, 20, 16),
                           title: Row(
                             children: [
-                              Icon(Icons.verified_rounded, color: colors.present, size: 26),
+                              Icon(Icons.verified_rounded,
+                                  color: colors.present, size: 26),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -181,7 +192,8 @@ void main() {
                           ),
                           content: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.75,
+                              maxHeight:
+                                  MediaQuery.sizeOf(dialogCtx).height * 0.75,
                             ),
                             child: SingleChildScrollView(
                               child: Column(
@@ -190,17 +202,21 @@ void main() {
                                 children: [
                                   Text(
                                     'Class: ${sampleSummary.className} | Date: ${sampleSummary.date}',
-                                    style: typography.caption.copyWith(color: colors.textMuted),
+                                    style: typography.caption
+                                        .copyWith(color: colors.textMuted),
                                   ),
                                   const SizedBox(height: AppSpacing.md),
                                   Container(
-                                    padding: const EdgeInsets.all(AppSpacing.sm),
+                                    padding:
+                                        const EdgeInsets.all(AppSpacing.sm),
                                     decoration: BoxDecoration(
                                       color: colors.surfaceMuted,
                                       borderRadius: AppRadius.mediumBorder,
-                                      border: Border.all(color: colors.glassBorder),
+                                      border:
+                                          Border.all(color: colors.glassBorder),
                                     ),
-                                    child: DailyAttendanceSummaryMetrics(summary: sampleSummary),
+                                    child: DailyAttendanceSummaryMetrics(
+                                        summary: sampleSummary),
                                   ),
                                 ],
                               ),
@@ -213,11 +229,15 @@ void main() {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: colors.primary,
                                   foregroundColor: colors.onPrimary,
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.pillBorder),
                                 ),
                                 onPressed: () => Navigator.pop(dialogCtx),
-                                child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
+                                child: const Text('OK',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.bold)),
                               ),
                             ),
                           ],

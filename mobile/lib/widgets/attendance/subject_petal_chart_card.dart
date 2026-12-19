@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -16,12 +17,320 @@ enum PeriodLiveState {
 
 /// Truthful attendance & schedule status for each period
 enum PeriodAttendanceStatus {
-  present,       // Attended (Recorded as Present or OD)
-  absent,        // Recorded as Absent
-  od,            // Recorded as On-Duty
-  inProgress,    // Live right now
-  upcoming,      // Not yet started
-  unrecorded,    // Period time passed, but attendance not yet submitted
+  present, // Attended (Recorded as Present or OD)
+  absent, // Recorded as Absent
+  od, // Recorded as On-Duty
+  inProgress, // Live right now
+  upcoming, // Not yet started
+  unrecorded, // Period time passed, but attendance not yet submitted
+}
+
+/// Centralized, authoritative resolver for subject short forms / abbreviations.
+/// Maps subject codes and full subject names to standardized short forms (e.g. FDS, DPCO, OOPS, DM, DS)
+/// with graceful, robust dynamic acronym generation for newly added subjects.
+class SubjectAbbreviationHelper {
+  // Known authoritative short forms mapped by normalized uppercase subject names.
+  static const Map<String, String> _nameToAbbreviation = {
+    // Core Curricular Subjects
+    'FOUNDATIONS OF DATA SCIENCE': 'FDS',
+    'DISCRETE MATHEMATICS FOR COMPUTING': 'DMC',
+    'DISCRETE MATHEMATICS': 'DMC',
+    'DISCRETE MATHS': 'DMC',
+    'DIGITAL PRINCIPLES & COMPUTER ORGANIZATION': 'DPCO',
+    'DIGITAL PRINCIPLES OF COMPUTER ORGANIZATION': 'DPCO',
+    'DIGITAL PRINCIPLES AND COMPUTER ORGANIZATION': 'DPCO',
+    'DIGITAL PRINCIPLES': 'DPCO',
+    'OBJECT ORIENTED PROGRAMMING SYSTEMS': 'OOPS',
+    'OBJECT ORIENTED PROGRAMMING': 'OOPS',
+    'OBJECT ORIENTED PROGRAMMING SYSTEM': 'OOPS',
+    'OBJECT ORIENTED': 'OOPS',
+    'DATA STRUCTURES': 'DS',
+    'DATA STRUCTURES AND ALGORITHMS': 'DSA',
+    'DATA STRUCTURES & ALGORITHMS': 'DSA',
+    'ADVANCED DATA STRUCTURES': 'ADS',
+    'DESIGN AND ANALYSIS OF ALGORITHMS': 'DAA',
+    'DESIGN & ANALYSIS OF ALGORITHMS': 'DAA',
+    'ANALYSIS AND DESIGN OF ALGORITHMS': 'DAA',
+    'ALGORITHMS': 'DAA',
+    'COMPUTER NETWORKS': 'CN',
+    'NETWORKS': 'CN',
+    'DATABASE MANAGEMENT SYSTEMS': 'DBMS',
+    'DATABASE MANAGEMENT SYSTEM': 'DBMS',
+    'FULL STACK WEB DEVELOPMENT': 'FSWD',
+    'WEB DEVELOPMENT': 'WEB DEV',
+    'ARTIFICIAL INTELLIGENCE & MACHINE LEARNING': 'AIML',
+    'ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING': 'AIML',
+    'ARTIFICIAL INTELLIGENCE & ML': 'AIML',
+    'ARTIFICIAL INTELLIGENCE AND ML': 'AIML',
+    'AI & ML': 'AIML',
+    'AI/ML': 'AIML',
+    'CLOUD COMPUTING': 'CC',
+    'CLOUD COMPUTING & DEVOPS': 'CC',
+    'CLOUD COMPUTING AND DEVOPS': 'CC',
+    'MOBILE APPLICATION DEVELOPMENT': 'MAD',
+    'MOBILE APP DEVELOPMENT': 'MAD',
+    'CYBER FORENSICS': 'CF',
+    'LINUX PROGRAMMING': 'LP',
+    'SECURE DATABASE MANAGEMENT SYSTEMS': 'SDBMS',
+    'SECURE DATABASE MANAGEMENT SYSTEM': 'SDBMS',
+    'ENGINEERING SECURE SOFTWARE SYSTEMS': 'ESSS',
+    'ENGINEERING SECURE SOFTWARE SYSTEM': 'ESSS',
+    'OPERATING SYSTEMS': 'OS',
+    'OPERATING SYSTEM': 'OS',
+    'SOFTWARE ENGINEERING': 'SE',
+    'COMPILER DESIGN': 'CD',
+    'COMPUTER ARCHITECTURE': 'CA',
+    'THEORY OF COMPUTATION': 'TOC',
+    'INTERNET OF THINGS': 'IOT',
+    'INFORMATION SECURITY': 'IS',
+    'MACHINE LEARNING': 'ML',
+    'DEEP LEARNING': 'DL',
+
+    // Value-Added, Aptitude & General
+    'APTITUDE & COMMUNICATION ENHANCEMENT I': 'ACE-I',
+    'APTITUDE & COMMUNICATION ENHANCEMENT - I': 'ACE-I',
+    'APTITUDE & COMMUNICATION ENHANCEMENT 1': 'ACE-I',
+    'APTITUDE & COMMUNICATION ENHANCEMENT': 'ACE-I',
+    'APTITUDE & SOFT SKILLS': 'ACE-I',
+    'APTITUDE AND COMMUNICATION ENHANCEMENT I': 'ACE-I',
+    'APTITUDE AND COMMUNICATION ENHANCEMENT': 'ACE-I',
+    'APTITUDE &': 'ACE-I',
+    'APTITUDE': 'APT',
+    'CAMPUS TO CORPORATE-I': 'CC-I',
+    'CAMPUS TO CORPORATE - I': 'CC-I',
+    'CAMPUS TO CORPORATE 1': 'CC-I',
+    'CAMPUS TO CORPORATE': 'CC-I',
+    'UNIVERSAL HUMAN VALUES': 'UHV',
+    'INDIAN KNOWLEDGE SYSTEM': 'IKS',
+    'INNOVATION & INCUBATION CELL': 'IIC',
+    'INNOVATION AND INCUBATION CELL': 'IIC',
+    'ENTREPRENEURSHIP AND INNOVATION': 'E&I',
+    'ENTREPRENEURSHIP & INNOVATION': 'E&I',
+    'TUTOR WARD MEETING': 'TWM',
+    'LIBRARY HOUR': 'LIB',
+    'LIBRARY': 'LIB',
+    'DEPARTMENT ASSOCIATION HOUR': 'ASSOC',
+    'DEPARTMENT ASSOCIATION': 'ASSOC',
+    'ASSOCIATION': 'ASSOC',
+
+    // Laboratories
+    'FOUNDATIONS OF DATA SCIENCE LABORATORY': 'FDS LAB',
+    'FOUNDATIONS OF DATA SCIENCE LAB': 'FDS LAB',
+    'DATA STRUCTURES LABORATORY': 'DS LAB',
+    'DATA STRUCTURES LAB': 'DS LAB',
+    'JAVA PROGRAMMING LABORATORY': 'JAVA LAB',
+    'JAVA PROGRAMMING LAB': 'JAVA LAB',
+    'JAVA LABORATORY': 'JAVA LAB',
+    'JAVA LAB': 'JAVA LAB',
+    'LINUX LABORATORY': 'LINUX LAB',
+    'LINUX LAB': 'LINUX LAB',
+    'SECURE DATABASE MANAGEMENT SYSTEMS LAB': 'SDBMS LAB',
+    'SECURE DATABASE MANAGEMENT SYSTEMS LABORATORY': 'SDBMS LAB',
+    'ENGINEERING SECURE SOFTWARE SYSTEMS LABORATORY': 'ESSS LAB',
+    'ENGINEERING SECURE SOFTWARE SYSTEMS LAB': 'ESSS LAB',
+    'CYBER FORENSICS LABORATORY': 'CF LAB',
+    'CYBER FORENSICS LAB': 'CF LAB',
+    'ALGORITHM LAB': 'ALGO LAB',
+    'ALGORITHMS LAB': 'ALGO LAB',
+    'ALGORITHMS LABORATORY': 'ALGO LAB',
+  };
+
+  // Known code aliases requiring canonical normalization (e.g. catalog numbers)
+  static const Map<String, String> _codeToAbbreviation = {
+    '19IT501': 'DAA',
+    '19IT502': 'CN',
+    '19IT503': 'DBMS',
+    '19IT504': 'FSWD',
+    '19IT505': 'AIML',
+    '19IT506': 'CC',
+    '19IT507': 'MAD',
+    'CS-101': 'DS',
+    'CS-102': 'DAA',
+    'DS301': 'FDS',
+    'MA302': 'DMC',
+    'CS303': 'OOPS',
+    'CS304': 'DSA',
+  };
+
+  /// Resolves the authoritative subject code / concise abbreviation for a subject.
+  static String resolve({String? code, String? name}) {
+    final cleanName = (name ?? '').trim();
+    final cleanCode = (code ?? '').trim().toUpperCase();
+
+    // 1. Direct code alias lookup (e.g. catalog codes)
+    if (cleanCode.isNotEmpty) {
+      final codeMatch = _codeToAbbreviation[cleanCode];
+      if (codeMatch != null) return codeMatch;
+    }
+
+    // 2. Re-use valid existing subject code if it is already an authoritative code / acronym
+    if (_isValidAcronymCode(cleanCode)) {
+      return cleanCode;
+    }
+
+    // 3. Direct name lookup in known authoritative mapping
+    if (cleanName.isNotEmpty) {
+      final normalizedName =
+          cleanName.toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+      final directMatch = _nameToAbbreviation[normalizedName];
+      if (directMatch != null) return directMatch;
+    }
+
+    // 4. Fuzzy / substring name match
+    if (cleanName.isNotEmpty) {
+      final fuzzy = _fuzzyNameMatch(cleanName);
+      if (fuzzy != null) return fuzzy;
+    }
+
+    // 5. Automatic dynamic acronym generator for arbitrary/newly added subjects
+    if (cleanName.isNotEmpty) {
+      final generated = _generateDynamicAcronym(cleanName);
+      if (generated.isNotEmpty) return generated;
+    }
+
+    // 6. Graceful non-empty fallbacks
+    if (cleanCode.isNotEmpty && !isPlaceholder(cleanCode)) {
+      return cleanCode;
+    }
+    if (cleanName.isNotEmpty) {
+      return cleanName.length <= 6
+          ? cleanName.toUpperCase()
+          : cleanName.substring(0, 4).toUpperCase();
+    }
+    return 'SUB';
+  }
+
+  static bool isPlaceholder(String code) {
+    if (code.isEmpty) return true;
+    if (RegExp(r'^P\d+$', caseSensitive: false).hasMatch(code)) return true;
+    if (RegExp(r'^(PERIOD|CLASS)\s*\d+$', caseSensitive: false).hasMatch(code))
+      return true;
+    return code == 'UNKNOWN' ||
+        code == 'N/A' ||
+        code == 'NULL' ||
+        code == 'NONE' ||
+        code == '--';
+  }
+
+  static bool _isValidAcronymCode(String code) {
+    if (code.isEmpty || code.length > 10) return false;
+    // Exclude period indicator fallbacks like 'P1', 'P2', 'PERIOD 1', 'CLASS 1'
+    if (isPlaceholder(code)) return false;
+
+    // Exclude catalog codes that have multi-digit numbers (e.g. 19IT501, CS301, CS-101, IT-502)
+    // while allowing Roman numerals like ACE-I, CC-I, and Roman digits (I, II, III, IV)
+    if (RegExp(r'\d{2,}').hasMatch(code)) return false;
+
+    // Must be uppercase letters/symbols (e.g. FDS, DMC, DPCO, OOPS, DS, ACE-I, E&I, FDS LAB)
+    return RegExp(r'^[A-Z0-9&]+([ -][A-Z0-9&]+)*$').hasMatch(code);
+  }
+
+  static String? _fuzzyNameMatch(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('foundations of data science')) return 'FDS';
+    if (lower.contains('discrete math')) return 'DMC';
+    if (lower.contains('digital principles')) return 'DPCO';
+    if (lower.contains('object oriented')) return 'OOPS';
+    if (lower.contains('data structures and algorithms') ||
+        lower.contains('data structures & algorithms')) return 'DSA';
+    if (lower.contains('data structures lab')) return 'DS LAB';
+    if (lower.contains('data structures')) return 'DS';
+    if (lower.contains('aptitude') ||
+        lower.contains('communication enhancement')) return 'ACE-I';
+    if (lower.contains('java') &&
+        (lower.contains('lab') || lower.contains('laboratory')))
+      return 'JAVA LAB';
+    if (lower.contains('artificial intelligence') || lower.contains('ai/ml'))
+      return 'AIML';
+    if (lower.contains('secure database') &&
+        (lower.contains('lab') || lower.contains('laboratory')))
+      return 'SDBMS LAB';
+    if (lower.contains('secure database')) return 'SDBMS';
+    if (lower.contains('engineering secure') &&
+        (lower.contains('lab') || lower.contains('laboratory')))
+      return 'ESSS LAB';
+    if (lower.contains('engineering secure')) return 'ESSS';
+    if (lower.contains('cloud computing') || lower.contains('devops'))
+      return 'CC';
+    if (lower.contains('linux') &&
+        (lower.contains('lab') || lower.contains('laboratory')))
+      return 'LINUX LAB';
+    if (lower.contains('linux')) return 'LP';
+    if (lower.contains('cyber forensics') &&
+        (lower.contains('lab') || lower.contains('laboratory')))
+      return 'CF LAB';
+    if (lower.contains('cyber forensics')) return 'CF';
+    if (lower.contains('campus to corporate')) return 'CC-I';
+    if (lower.contains('tutor ward')) return 'TWM';
+    if (lower.contains('universal human values')) return 'UHV';
+    if (lower.contains('indian knowledge')) return 'IKS';
+    if (lower.contains('innovation & incubation')) return 'IIC';
+    if (lower.contains('library')) return 'LIB';
+    if (lower.contains('association')) return 'ASSOC';
+    if (lower == 'algorithms' || lower.contains('analysis of algorithms'))
+      return 'DAA';
+    if (lower == 'computer networks' ||
+        lower == 'networks' ||
+        lower.startsWith('computer network')) return 'CN';
+    if (lower == 'database management systems' ||
+        lower == 'database management system' ||
+        lower == 'dbms') return 'DBMS';
+    if (lower == 'full stack web development' ||
+        lower == 'web dev' ||
+        lower == 'web development') return 'FSWD';
+    if (lower == 'mobile application development' ||
+        lower == 'mobile app development' ||
+        lower == 'mobile app') return 'MAD';
+    return null;
+  }
+
+  static String _generateDynamicAcronym(String name) {
+    var clean = name.trim();
+    bool isLab = false;
+    if (RegExp(r'\b(laboratory|lab)\b', caseSensitive: false).hasMatch(clean)) {
+      isLab = true;
+      clean = clean
+          .replaceAll(RegExp(r'\b(laboratory|lab)\b', caseSensitive: false), '')
+          .trim();
+    }
+
+    final stopWords = {
+      'of',
+      'and',
+      'for',
+      'in',
+      'to',
+      'the',
+      'a',
+      'an',
+      'on',
+      'with',
+      'by',
+      '&',
+      '-'
+    };
+    final words = clean
+        .split(RegExp(r'[\s\-_/]+'))
+        .where((w) => w.isNotEmpty && !stopWords.contains(w.toLowerCase()))
+        .toList();
+
+    if (words.isEmpty) {
+      return isLab
+          ? 'LAB'
+          : (name.length <= 4
+              ? name.toUpperCase()
+              : name.substring(0, 4).toUpperCase());
+    }
+
+    if (words.length == 1) {
+      final w = words.first.toUpperCase();
+      final base = w.length <= 5 ? w : w.substring(0, 4);
+      return isLab ? '$base LAB' : base;
+    }
+
+    final initials = words.map((w) => w[0].toUpperCase()).join();
+    return isLab ? '$initials LAB' : initials;
+  }
 }
 
 /// Class item bound with its timetable schedule and calculated chromatic fade
@@ -36,7 +345,7 @@ class SubjectClassItem {
   final int startMinutes;
   final int endMinutes;
   final double remainingFraction; // 1.0 (full) down to 0.0 (dark/completed)
-  final double elapsedProgress;   // 0.0 to 1.0
+  final double elapsedProgress; // 0.0 to 1.0
   final PeriodLiveState liveState;
   final PeriodAttendanceStatus attendanceStatus;
   final String? statusLabel;
@@ -58,25 +367,28 @@ class SubjectClassItem {
     this.statusLabel,
   });
 
-  String get displayName => subject.subjectName;
-  String get code => subject.subjectCode;
+  String get displayName => (subject.subjectName.trim().isNotEmpty &&
+          !subject.subjectName.trim().startsWith('Period '))
+      ? subject.subjectName.trim()
+      : (timetable?.subjectName ?? subject.subjectName);
 
-  String get shortName {
-    final name = subject.subjectName.trim();
-    if (name.toLowerCase().contains('algorithm')) return 'DAA';
-    if (name.toLowerCase().contains('network')) return 'Networks';
-    if (name.toLowerCase().contains('database') || name.toLowerCase().contains('dbms')) return 'DBMS';
-    if (name.toLowerCase().contains('web dev')) return 'Web Dev';
-    if (name.toLowerCase().contains('intelligence') || name.toLowerCase().contains('ai')) return 'AI & ML';
-    if (name.toLowerCase().contains('cloud') || name.toLowerCase().contains('devops')) return 'Cloud';
-    if (name.toLowerCase().contains('mobile')) return 'Mobile App';
+  /// Returns the authoritative subject code (e.g. OOPS, DMC, DPCO, DS, ACE-I)
+  String get displayCode => SubjectAbbreviationHelper.resolve(
+        code: (timetable?.subjectCode != null &&
+                timetable!.subjectCode!.trim().isNotEmpty &&
+                !SubjectAbbreviationHelper.isPlaceholder(
+                    timetable!.subjectCode!))
+            ? timetable!.subjectCode
+            : (subject.subjectCode.trim().isNotEmpty &&
+                    !SubjectAbbreviationHelper.isPlaceholder(
+                        subject.subjectCode))
+                ? subject.subjectCode
+                : null,
+        name: displayName,
+      );
 
-    final parts = name.split(' ');
-    if (parts.length >= 2 && parts[0].length <= 8) {
-      return '${parts[0]} ${parts[1]}';
-    }
-    return parts.first;
-  }
+  String get code => displayCode;
+  String get shortName => displayCode;
 
   String get periodLabel => timetable?.periodName ?? 'Class ${index + 1}';
 
@@ -143,7 +455,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   late Animation<double> _bloomAnimation;
 
   static const double minDayMinutes = 500.0; // 08:20 AM
-  static const double maxDayMinutes = 1040.0; // 05:20 PM (covers full 7-8 period day)
+  static const double maxDayMinutes =
+      1040.0; // 05:20 PM (covers full 7-8 period day)
 
   @override
   void initState() {
@@ -183,7 +496,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   }
 
   static int _parseTimeToMinutes(String? timeStr, int defaultH, int defaultM) {
-    if (timeStr == null || timeStr.trim().isEmpty) return defaultH * 60 + defaultM;
+    if (timeStr == null || timeStr.trim().isEmpty)
+      return defaultH * 60 + defaultM;
     try {
       final clean = timeStr.trim().toUpperCase();
       final isPm = clean.contains('PM');
@@ -203,7 +517,9 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   void _syncToCurrentTime() {
     final now = TimezoneUtils.nowIst();
     setState(() {
-      _currentDayMinutes = (now.hour * 60 + now.minute).toDouble().clamp(minDayMinutes, maxDayMinutes);
+      _currentDayMinutes = (now.hour * 60 + now.minute)
+          .toDouble()
+          .clamp(minDayMinutes, maxDayMinutes);
     });
   }
 
@@ -288,10 +604,15 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
     }
 
     final periodEntryMap = <int, PeriodEntryModel>{};
+    final periodSubjectEntryMap = <String, PeriodEntryModel>{};
     if (matchingDayEntry != null) {
       for (final p in matchingDayEntry.periods) {
         if (p.periodNumber != null) {
           periodEntryMap[p.periodNumber!] = p;
+          final sc = (p.subjectCode ?? '').trim().toUpperCase();
+          if (sc.isNotEmpty) {
+            periodSubjectEntryMap['${p.periodNumber!}:$sc'] = p;
+          }
         }
       }
     }
@@ -318,7 +639,9 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
       matched ??= SubjectAttendanceModel(
         subjectId: tt.periodNumber ?? (i + 1),
         subjectCode: tt.subjectCode ?? 'P${tt.periodNumber ?? (i + 1)}',
-        subjectName: tt.subjectName ?? tt.periodName ?? 'Period ${tt.periodNumber ?? (i + 1)}',
+        subjectName: tt.subjectName ??
+            tt.periodName ??
+            'Period ${tt.periodNumber ?? (i + 1)}',
         total: 0,
         present: 0,
         absent: 0,
@@ -329,12 +652,25 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
       final double t = total > 1 ? (i / (total - 1)) : 0.0;
       final petalColor = _interpolateTimeColor(t);
 
-      final def = i < defaultTimes.length ? defaultTimes[i] : (start: 525 + i * 55, end: 580 + i * 55);
-      final int startM = _parseTimeToMinutes(tt.startTime, def.start ~/ 60, def.start % 60);
-      final int endM = _parseTimeToMinutes(tt.endTime, def.end ~/ 60, def.end % 60);
+      final def = i < defaultTimes.length
+          ? defaultTimes[i]
+          : (start: 525 + i * 55, end: 580 + i * 55);
+      final int startM =
+          _parseTimeToMinutes(tt.startTime, def.start ~/ 60, def.start % 60);
+      final int endM =
+          _parseTimeToMinutes(tt.endTime, def.end ~/ 60, def.end % 60);
 
       final periodNum = tt.periodNumber ?? (i + 1);
-      final periodEntry = periodEntryMap[periodNum];
+      final ttCode = (tt.subjectCode ?? '').trim().toUpperCase();
+      final PeriodEntryModel? periodEntry = ttCode.isNotEmpty
+          ? (periodSubjectEntryMap['$periodNum:$ttCode'] ??
+              (() {
+                final fallback = periodEntryMap[periodNum];
+                final fbCode =
+                    (fallback?.subjectCode ?? '').trim().toUpperCase();
+                return (fbCode.isEmpty || fbCode == ttCode) ? fallback : null;
+              })())
+          : periodEntryMap[periodNum];
 
       PeriodAttendanceStatus attendanceStatus;
       PeriodLiveState liveState;
@@ -342,7 +678,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
       double elapsed = 0.0;
       String? statusLabel;
 
-      final rawStatus = periodEntry?.status.trim().toUpperCase() ?? 'NOT_ENTERED';
+      final rawStatus =
+          periodEntry?.status.trim().toUpperCase() ?? 'NOT_ENTERED';
       final hasRealPresent = rawStatus == 'PRESENT' || rawStatus == 'P';
       final hasRealAbsent = rawStatus == 'ABSENT' || rawStatus == 'A';
       final hasRealOd = rawStatus == 'OD';
@@ -385,7 +722,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
             // Currently active / in progress
             attendanceStatus = PeriodAttendanceStatus.inProgress;
             liveState = PeriodLiveState.inProgress;
-            elapsed = ((_currentDayMinutes - startM) / (endM - startM)).clamp(0.0, 1.0);
+            elapsed = ((_currentDayMinutes - startM) / (endM - startM))
+                .clamp(0.0, 1.0);
             remaining = (1.0 - elapsed).clamp(0.0, 1.0);
             statusLabel = 'Live';
           }
@@ -439,11 +777,14 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
       return _buildNoClassesCard(context);
     }
 
-    final selectedItem = (_selectedIndex != null && _selectedIndex! < items.length)
-        ? items[_selectedIndex!]
-        : items.first;
+    final selectedItem =
+        (_selectedIndex != null && _selectedIndex! < items.length)
+            ? items[_selectedIndex!]
+            : items.first;
 
-    final double overallAvg = items.map((e) => e.subject.percentage).reduce((a, b) => a + b) / items.length;
+    final double overallAvg =
+        items.map((e) => e.subject.percentage).reduce((a, b) => a + b) /
+            items.length;
 
     return Container(
       decoration: BoxDecoration(
@@ -509,20 +850,20 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 20.0),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 18.0, vertical: 20.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildHeader(items),
-
                       const SizedBox(height: 16),
-
                       AnimatedCrossFade(
                         duration: const Duration(milliseconds: 320),
                         crossFadeState: _showListView
                             ? CrossFadeState.showSecond
                             : CrossFadeState.showFirst,
-                        firstChild: _buildPetalGraphSection(items, selectedItem, overallAvg),
+                        firstChild: _buildPetalGraphSection(
+                            items, selectedItem, overallAvg),
                         secondChild: _buildListViewSection(items),
                       ),
                     ],
@@ -574,41 +915,40 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Header Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          "Today's Schedule",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                            color: colors.textPrimary,
-                          ),
+                    Text(
+                      "Today's Schedule",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colors.textMuted.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colors.textMuted.withValues(alpha: 0.4),
+                          width: 0.8,
                         ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colors.textMuted.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: colors.textMuted.withValues(alpha: 0.4),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Text(
-                            isSunday ? 'Sunday Holiday' : 'No Classes',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textSecondary,
-                            ),
-                          ),
+                      ),
+                      child: Text(
+                        isSunday ? 'Sunday Holiday' : 'No Classes',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textSecondary,
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -635,7 +975,9 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                       ],
                     ),
                     child: Icon(
-                      isSunday ? Icons.hotel_class_rounded : Icons.event_busy_rounded,
+                      isSunday
+                          ? Icons.hotel_class_rounded
+                          : Icons.event_busy_rounded,
                       size: 34,
                       color: colors.textSecondary,
                     ),
@@ -670,20 +1012,25 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                 const SizedBox(height: 20),
 
                 // Informative Status Chips
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: colors.glassSurfaceSubtle,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colors.glassBorder, width: 0.8),
+                        border:
+                            Border.all(color: colors.glassBorder, width: 0.8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.event_busy_outlined, size: 14, color: colors.textMuted),
+                          Icon(Icons.event_busy_outlined,
+                              size: 14, color: colors.textMuted),
                           const SizedBox(width: 6),
                           Text(
                             '0 Scheduled Periods',
@@ -696,18 +1043,20 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: colors.glassSurfaceSubtle,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colors.glassBorder, width: 0.8),
+                        border:
+                            Border.all(color: colors.glassBorder, width: 0.8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.weekend_outlined, size: 14, color: colors.textMuted),
+                          Icon(Icons.weekend_outlined,
+                              size: 14, color: colors.textMuted),
                           const SizedBox(width: 6),
                           Text(
                             isSunday ? 'Weekend Rest Day' : 'Academic Recess',
@@ -733,26 +1082,34 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   /// Header with Title, Live Status Subtitle, and View Toggle
   Widget _buildHeader(List<SubjectClassItem> items) {
     final colors = context.colors;
-    final recordedItems = items.where((e) =>
-        e.attendanceStatus == PeriodAttendanceStatus.present ||
-        e.attendanceStatus == PeriodAttendanceStatus.absent ||
-        e.attendanceStatus == PeriodAttendanceStatus.od
-    ).toList();
+    final recordedItems = items
+        .where((e) =>
+            e.attendanceStatus == PeriodAttendanceStatus.present ||
+            e.attendanceStatus == PeriodAttendanceStatus.absent ||
+            e.attendanceStatus == PeriodAttendanceStatus.od)
+        .toList();
     final recordedCount = recordedItems.length;
-    final attendedCount = items.where((e) =>
-        e.attendanceStatus == PeriodAttendanceStatus.present ||
-        e.attendanceStatus == PeriodAttendanceStatus.od
-    ).length;
-    final inProgressItem = items.where((e) => e.attendanceStatus == PeriodAttendanceStatus.inProgress).firstOrNull;
+    final attendedCount = items
+        .where((e) =>
+            e.attendanceStatus == PeriodAttendanceStatus.present ||
+            e.attendanceStatus == PeriodAttendanceStatus.od)
+        .length;
+    final inProgressItem = items
+        .where((e) => e.attendanceStatus == PeriodAttendanceStatus.inProgress)
+        .firstOrNull;
 
     String statusText;
     if (recordedCount == items.length) {
-      statusText = 'All ${items.length} classes recorded today ($attendedCount attended)';
+      statusText =
+          'All ${items.length} classes recorded today ($attendedCount attended)';
     } else if (recordedCount > 0) {
-      statusText = '$recordedCount of ${items.length} classes recorded ($attendedCount attended)';
+      statusText =
+          '$recordedCount of ${items.length} classes recorded ($attendedCount attended)';
     } else if (inProgressItem != null) {
-      statusText = '${inProgressItem.periodLabel} in progress • Awaiting attendance submission';
-    } else if (items.any((e) => e.attendanceStatus == PeriodAttendanceStatus.unrecorded)) {
+      statusText =
+          '${inProgressItem.periodLabel} in progress • Awaiting attendance submission';
+    } else if (items
+        .any((e) => e.attendanceStatus == PeriodAttendanceStatus.unrecorded)) {
       statusText = 'Periods concluded • Awaiting faculty attendance submission';
     } else {
       statusText = "Today's schedule ready • 0 of ${items.length} recorded";
@@ -780,7 +1137,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: recordedCount > 0
                           ? colors.present.withValues(alpha: 0.15)
@@ -806,21 +1164,21 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                   ),
                 ],
               ),
-            const SizedBox(height: 3),
-            Text(
-              statusText,
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.textSecondary,
+              const SizedBox(height: 3),
+              Text(
+                statusText,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-      const SizedBox(width: 8),
+        const SizedBox(width: 8),
 
-      // Apple Segmented Switch: Chart vs List
-      Container(
+        // Apple Segmented Switch: Chart vs List
+        Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: colors.glassSurfaceSubtle,
@@ -877,9 +1235,7 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected
-              ? colors.primary
-              : Colors.transparent,
+          color: isSelected ? colors.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
           boxShadow: isSelected ? AppGlass.shadow : null,
         ),
@@ -920,7 +1276,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
         Center(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final chartSize = math.min(constraints.maxWidth, 320.0).clamp(200.0, 320.0);
+              final chartSize =
+                  math.min(constraints.maxWidth, 320.0).clamp(200.0, 320.0);
               return AnimatedBuilder(
                 animation: _bloomAnimation,
                 builder: (context, _) {
@@ -928,7 +1285,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                     width: chartSize,
                     height: chartSize,
                     child: GestureDetector(
-                      onTapUp: (details) => _handleChartTap(details.localPosition, items, chartSize),
+                      onTapUp: (details) => _handleChartTap(
+                          details.localPosition, items, chartSize),
                       child: CustomPaint(
                         size: Size(chartSize, chartSize),
                         painter: _NightingalePetalPainter(
@@ -961,7 +1319,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   }
 
   /// Tap Handler converting polar coordinates to clicked petal index
-  void _handleChartTap(Offset localPos, List<SubjectClassItem> items, double size) {
+  void _handleChartTap(
+      Offset localPos, List<SubjectClassItem> items, double size) {
     final center = Offset(size / 2, size / 2);
     final dx = localPos.dx - center.dx;
     final dy = localPos.dy - center.dy;
@@ -1055,7 +1414,6 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                   ],
                 ),
                 const SizedBox(height: 10),
-
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -1085,7 +1443,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                           stateTextColor = colors.od;
                           break;
                         case PeriodAttendanceStatus.inProgress:
-                          stateLabel = '${(item.remainingFraction * 100).toInt()}% left';
+                          stateLabel =
+                              '${(item.remainingFraction * 100).toInt()}% left';
                           gemColor = colors.present;
                           stateTextColor = colors.present;
                           break;
@@ -1108,21 +1467,26 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? colors.primary.withValues(alpha: 0.12)
-                                : (item.attendanceStatus == PeriodAttendanceStatus.unrecorded
+                                : (item.attendanceStatus ==
+                                        PeriodAttendanceStatus.unrecorded
                                     ? colors.surfaceMuted
                                     : colors.glassSurface),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isSelected
                                   ? colors.primary
-                                  : (item.attendanceStatus == PeriodAttendanceStatus.inProgress
+                                  : (item.attendanceStatus ==
+                                          PeriodAttendanceStatus.inProgress
                                       ? colors.present
-                                      : (item.attendanceStatus == PeriodAttendanceStatus.present
-                                          ? colors.present.withValues(alpha: 0.5)
+                                      : (item.attendanceStatus ==
+                                              PeriodAttendanceStatus.present
+                                          ? colors.present
+                                              .withValues(alpha: 0.5)
                                           : colors.glassBorder)),
                               width: isSelected ? 1.5 : 0.8,
                             ),
@@ -1138,12 +1502,14 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                                   shape: BoxShape.circle,
                                   color: gemColor,
                                   border: Border.all(
-                                    color: const Color(0xFF383542).withValues(alpha: 0.35),
+                                    color: const Color(0xFF383542)
+                                        .withValues(alpha: 0.35),
                                     width: 1.0,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF2B1A13).withValues(alpha: 0.15),
+                                      color: const Color(0xFF2B1A13)
+                                          .withValues(alpha: 0.15),
                                       blurRadius: 3,
                                       offset: const Offset(0, 1),
                                     ),
@@ -1174,7 +1540,9 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                                       fontWeight: FontWeight.w700,
                                       color: isSelected
                                           ? colors.primary
-                                          : (item.attendanceStatus == PeriodAttendanceStatus.unrecorded
+                                          : (item.attendanceStatus ==
+                                                  PeriodAttendanceStatus
+                                                      .unrecorded
                                               ? colors.textMuted
                                               : colors.textPrimary),
                                     ),
@@ -1183,8 +1551,12 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                                     stateLabel,
                                     style: TextStyle(
                                       fontSize: 9.5,
-                                      fontWeight: (item.attendanceStatus == PeriodAttendanceStatus.inProgress ||
-                                              item.attendanceStatus == PeriodAttendanceStatus.present)
+                                      fontWeight: (item.attendanceStatus ==
+                                                  PeriodAttendanceStatus
+                                                      .inProgress ||
+                                              item.attendanceStatus ==
+                                                  PeriodAttendanceStatus
+                                                      .present)
                                           ? FontWeight.w700
                                           : FontWeight.w500,
                                       color: stateTextColor,
@@ -1211,7 +1583,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
   Widget _buildSelectedSubjectCard(SubjectClassItem item) {
     final colors = context.colors;
     final hasSubjectHistory = item.subject.total > 0;
-    final isSafe = hasSubjectHistory && item.subject.percentage >= widget.minimumRequired;
+    final isSafe =
+        hasSubjectHistory && item.subject.percentage >= widget.minimumRequired;
     final statusColor = hasSubjectHistory
         ? (isSafe ? colors.present : colors.absent)
         : colors.textMuted;
@@ -1276,7 +1649,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                   runSpacing: 6,
                   children: [
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 150),
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width - 150),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1290,7 +1664,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                                 radius: 0.8,
                                 colors: [Colors.white, item.petalColor],
                               ),
-                              border: Border.all(color: Colors.white, width: 1.2),
+                              border:
+                                  Border.all(color: Colors.white, width: 1.2),
                             ),
                           ),
                           const SizedBox(width: 7),
@@ -1313,11 +1688,14 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
 
                     // Live Status Pill
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
                         color: liveBadgeColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: liveBadgeColor.withValues(alpha: 0.65), width: 0.9),
+                        border: Border.all(
+                            color: liveBadgeColor.withValues(alpha: 0.65),
+                            width: 0.9),
                       ),
                       child: Text(
                         liveStatusText,
@@ -1330,9 +1708,7 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 10),
-
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1351,25 +1727,28 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Code: ${item.code}',
+                            'Subject Code: ${item.code} (Teaching Periods)',
                             style: TextStyle(
                               fontSize: 12,
+                              fontWeight: FontWeight.w500,
                               color: colors.textSecondary,
                             ),
                           ),
                         ],
                       ),
                     ),
-
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: statusColor, width: 1.2),
                       ),
                       child: Text(
-                        hasSubjectHistory ? '${item.subject.percentage.toStringAsFixed(1)}%' : '--',
+                        hasSubjectHistory
+                            ? '${item.subject.percentage.toStringAsFixed(1)}%'
+                            : '--',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -1379,9 +1758,7 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 14),
-
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: Stack(
@@ -1391,7 +1768,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                         color: colors.border.withValues(alpha: 0.45),
                       ),
                       FractionallySizedBox(
-                        widthFactor: (item.subject.percentage / 100.0).clamp(0.0, 1.0),
+                        widthFactor:
+                            (item.subject.percentage / 100.0).clamp(0.0, 1.0),
                         child: Container(
                           height: 6,
                           decoration: BoxDecoration(
@@ -1407,16 +1785,18 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildStatChip('Total', '${item.subject.total}', colors: colors),
-                    _buildStatChip('Present', '${item.subject.present}', color: colors.present, colors: colors),
-                    _buildStatChip('Absent', '${item.subject.absent}', color: colors.absent, colors: colors),
-                    _buildStatChip('On-Duty', '${item.subject.od}', color: colors.od, colors: colors),
+                    _buildStatChip('Total', '${item.subject.total}',
+                        colors: colors),
+                    _buildStatChip('Present', '${item.subject.present}',
+                        color: colors.present, colors: colors),
+                    _buildStatChip('Absent', '${item.subject.absent}',
+                        color: colors.absent, colors: colors),
+                    _buildStatChip('On-Duty', '${item.subject.od}',
+                        color: colors.od, colors: colors),
                   ],
                 ),
               ],
@@ -1427,7 +1807,8 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
     );
   }
 
-  Widget _buildStatChip(String label, String value, {Color? color, required AppColors colors}) {
+  Widget _buildStatChip(String label, String value,
+      {Color? color, required AppColors colors}) {
     return Expanded(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 2.5),
@@ -1480,10 +1861,12 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
             ),
           ),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             leading: Builder(
               builder: (context) {
-                final badgeColor = (item.attendanceStatus == PeriodAttendanceStatus.present
+                final badgeColor = (item.attendanceStatus ==
+                        PeriodAttendanceStatus.present
                     ? colors.present
                     : (item.attendanceStatus == PeriodAttendanceStatus.absent
                         ? colors.absent
@@ -1546,12 +1929,15 @@ class _SubjectPetalChartCardState extends State<SubjectPetalChartCard>
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: (item.attendanceStatus == PeriodAttendanceStatus.present
-                    ? colors.present
-                    : (item.attendanceStatus == PeriodAttendanceStatus.absent
-                        ? colors.absent
-                        : (item.attendanceStatus == PeriodAttendanceStatus.od
-                            ? colors.od
-                            : colors.textMuted))).withValues(alpha: 0.12),
+                        ? colors.present
+                        : (item.attendanceStatus ==
+                                PeriodAttendanceStatus.absent
+                            ? colors.absent
+                            : (item.attendanceStatus ==
+                                    PeriodAttendanceStatus.od
+                                ? colors.od
+                                : colors.textMuted)))
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: item.attendanceStatus == PeriodAttendanceStatus.present
@@ -1614,7 +2000,8 @@ class _NightingalePetalPainter extends CustomPainter {
     final double cornerRadius = count >= 7 ? 6.5 : 8.5;
 
     final double sliceAngle = (2 * math.pi) / count;
-    final double gapAngle = (count >= 7 ? 0.042 : 0.055).clamp(0.02, sliceAngle * 0.12);
+    final double gapAngle =
+        (count >= 7 ? 0.042 : 0.055).clamp(0.02, sliceAngle * 0.12);
     final double effectiveSweep = sliceAngle - gapAngle;
 
     // Outer ambient ring glow
@@ -1639,7 +2026,8 @@ class _NightingalePetalPainter extends CustomPainter {
       // When class starts: remainingFraction == 1.0 (full petal).
       // During class: remainingFraction decreases towards 0.0.
       // When class finishes: remainingFraction == 0.0 (fully drained down to hub, completely dark).
-      final double rOuterActive = rInner + (curOuterMax - rInner) * item.remainingFraction * bloomProgress;
+      final double rOuterActive = rInner +
+          (curOuterMax - rInner) * item.remainingFraction * bloomProgress;
 
       final radialDir = Offset(math.cos(aMid), math.sin(aMid));
       final pStart = center + radialDir * rInner;
@@ -1666,7 +2054,8 @@ class _NightingalePetalPainter extends CustomPainter {
       switch (item.attendanceStatus) {
         case PeriodAttendanceStatus.present:
           baseColorTop = const Color(0xFF166534); // Rich vibrant emerald
-          baseColorBottom = const Color(0xFF0D3820); // Deep midnight forest jade
+          baseColorBottom =
+              const Color(0xFF0D3820); // Deep midnight forest jade
           borderColor = const Color(0xFF34D399).withValues(alpha: 0.65);
           glowColor = const Color(0xFF10B981);
           break;
@@ -1715,7 +2104,8 @@ class _NightingalePetalPainter extends CustomPainter {
         ..shader = backGradient;
 
       if (isSelected) {
-        canvas.drawShadow(backPath, glowColor.withValues(alpha: 0.85), 14, true);
+        canvas.drawShadow(
+            backPath, glowColor.withValues(alpha: 0.85), 14, true);
       } else if (item.attendanceStatus == PeriodAttendanceStatus.present ||
           item.attendanceStatus == PeriodAttendanceStatus.absent ||
           item.attendanceStatus == PeriodAttendanceStatus.od) {
@@ -1750,7 +2140,7 @@ class _NightingalePetalPainter extends CustomPainter {
       // -------------------------------------------------------------
       if (item.remainingFraction > 0.015 &&
           (item.attendanceStatus == PeriodAttendanceStatus.upcoming ||
-           item.attendanceStatus == PeriodAttendanceStatus.inProgress)) {
+              item.attendanceStatus == PeriodAttendanceStatus.inProgress)) {
         final activePath = _buildRoundedPetalPath(
           center: center,
           rInner: rInner,
@@ -1779,21 +2169,24 @@ class _NightingalePetalPainter extends CustomPainter {
           ..shader = activeGradient;
 
         if (isSelected) {
-          canvas.drawShadow(activePath, activePetalColor.withValues(alpha: 0.80), 12, true);
+          canvas.drawShadow(
+              activePath, activePetalColor.withValues(alpha: 0.80), 12, true);
         } else if (item.liveState == PeriodLiveState.inProgress) {
-          canvas.drawShadow(activePath, const Color(0xFF10B981).withValues(alpha: 0.45), 8, true);
+          canvas.drawShadow(activePath,
+              const Color(0xFF10B981).withValues(alpha: 0.45), 8, true);
         } else {
-          canvas.drawShadow(activePath, activePetalColor.withValues(alpha: 0.35), 6, true);
+          canvas.drawShadow(
+              activePath, activePetalColor.withValues(alpha: 0.35), 6, true);
         }
 
         canvas.drawPath(activePath, activePaint);
 
-        // Liquid Convex Specular Glare (Light Reflection on Outer Arc)
+        // Liquid Convex Specular Glare (Subtle Light Reflection on Outer Arc)
         final glareGradient = ui.Gradient.linear(
           pEnd,
           center + radialDir * (rInner + (rOuterActive - rInner) * 0.45),
           [
-            Colors.white.withValues(alpha: 0.60),
+            Colors.white.withValues(alpha: 0.14),
             Colors.white.withValues(alpha: 0.0),
           ],
         );
@@ -1805,7 +2198,9 @@ class _NightingalePetalPainter extends CustomPainter {
         // Active petal specular border
         final activeStroke = Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isSelected ? 1.8 : (item.liveState == PeriodLiveState.inProgress ? 1.4 : 1.0)
+          ..strokeWidth = isSelected
+              ? 1.8
+              : (item.liveState == PeriodLiveState.inProgress ? 1.4 : 1.0)
           ..color = isSelected
               ? Colors.white.withValues(alpha: 0.98)
               : (item.liveState == PeriodLiveState.inProgress
@@ -1835,40 +2230,55 @@ class _NightingalePetalPainter extends CustomPainter {
       final double rText = rInner + (curOuterMax - rInner) * 0.54;
       final textCenter = center + radialDir * rText;
 
-      final bool isLightSurface = (item.attendanceStatus == PeriodAttendanceStatus.upcoming)
-          ? item.petalColor.computeLuminance() > 0.45
-          : false;
+      final bool isLightSurface =
+          (item.attendanceStatus == PeriodAttendanceStatus.upcoming)
+              ? item.petalColor.computeLuminance() > 0.45
+              : false;
 
-      final Color mainTextColor = isLightSurface ? const Color(0xFF0F172A) : Colors.white;
-      final Color subjectTextColor = isLightSurface ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
+      final Color mainTextColor =
+          isLightSurface ? const Color(0xFF0F172A) : Colors.white;
+      final Color subjectTextColor =
+          isLightSurface ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
 
       Color statusAccentColor;
       String statusText;
 
       switch (item.attendanceStatus) {
         case PeriodAttendanceStatus.present:
-          statusText = 'Present ✓';
-          statusAccentColor = isLightSurface ? const Color(0xFF059669) : const Color(0xFF4ADE80);
+          statusText = kIsWeb ? 'Present' : 'Present ✓';
+          statusAccentColor = isLightSurface
+              ? const Color(0xFF059669)
+              : const Color(0xFF4ADE80);
           break;
         case PeriodAttendanceStatus.absent:
-          statusText = 'Absent ✗';
-          statusAccentColor = isLightSurface ? const Color(0xFFDC2626) : const Color(0xFFFCA5A5);
+          statusText = kIsWeb ? 'Absent' : 'Absent ✗';
+          statusAccentColor = isLightSurface
+              ? const Color(0xFFDC2626)
+              : const Color(0xFFFCA5A5);
           break;
         case PeriodAttendanceStatus.od:
           statusText = 'On-Duty';
-          statusAccentColor = isLightSurface ? const Color(0xFF2563EB) : const Color(0xFF93C5FD);
+          statusAccentColor = isLightSurface
+              ? const Color(0xFF2563EB)
+              : const Color(0xFF93C5FD);
           break;
         case PeriodAttendanceStatus.inProgress:
           statusText = '${(item.remainingFraction * 100).toInt()}% left';
-          statusAccentColor = isLightSurface ? const Color(0xFF059669) : const Color(0xFF34D399);
+          statusAccentColor = isLightSurface
+              ? const Color(0xFF065F46)
+              : const Color(0xFFA7F3D0);
           break;
         case PeriodAttendanceStatus.unrecorded:
           statusText = 'Pending';
-          statusAccentColor = isLightSurface ? const Color(0xFFD97706) : const Color(0xFFFCD34D);
+          statusAccentColor = isLightSurface
+              ? const Color(0xFFB45309)
+              : const Color(0xFFFDE68A);
           break;
         case PeriodAttendanceStatus.upcoming:
           statusText = item.simpleStartTime;
-          statusAccentColor = isLightSurface ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+          statusAccentColor = isLightSurface
+              ? const Color(0xFF475569)
+              : const Color(0xFFCBD5E1);
           break;
       }
 
@@ -1907,7 +2317,8 @@ class _NightingalePetalPainter extends CustomPainter {
     canvas.drawCircle(center, rInner - 2, hubBgPaint);
 
     final lensGlarePath = Path()
-      ..addArc(Rect.fromCircle(center: center, radius: rInner - 3), -math.pi, math.pi);
+      ..addArc(Rect.fromCircle(center: center, radius: rInner - 3), -math.pi,
+          math.pi);
     final lensGlarePaint = Paint()
       ..style = PaintingStyle.fill
       ..shader = ui.Gradient.linear(
@@ -1931,27 +2342,31 @@ class _NightingalePetalPainter extends CustomPainter {
     String hubBottomText;
     Color hubTopColor = const Color(0xFFFFF8F0);
 
-    final recordedItems = items.where((e) =>
-        e.attendanceStatus == PeriodAttendanceStatus.present ||
-        e.attendanceStatus == PeriodAttendanceStatus.absent ||
-        e.attendanceStatus == PeriodAttendanceStatus.od
-    ).toList();
+    final recordedItems = items
+        .where((e) =>
+            e.attendanceStatus == PeriodAttendanceStatus.present ||
+            e.attendanceStatus == PeriodAttendanceStatus.absent ||
+            e.attendanceStatus == PeriodAttendanceStatus.od)
+        .toList();
     final recordedCount = recordedItems.length;
-    final attendedCount = items.where((e) =>
-        e.attendanceStatus == PeriodAttendanceStatus.present ||
-        e.attendanceStatus == PeriodAttendanceStatus.od
-    ).length;
-    final inProgressItem = items.where((e) => e.attendanceStatus == PeriodAttendanceStatus.inProgress).firstOrNull;
+    final attendedCount = items
+        .where((e) =>
+            e.attendanceStatus == PeriodAttendanceStatus.present ||
+            e.attendanceStatus == PeriodAttendanceStatus.od)
+        .length;
+    final inProgressItem = items
+        .where((e) => e.attendanceStatus == PeriodAttendanceStatus.inProgress)
+        .firstOrNull;
 
     if (selectedIndex != null && selectedIndex! < items.length) {
       final sel = items[selectedIndex!];
       switch (sel.attendanceStatus) {
         case PeriodAttendanceStatus.present:
-          hubTopText = 'Present ✓';
+          hubTopText = kIsWeb ? 'Present' : 'Present ✓';
           hubTopColor = const Color(0xFF34D399);
           break;
         case PeriodAttendanceStatus.absent:
-          hubTopText = 'Absent ✗';
+          hubTopText = kIsWeb ? 'Absent' : 'Absent ✗';
           hubTopColor = const Color(0xFFFB7185);
           break;
         case PeriodAttendanceStatus.od:
@@ -1978,9 +2393,11 @@ class _NightingalePetalPainter extends CustomPainter {
       hubTopColor = const Color(0xFF34D399);
     } else if (inProgressItem != null) {
       hubTopText = inProgressItem.periodLabel;
-      hubBottomText = '${(inProgressItem.remainingFraction * 100).toInt()}% Left';
+      hubBottomText =
+          '${(inProgressItem.remainingFraction * 100).toInt()}% Left';
       hubTopColor = const Color(0xFF34D399);
-    } else if (items.any((e) => e.attendanceStatus == PeriodAttendanceStatus.unrecorded)) {
+    } else if (items
+        .any((e) => e.attendanceStatus == PeriodAttendanceStatus.unrecorded)) {
       hubTopText = 'Pending';
       hubBottomText = '0/$count Recorded';
       hubTopColor = const Color(0xFFFCD34D);
@@ -2018,15 +2435,21 @@ class _NightingalePetalPainter extends CustomPainter {
     final dThetaOut = (r / rOuter).clamp(0.01, sweep * 0.35);
     final dThetaIn = (r / rInner).clamp(0.01, sweep * 0.35);
 
-    final pStartRadial = center + Offset(math.cos(aStart), math.sin(aStart)) * (rInner + r);
-    final pEndRadial = center + Offset(math.cos(aStart), math.sin(aStart)) * (rOuter - r);
+    final pStartRadial =
+        center + Offset(math.cos(aStart), math.sin(aStart)) * (rInner + r);
+    final pEndRadial =
+        center + Offset(math.cos(aStart), math.sin(aStart)) * (rOuter - r);
 
     path.moveTo(pStartRadial.dx, pStartRadial.dy);
     path.lineTo(pEndRadial.dx, pEndRadial.dy);
 
-    final vOuterStart = center + Offset(math.cos(aStart), math.sin(aStart)) * rOuter;
-    final pArcOutStart = center + Offset(math.cos(aStart + dThetaOut), math.sin(aStart + dThetaOut)) * rOuter;
-    path.quadraticBezierTo(vOuterStart.dx, vOuterStart.dy, pArcOutStart.dx, pArcOutStart.dy);
+    final vOuterStart =
+        center + Offset(math.cos(aStart), math.sin(aStart)) * rOuter;
+    final pArcOutStart = center +
+        Offset(math.cos(aStart + dThetaOut), math.sin(aStart + dThetaOut)) *
+            rOuter;
+    path.quadraticBezierTo(
+        vOuterStart.dx, vOuterStart.dy, pArcOutStart.dx, pArcOutStart.dy);
 
     final arcOutSweep = sweep - 2 * dThetaOut;
     if (arcOutSweep > 0) {
@@ -2039,15 +2462,20 @@ class _NightingalePetalPainter extends CustomPainter {
     }
 
     final vOuterEnd = center + Offset(math.cos(aEnd), math.sin(aEnd)) * rOuter;
-    final pLineOutEnd = center + Offset(math.cos(aEnd), math.sin(aEnd)) * (rOuter - r);
-    path.quadraticBezierTo(vOuterEnd.dx, vOuterEnd.dy, pLineOutEnd.dx, pLineOutEnd.dy);
+    final pLineOutEnd =
+        center + Offset(math.cos(aEnd), math.sin(aEnd)) * (rOuter - r);
+    path.quadraticBezierTo(
+        vOuterEnd.dx, vOuterEnd.dy, pLineOutEnd.dx, pLineOutEnd.dy);
 
-    final pLineInEnd = center + Offset(math.cos(aEnd), math.sin(aEnd)) * (rInner + r);
+    final pLineInEnd =
+        center + Offset(math.cos(aEnd), math.sin(aEnd)) * (rInner + r);
     path.lineTo(pLineInEnd.dx, pLineInEnd.dy);
 
     final vInnerEnd = center + Offset(math.cos(aEnd), math.sin(aEnd)) * rInner;
-    final pArcInEnd = center + Offset(math.cos(aEnd - dThetaIn), math.sin(aEnd - dThetaIn)) * rInner;
-    path.quadraticBezierTo(vInnerEnd.dx, vInnerEnd.dy, pArcInEnd.dx, pArcInEnd.dy);
+    final pArcInEnd = center +
+        Offset(math.cos(aEnd - dThetaIn), math.sin(aEnd - dThetaIn)) * rInner;
+    path.quadraticBezierTo(
+        vInnerEnd.dx, vInnerEnd.dy, pArcInEnd.dx, pArcInEnd.dy);
 
     final arcInSweep = sweep - 2 * dThetaIn;
     if (arcInSweep > 0) {
@@ -2059,8 +2487,10 @@ class _NightingalePetalPainter extends CustomPainter {
       );
     }
 
-    final vInnerStart = center + Offset(math.cos(aStart), math.sin(aStart)) * rInner;
-    path.quadraticBezierTo(vInnerStart.dx, vInnerStart.dy, pStartRadial.dx, pStartRadial.dy);
+    final vInnerStart =
+        center + Offset(math.cos(aStart), math.sin(aStart)) * rInner;
+    path.quadraticBezierTo(
+        vInnerStart.dx, vInnerStart.dy, pStartRadial.dx, pStartRadial.dy);
 
     path.close();
     return path;
@@ -2079,10 +2509,18 @@ class _NightingalePetalPainter extends CustomPainter {
     required int count,
   }) {
     final double numFontSize = count >= 7 ? 10.5 : 12.0;
-    final double subjectFontSize = count >= 7 ? 9.5 : 10.5;
+    // Scale subject code font size according to string length to guarantee zero overflow/overlap
+    double subjectFontSize = count >= 7 ? 11.0 : 12.0;
+    if (subjectName.length > 5) {
+      subjectFontSize = count >= 7 ? 9.5 : 10.5;
+    }
+    if (subjectName.length > 7) {
+      subjectFontSize = count >= 7 ? 8.5 : 9.5;
+    }
 
     final shadow = Shadow(
-      color: (isLightSurface ? Colors.white : Colors.black).withValues(alpha: 0.65),
+      color: (isLightSurface ? Colors.white : Colors.black)
+          .withValues(alpha: 0.65),
       blurRadius: 3.5,
       offset: const Offset(0, 1),
     );
@@ -2113,15 +2551,15 @@ class _NightingalePetalPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    // Line 2: Subject name (Single clean occurrence, high contrast)
+    // Line 2: Authoritative subject code (Concise, crisp, uppercase, high contrast)
     final tpLine2 = TextPainter(
       text: TextSpan(
         text: subjectName,
         style: TextStyle(
           color: subjectColor,
           fontSize: subjectFontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
           shadows: [shadow],
         ),
       ),
@@ -2192,7 +2630,8 @@ class _NightingalePetalPainter extends CustomPainter {
     final startY = center.dy - totalHeight / 2;
 
     tpTop.paint(canvas, Offset(center.dx - tpTop.width / 2, startY));
-    tpBottom.paint(canvas, Offset(center.dx - tpBottom.width / 2, startY + tpTop.height + 1.5));
+    tpBottom.paint(canvas,
+        Offset(center.dx - tpBottom.width / 2, startY + tpTop.height + 1.5));
   }
 
   @override

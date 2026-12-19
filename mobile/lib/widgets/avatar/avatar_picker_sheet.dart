@@ -5,10 +5,12 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../models/student_model.dart';
+import '../../models/faculty_avatar_model.dart';
 
-/// AvatarPickerSheet — High-performance modal sheet for selecting from the 16 illustrated avatars.
+/// AvatarPickerSheet — High-performance modal sheet for selecting illustrated avatars.
 /// Optimized with:
-/// - Pre-caching of all 16 bundled avatar assets to eliminate image decode latency
+/// - Support for both Student (16 avatars) and Faculty/Class Adviser (14 avatars) catalogs
+/// - Pre-caching of local avatar assets into Flutter ImageCache for instantaneous rendering
 /// - Granular ValueNotifier selection state to avoid full grid re-renders on tap
 /// - Reusable Image child caching to prevent frame drops during rapid selection
 /// - Non-blocking save with 8s timeout, fast-path for unchanged avatar, and clear retry on failure
@@ -17,12 +19,20 @@ class AvatarPickerSheet extends StatefulWidget {
   final String currentAvatarId;
   final String userSeed;
   final Future<bool> Function(String selectedAvatarId) onSave;
+  final List<AvatarItemModel>? customCatalog;
+  final bool isFaculty;
+  final String? title;
+  final String? subtitle;
 
   const AvatarPickerSheet({
     Key? key,
     required this.currentAvatarId,
     required this.userSeed,
     required this.onSave,
+    this.customCatalog,
+    this.isFaculty = false,
+    this.title,
+    this.subtitle,
   }) : super(key: key);
 
   static Future<void> show({
@@ -30,6 +40,10 @@ class AvatarPickerSheet extends StatefulWidget {
     required String currentAvatarId,
     required String userSeed,
     required Future<bool> Function(String selectedAvatarId) onSave,
+    List<AvatarItemModel>? customCatalog,
+    bool isFaculty = false,
+    String? title,
+    String? subtitle,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -39,6 +53,10 @@ class AvatarPickerSheet extends StatefulWidget {
         currentAvatarId: currentAvatarId,
         userSeed: userSeed,
         onSave: onSave,
+        customCatalog: customCatalog,
+        isFaculty: isFaculty,
+        title: title,
+        subtitle: subtitle,
       ),
     );
   }
@@ -47,6 +65,10 @@ class AvatarPickerSheet extends StatefulWidget {
     required BuildContext context,
     required String currentAvatarId,
     required String userSeed,
+    List<AvatarItemModel>? customCatalog,
+    bool isFaculty = false,
+    String? title,
+    String? subtitle,
   }) async {
     String? chosen;
     await showModalBottomSheet(
@@ -56,6 +78,10 @@ class AvatarPickerSheet extends StatefulWidget {
       builder: (ctx) => AvatarPickerSheet(
         currentAvatarId: currentAvatarId,
         userSeed: userSeed,
+        customCatalog: customCatalog,
+        isFaculty: isFaculty,
+        title: title,
+        subtitle: subtitle,
         onSave: (id) async {
           chosen = id;
           return true;
@@ -78,15 +104,36 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
   bool _hasSaved = false;
   bool _precached = false;
 
+  List<AvatarItemModel> get _catalog {
+    if (widget.customCatalog != null) {
+      return widget.customCatalog!;
+    }
+    if (widget.isFaculty || widget.currentAvatarId.startsWith('faculty_')) {
+      return FacultyAvatarItemModel.catalog;
+    }
+    return AvatarItemModel.catalog;
+  }
+
   @override
   void initState() {
     super.initState();
-    _selectedAvatarId = widget.currentAvatarId.isNotEmpty
-        ? widget.currentAvatarId
-        : AvatarItemModel.resolveAsset(null, fallbackSeed: widget.userSeed)
-            .split('/')
-            .last
-            .replaceAll('.png', '');
+    if (widget.currentAvatarId.isNotEmpty) {
+      _selectedAvatarId = widget.currentAvatarId;
+    } else if (widget.isFaculty ||
+        (widget.customCatalog != null &&
+            widget.customCatalog!.any((a) => a.id.startsWith('faculty_')))) {
+      _selectedAvatarId = FacultyAvatarItemModel.resolveAsset(null,
+              fallbackSeed: widget.userSeed)
+          .split('/')
+          .last
+          .replaceAll('.png', '');
+    } else {
+      _selectedAvatarId = AvatarItemModel.resolveAsset(null,
+              fallbackSeed: widget.userSeed)
+          .split('/')
+          .last
+          .replaceAll('.png', '');
+    }
     _selectedIdNotifier = ValueNotifier<String>(_selectedAvatarId);
   }
 
@@ -95,8 +142,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
-      // Pre-cache all 16 local avatar images into Flutter's ImageCache for instantaneous rendering
-      for (final avatar in AvatarItemModel.catalog) {
+      // Pre-cache all local avatar images in the active catalog for instantaneous rendering
+      for (final avatar in _catalog) {
         precacheImage(AssetImage(avatar.assetPath), context);
       }
     }
@@ -113,12 +160,21 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
 
   List<AvatarItemModel> get _filteredAvatars {
     if (_selectedCategory == 'all') {
-      return AvatarItemModel.catalog;
+      return _catalog;
     } else if (_selectedCategory == 'neutral') {
-      return AvatarItemModel.catalog.where((a) => a.isNeutral).toList();
+      return _catalog.where((a) => a.isNeutral).toList();
     } else {
-      return AvatarItemModel.catalog.where((a) => a.category == _selectedCategory).toList();
+      return _catalog.where((a) => a.category == _selectedCategory).toList();
     }
+  }
+
+  AvatarItemModel _findActiveItem(String selectedId) {
+    final match = _catalog.where((a) => a.id == selectedId);
+    if (match.isNotEmpty) return match.first;
+    if (selectedId.startsWith('faculty_')) {
+      return FacultyAvatarItemModel.findById(selectedId);
+    }
+    return AvatarItemModel.findById(selectedId);
   }
 
   void _onAvatarTapped(String avatarId) {
@@ -157,7 +213,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
       final success = await widget.onSave(targetId).timeout(
         const Duration(seconds: 8),
         onTimeout: () {
-          throw TimeoutException('Request timed out. Please check your connection and retry.');
+          throw TimeoutException(
+              'Request timed out. Please check your connection and retry.');
         },
       );
 
@@ -194,8 +251,11 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
         err = e.message;
       } else {
         final errStr = e.toString();
-        if (errStr.contains('SocketException') || errStr.contains('Connection') || errStr.contains('timed out')) {
-          err = 'Network connection issue. Please check your internet connection.';
+        if (errStr.contains('SocketException') ||
+            errStr.contains('Connection') ||
+            errStr.contains('timed out')) {
+          err =
+              'Network connection issue. Please check your internet connection.';
         }
       }
       setState(() {
@@ -211,6 +271,10 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
     final colors = context.colors;
     final isDesktop = MediaQuery.of(context).size.width >= 600;
     final sheetHeight = MediaQuery.of(context).size.height * 0.88;
+    final allCount = _catalog.length;
+    final mascCount = _catalog.where((a) => a.category == 'masculine').length;
+    final femCount = _catalog.where((a) => a.category == 'feminine').length;
+    final neutralCount = _catalog.where((a) => a.isNeutral).length;
 
     return Container(
       height: sheetHeight,
@@ -219,7 +283,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
       ),
       margin: isDesktop ? const EdgeInsets.only(bottom: 24) : EdgeInsets.zero,
       decoration: BoxDecoration(
-        color: colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
+        color:
+            colors.isDark ? const Color(0xFF161922) : const Color(0xFFFBFBFA),
         borderRadius: isDesktop
             ? BorderRadius.circular(28)
             : const BorderRadius.vertical(top: Radius.circular(28)),
@@ -229,7 +294,9 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.isDark ? Colors.black.withValues(alpha: 0.4) : const Color(0x242B1A13),
+            color: colors.isDark
+                ? Colors.black.withValues(alpha: 0.4)
+                : const Color(0x242B1A13),
             blurRadius: 28,
             offset: const Offset(0, -6),
           ),
@@ -260,7 +327,7 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Choose Your Avatar',
+                        widget.title ?? 'Choose Your Avatar',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -270,7 +337,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Select an illustrated character for your profile',
+                        widget.subtitle ??
+                            'Select an illustrated character for your profile',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: colors.textSecondary,
@@ -280,8 +348,10 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   ),
                 ),
                 IconButton(
-                  onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: colors.textSecondary, size: 22),
+                  onPressed:
+                      _isSaving ? null : () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded,
+                      color: colors.textSecondary, size: 22),
                   tooltip: 'Close',
                 ),
               ],
@@ -301,7 +371,7 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   ValueListenableBuilder<String>(
                     valueListenable: _selectedIdNotifier,
                     builder: (context, selectedId, _) {
-                      final activeItem = AvatarItemModel.findById(selectedId);
+                      final activeItem = _findActiveItem(selectedId);
                       return Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -320,10 +390,12 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                               height: 68,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: colors.primary, width: 2.5),
+                                border: Border.all(
+                                    color: colors.primary, width: 2.5),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: colors.primary.withValues(alpha: 0.25),
+                                    color:
+                                        colors.primary.withValues(alpha: 0.25),
                                     blurRadius: 10,
                                     offset: const Offset(0, 2),
                                   ),
@@ -353,10 +425,13 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                                   Row(
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: colors.primary.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(8),
+                                          color: colors.primary
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                         ),
                                         child: Text(
                                           activeItem.category.toUpperCase(),
@@ -371,10 +446,13 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                                       if (activeItem.isNeutral) ...[
                                         const SizedBox(width: 6),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: colors.accent.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(8),
+                                            color: colors.accent
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
                                           ),
                                           child: Text(
                                             'NEUTRAL',
@@ -391,7 +469,9 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    activeItem.tags.map((t) => '#$t').join('  '),
+                                    activeItem.tags
+                                        .map((t) => '#$t')
+                                        .join('  '),
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: colors.textMuted,
@@ -412,13 +492,18 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   // Category Filter Tabs
                   Row(
                     children: [
-                      _buildCategoryChip('All (16)', 'all', colors),
+                      _buildCategoryChip('All ($allCount)', 'all', colors),
                       const SizedBox(width: 8),
-                      _buildCategoryChip('Masculine (8)', 'masculine', colors),
+                      _buildCategoryChip(
+                          'Masculine ($mascCount)', 'masculine', colors),
                       const SizedBox(width: 8),
-                      _buildCategoryChip('Feminine (8)', 'feminine', colors),
-                      const SizedBox(width: 8),
-                      _buildCategoryChip('Neutral (6)', 'neutral', colors),
+                      _buildCategoryChip(
+                          'Feminine ($femCount)', 'feminine', colors),
+                      if (neutralCount > 0) ...[
+                        const SizedBox(width: 8),
+                        _buildCategoryChip(
+                            'Neutral ($neutralCount)', 'neutral', colors),
+                      ],
                     ],
                   ),
 
@@ -427,7 +512,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   // 3-Column Grid matching reference UI
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final crossAxisCount = constraints.maxWidth >= 540 ? 4 : 3;
+                      final crossAxisCount =
+                          constraints.maxWidth >= 540 ? 4 : 3;
                       final avatars = _filteredAvatars;
                       return GridView.builder(
                         shrinkWrap: true,
@@ -455,7 +541,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                   if (_statusMessage != null) ...[
                     const SizedBox(height: 14),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
                         color: _hasSaved
                             ? colors.present.withValues(alpha: 0.12)
@@ -469,7 +556,9 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                       child: Row(
                         children: [
                           Icon(
-                            _hasSaved ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                            _hasSaved
+                                ? Icons.check_circle_rounded
+                                : Icons.error_outline_rounded,
                             size: 16,
                             color: _hasSaved ? colors.present : colors.error,
                           ),
@@ -480,7 +569,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: _hasSaved ? colors.present : colors.error,
+                                color:
+                                    _hasSaved ? colors.present : colors.error,
                               ),
                             ),
                           ),
@@ -490,7 +580,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                               onTap: _handleSave,
                               borderRadius: BorderRadius.circular(6),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 child: Text(
                                   'Retry',
                                   style: TextStyle(
@@ -525,7 +616,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
               children: [
                 Expanded(
                   child: TextButton(
-                    onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+                    onPressed:
+                        _isSaving ? null : () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -550,7 +642,7 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                     onPressed: _isSaving ? null : _handleSave,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: colors.onPrimary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -558,12 +650,12 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
                       ),
                     ),
                     child: _isSaving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.2,
-                              color: Colors.white,
+                              color: colors.onPrimary,
                             ),
                           )
                         : const Row(
@@ -590,7 +682,8 @@ class _AvatarPickerSheetState extends State<AvatarPickerSheet> {
     );
   }
 
-  Widget _buildCategoryChip(String label, String categoryKey, AppColors colors) {
+  Widget _buildCategoryChip(
+      String label, String categoryKey, AppColors colors) {
     final isSelected = _selectedCategory == categoryKey;
 
     return Expanded(
@@ -654,7 +747,9 @@ class _AvatarCardItem extends StatelessWidget {
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              color: colors.isDark ? const Color(0xFF1E222C) : const Color(0xFFF3F2EE),
+              color: colors.isDark
+                  ? const Color(0xFF1E222C)
+                  : const Color(0xFFF3F2EE),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isSelected ? colors.primary : colors.glassBorder,
@@ -679,7 +774,8 @@ class _AvatarCardItem extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: child!, // Cached child - zero image re-creation or re-decoding
+                  child:
+                      child!, // Cached child - zero image re-creation or re-decoding
                 ),
                 if (isSelected)
                   Positioned(
@@ -690,12 +786,12 @@ class _AvatarCardItem extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: colors.primary,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: colors.surface, width: 1.5),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.check_rounded,
                         size: 12,
-                        color: Colors.white,
+                        color: colors.onPrimary,
                       ),
                     ),
                   ),

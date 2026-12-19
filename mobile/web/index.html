@@ -33,11 +33,26 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=goon4">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=goon4">
 
+  <link rel="preload" href="main.dart.js" as="script">
   <title>Go-On Attendance System</title>
   <link rel="manifest" href="manifest.json?v=goon4">
 
   <script>
     (function() {
+      try {
+        // SEC-007 / Pass 8: Purge legacy plaintext token keys from Web storage before any app code runs.
+        var legacyKeys = [
+          'pref_backup_auth_token', 'pref_auth_token', 'auth_access_token',
+          'auth_token', 'access_token', 'token', 'jwt_token', 'backup_auth_token'
+        ];
+        [window.localStorage, window.sessionStorage].forEach(function(store) {
+          if (!store) return;
+          legacyKeys.forEach(function(k) {
+            store.removeItem(k);
+            store.removeItem('flutter.' + k);
+          });
+        });
+      } catch (e) {}
       try {
         var mode = localStorage.getItem('flutter.pref_theme_mode');
         if (mode === '"dark"' || mode === 'dark') {
@@ -120,15 +135,29 @@
     <div class="splash-spinner"></div>
   </div>
   <script>
-    window.addEventListener('flutter-first-frame', function() {
+    function dismissWebSplash() {
       var splash = document.getElementById('splash-loading');
-      if (splash) {
+      if (splash && splash.style.opacity !== '0') {
+        splash.style.transition = 'opacity 0.25s ease, visibility 0.25s ease';
         splash.style.opacity = '0';
+        splash.style.pointerEvents = 'none';
         splash.style.visibility = 'hidden';
-        setTimeout(function() { splash.remove(); }, 400);
+        setTimeout(function() { if (splash && splash.parentNode) splash.parentNode.removeChild(splash); }, 250);
       }
-    });
+    }
+    window.addEventListener('flutter-first-frame', dismissWebSplash);
+    try {
+      var obs = new MutationObserver(function() {
+        if (document.querySelector('flutter-view, flt-glass-pane, canvas')) {
+          setTimeout(dismissWebSplash, 200);
+          obs.disconnect();
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+    setTimeout(dismissWebSplash, 15000);
   </script>
+  <script src="goon-webpush.js?v=2.2.2"></script>
   <script src="flutter_bootstrap.js?v=2.0.4" async></script>
 </body>
 </html>

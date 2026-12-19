@@ -6,6 +6,7 @@ Class 2 Student Roster Preparation & Validation
 import json
 import os
 import pytest
+pytestmark = pytest.mark.institutional
 from app.core.database import SessionLocal
 from app.models.student import Student
 from app.models.user import User, Faculty

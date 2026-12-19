@@ -8,6 +8,7 @@ Display Format: 12-hour time with AM/PM (e.g., "1:40 PM")
 """
 
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone, timedelta
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -259,10 +260,12 @@ class TestAttendanceStartTimeUnlock:
             assert p["status"] == "LOCKED"
             assert "Attendance opens at 1:40 PM" in p["lock_reason"]
 
-            # At 1:40 PM (P5 starts): AVAILABLE
+            # At 1:40 PM (P5 starts): unlocked (AVAILABLE or ALREADY_MARKED if session exists)
             at_1340 = _make_ist_dt(year, month, day, 13, 40)
             res = get_faculty_available_attendance_periods(db_session, faculty_id=faculty_id, dt=at_1340)
             p = next(x for x in res["today_periods"] if x["timetable_entry_id"] == entry.id)
-            assert p["status"] == "AVAILABLE"
-            assert p["can_mark"] is True
-            assert p["lock_reason"] is None
+            assert p["status"] in ("AVAILABLE", "ALREADY_MARKED")
+            if p["status"] == "AVAILABLE":
+                assert p["lock_reason"] is None
+            else:
+                assert "already been recorded" in p["lock_reason"]

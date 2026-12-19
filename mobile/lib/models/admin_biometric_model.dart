@@ -102,14 +102,17 @@ class AdminStudentBioDetailModel {
 
 // Phase 7.8: Canonical Student Face Dataset Models
 class StudentPhotoItemModel {
-  final int embeddingId;
+  final int? embeddingId;
   final String filename;
   final String imagePath;
   final String? createdAt;
   final double? qualityScore;
 
+  String get photoRef =>
+      embeddingId != null ? embeddingId.toString() : Uri.encodeComponent(filename);
+
   StudentPhotoItemModel({
-    required this.embeddingId,
+    this.embeddingId,
     required this.filename,
     required this.imagePath,
     this.createdAt,
@@ -118,7 +121,7 @@ class StudentPhotoItemModel {
 
   factory StudentPhotoItemModel.fromJson(Map<String, dynamic> json) {
     return StudentPhotoItemModel(
-      embeddingId: json['embedding_id'] as int? ?? 0,
+      embeddingId: json['embedding_id'] as int?,
       filename: json['filename']?.toString() ?? '',
       imagePath: json['image_path']?.toString() ?? '',
       createdAt: json['created_at']?.toString(),
@@ -159,7 +162,8 @@ class StudentDatasetViewModel {
       photoCount: json['photo_count'] as int? ?? 0,
       templateCount: json['template_count'] as int? ?? 0,
       photos: rawPhotos
-          .map((p) => StudentPhotoItemModel.fromJson(Map<String, dynamic>.from(p as Map)))
+          .map((p) => StudentPhotoItemModel.fromJson(
+              Map<String, dynamic>.from(p as Map)))
           .toList(),
     );
   }
@@ -229,7 +233,8 @@ class MultiPhotoEnrollResponseModel {
       replacedOldCount: json['replaced_old_count'] as int? ?? 0,
       message: json['message']?.toString() ?? '',
       items: rawItems
-          .map((i) => MultiPhotoResultItemModel.fromJson(Map<String, dynamic>.from(i as Map)))
+          .map((i) => MultiPhotoResultItemModel.fromJson(
+              Map<String, dynamic>.from(i as Map)))
           .toList(),
     );
   }

@@ -67,10 +67,14 @@ class MockFacultyForNav extends ChangeNotifier implements FacultyService {
   @override
   Future<void> fetchClassAdvisorTimetable() async {}
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return ClassAdvisorAvailablePeriodsResponse(
       isClassAdvisor: _isAdvisor,
-      advisedClass: _isAdvisor ? AdvisedClassInfo(id: 2, name: 'II Year CSE Cyber Security - Class 1') : null,
+      advisedClass: _isAdvisor
+          ? AdvisedClassInfo(
+              id: 2, name: 'II Year CSE Cyber Security - Class 1')
+          : null,
       todayPeriods: [],
       yesterdayPeriods: [],
       todayDate: '2026-10-19',
@@ -81,11 +85,16 @@ class MockFacultyForNav extends ChangeNotifier implements FacultyService {
       lunchBreak: LunchBreakInfo(),
     );
   }
+
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     return ClassAdvisorPeriodsForDateResponse(
       isClassAdvisor: _isAdvisor,
-      advisedClass: _isAdvisor ? AdvisedClassInfo(id: 2, name: 'II Year CSE Cyber Security - Class 1') : null,
+      advisedClass: _isAdvisor
+          ? AdvisedClassInfo(
+              id: 2, name: 'II Year CSE Cyber Security - Class 1')
+          : null,
       date: date,
       dayOfWeek: 'Monday',
       isToday: true,
@@ -93,6 +102,7 @@ class MockFacultyForNav extends ChangeNotifier implements FacultyService {
       lunchBreak: LunchBreakInfo(),
     );
   }
+
   @override
   Future<AvailablePeriodsResponse> fetchAvailableAttendancePeriods() async {
     return AvailablePeriodsResponse(
@@ -105,6 +115,7 @@ class MockFacultyForNav extends ChangeNotifier implements FacultyService {
       currentTime: '10:00 AM',
     );
   }
+
   @override
   Future<FacultyPeriodsForDateResponse> fetchPeriodsForDate(String date) async {
     return FacultyPeriodsForDateResponse(
@@ -114,13 +125,15 @@ class MockFacultyForNav extends ChangeNotifier implements FacultyService {
       periods: [],
     );
   }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   group('Faculty & Class Adviser Bottom Navigation Bar Tests', () {
-    testWidgets('Renders 4 items for non-advisor faculty inside floating pill', (tester) async {
+    testWidgets('Renders 4 items for non-advisor faculty inside floating pill',
+        (tester) async {
       final mockAuth = MockAuthForNav(isAdvisor: false);
       final mockFaculty = MockFacultyForNav(isAdvisor: false);
 
@@ -160,7 +173,9 @@ void main() {
       expect(clipRRectFinder, findsOneWidget);
     });
 
-    testWidgets('Renders all 5 items for Class Advisor inside floating pill and switches tabs', (tester) async {
+    testWidgets(
+        'Renders all 5 items for Class Advisor inside floating pill and switches tabs',
+        (tester) async {
       final mockAuth = MockAuthForNav(isAdvisor: true);
       final mockFaculty = MockFacultyForNav(isAdvisor: true);
 
@@ -205,7 +220,9 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Samsung Galaxy S24 (393 x 851 dp) Dark Theme renders cleanly without overflow', (tester) async {
+    testWidgets(
+        'Samsung Galaxy S24 (393 x 851 dp) Dark Theme renders cleanly without overflow',
+        (tester) async {
       tester.view.physicalSize = const Size(393 * 2.625, 851 * 2.625);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(() {

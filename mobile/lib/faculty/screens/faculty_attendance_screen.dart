@@ -5,13 +5,16 @@ import '../../core/theme/app_tokens.dart';
 import '../../widgets/widgets.dart';
 import '../../models/faculty_attendance_model.dart';
 import '../../services/faculty_service.dart';
+import '../../services/sync_service.dart';
 import '../../utils/timezone_utils.dart';
 import 'faculty_attendance_entry_screen.dart';
+import 'faculty_class_advisor_screen.dart';
 import '../widgets/faculty_calendar_theme.dart';
 
 class FacultyAttendanceScreen extends StatefulWidget {
   final bool isStandalone;
-  const FacultyAttendanceScreen({Key? key, this.isStandalone = false}) : super(key: key);
+  const FacultyAttendanceScreen({Key? key, this.isStandalone = false})
+      : super(key: key);
 
   @override
   State<FacultyAttendanceScreen> createState() =>
@@ -40,12 +43,24 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
 
   int? _pendingScrollPeriodNumber;
   int? _pendingScrollTabIndex;
+  int _lastSyncVersionSeen = 0;
+
+  void _onSyncChanged() {
+    if (!mounted) return;
+    final syncVer = SyncService().lastVersion;
+    if (syncVer != _lastSyncVersionSeen) {
+      _lastSyncVersionSeen = syncVer;
+      _loadAvailablePeriods(isRefresh: true);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(_onTabChanged);
+    _lastSyncVersionSeen = SyncService().lastVersion;
+    SyncService().addListener(_onSyncChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadAvailablePeriods();
       _loadPastPeriods(_selectedPastDate);
@@ -59,6 +74,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
 
   @override
   void dispose() {
+    SyncService().removeListener(_onSyncChanged);
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _todayScrollController.dispose();
@@ -67,13 +83,13 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
     super.dispose();
   }
 
-  GlobalKey _getOrCreatePeriodKey(int tabIndex, int periodNumber) {
+  GlobalKey _getOrCreatePeriodKey(int tabIndex, int periodKeyId) {
     final map = tabIndex == 0
         ? _todayPeriodKeys
         : tabIndex == 1
             ? _yesterdayPeriodKeys
             : _pastPeriodKeys;
-    return map.putIfAbsent(periodNumber, () => GlobalKey());
+    return map.putIfAbsent(periodKeyId, () => GlobalKey());
   }
 
   Future<void> _loadPastPeriods(DateTime date) async {
@@ -129,21 +145,23 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
   }
 
   Future<void> _loadAvailablePeriods({bool isRefresh = false}) async {
-    if (isRefresh && mounted) {
+    final facultyService =
+        Provider.of<FacultyService>(context, listen: false);
+
+    if (mounted) {
       setState(() {
-        _isLoading = true;
-        _errorMessage = null;
+        _isLoading = _data == null;
+        if (isRefresh) _errorMessage = null;
       });
     }
 
     try {
-      final facultyService =
-          Provider.of<FacultyService>(context, listen: false);
       final res = await facultyService.fetchAvailableAttendancePeriods();
       if (mounted) {
         setState(() {
           _data = res;
           _isLoading = false;
+          _errorMessage = null;
         });
       }
     } on ApiException catch (e) {
@@ -175,7 +193,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
           date: period.date,
           dayOfWeek: period.dayOfWeek,
           periodName: period.periodName,
-          periodTime: '${TimezoneUtils.format24hTo12h(period.startTime)} - ${TimezoneUtils.format24hTo12h(period.endTime)}',
+          periodTime:
+              '${TimezoneUtils.format24hTo12h(period.startTime)} - ${TimezoneUtils.format24hTo12h(period.endTime)}',
           subjectCode: period.subjectCode,
           subjectName: period.subjectName,
           className: period.className,
@@ -209,7 +228,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
       for (final p in sortedPeriods) {
         if (p.periodNumber > savedPeriodNumber) {
           final bool isAlreadyMarked = p.status == 'ALREADY_MARKED';
-          final bool isEligible = (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
+          final bool isEligible =
+              (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
           if (isEligible) {
             nextEligiblePeriod = p;
             break;
@@ -223,22 +243,25 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
             SnackBar(
               content: const Row(
                 children: [
-                  Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                  Icon(Icons.check_circle_outline,
+                      color: Colors.white, size: 20),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text('All eligible periods for this date have been recorded.'),
+                    child: Text(
+                        'All eligible periods for this date have been recorded.'),
                   ),
                 ],
               ),
               backgroundColor: const Color(0xFF0B7A55),
               duration: const Duration(seconds: 3),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
           );
         }
       } else {
-        _scrollToPeriod(currentTabIndex, nextEligiblePeriod.periodNumber);
+        _scrollToPeriod(currentTabIndex, nextEligiblePeriod.timetableEntryId);
       }
     }
   }
@@ -282,53 +305,54 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
     final typography = context.typography;
     Widget content;
 
-    if (_isLoading) {
+    if (_isLoading && _data == null) {
       content = Center(
         child: CircularProgressIndicator(color: colors.primary),
-      );
-    } else if (_errorMessage != null) {
-      content = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: GlassCard(
-            variant: GlassCardVariant.standard,
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  size: 48,
-                  color: colors.error,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  _errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: typography.bodyMedium.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  ),
-                  onPressed: _loadAvailablePeriods,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Retry', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
-        ),
       );
     } else {
       content = Column(
         children: [
+          // Non-blocking warning banner when showing cached data during offline state
+          if (_errorMessage != null && _data != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.error.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.wifi_off_rounded, size: 16, color: colors.error),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Showing cached periods. Unable to refresh.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.error,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _loadAvailablePeriods(isRefresh: true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Text(
+                        'Retry',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Container(
             decoration: BoxDecoration(
               color: colors.glassSurfaceStrong,
@@ -342,12 +366,15 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
               indicatorWeight: 3,
               labelColor: colors.primary,
               unselectedLabelColor: colors.textMuted,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+              labelStyle:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+              unselectedLabelStyle:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
               tabs: const [
-                Tab(text: 'TODAY'),
-                Tab(text: 'YESTERDAY'),
-                Tab(text: 'PAST DATES'),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('TODAY'))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('YESTERDAY'))),
+                Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('PAST DATES'))),
               ],
             ),
           ),
@@ -356,23 +383,27 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
               controller: _tabController,
               children: [
                 // TODAY TAB
-                _buildPeriodList(
-                  tabIndex: 0,
-                  scrollController: _todayScrollController,
-                  periods: _data?.todayPeriods ?? [],
-                  dateStr: _data?.todayDate ?? '',
-                  dayStr: _data?.todayDay ?? '',
-                  isToday: true,
-                ),
+                _data == null && _errorMessage != null
+                    ? _buildErrorView(colors, typography, _errorMessage!, () => _loadAvailablePeriods(isRefresh: true))
+                    : _buildPeriodList(
+                        tabIndex: 0,
+                        scrollController: _todayScrollController,
+                        periods: _data?.todayPeriods ?? [],
+                        dateStr: _data?.todayDate ?? '',
+                        dayStr: _data?.todayDay ?? '',
+                        isToday: true,
+                      ),
                 // YESTERDAY TAB
-                _buildPeriodList(
-                  tabIndex: 1,
-                  scrollController: _yesterdayScrollController,
-                  periods: _data?.yesterdayPeriods ?? [],
-                  dateStr: _data?.yesterdayDate ?? '',
-                  dayStr: _data?.yesterdayDay ?? '',
-                  isToday: false,
-                ),
+                _data == null && _errorMessage != null
+                    ? _buildErrorView(colors, typography, _errorMessage!, () => _loadAvailablePeriods(isRefresh: true))
+                    : _buildPeriodList(
+                        tabIndex: 1,
+                        scrollController: _yesterdayScrollController,
+                        periods: _data?.yesterdayPeriods ?? [],
+                        dateStr: _data?.yesterdayDate ?? '',
+                        dayStr: _data?.yesterdayDay ?? '',
+                        isToday: false,
+                      ),
                 // PAST DATES TAB
                 _buildPastDatesTab(),
               ],
@@ -401,6 +432,48 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
     return content;
   }
 
+  Widget _buildErrorView(
+    AppColors colors,
+    AppTypography typography,
+    String errorText,
+    VoidCallback onRetry,
+  ) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: GlassCard(
+          variant: GlassCardVariant.standard,
+          borderColor: colors.error.withValues(alpha: 0.35),
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 44,
+                color: colors.error,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                errorText,
+                textAlign: TextAlign.center,
+                style: typography.bodyMedium.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              PrimaryButton(
+                text: 'Retry',
+                icon: Icons.refresh_rounded,
+                onPressed: onRetry,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPeriodList({
     required int tabIndex,
     required ScrollController scrollController,
@@ -417,7 +490,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
       onRefresh: _loadAvailablePeriods,
       child: ListView(
         controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Informational Notice Banner
@@ -457,7 +531,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                       const SizedBox(height: 2),
                       Text(
                         isToday
-                            ? "Attendance is available for completed periods. Current and upcoming periods unlock after their scheduled end time."
+                            ? "Attendance opens once a period begins (from its scheduled start time onwards)."
                             : "All scheduled periods from yesterday are available for attendance.",
                         style: typography.bodySmall.copyWith(
                           color: colors.textSecondary,
@@ -511,18 +585,46 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                       color: colors.textMuted,
                     ),
                   ),
+                  Builder(
+                    builder: (ctx) {
+                      bool isAdvisor = false;
+                      try {
+                        isAdvisor = Provider.of<FacultyService>(ctx, listen: false).isClassAdvisor;
+                      } catch (_) {}
+                      if (!isAdvisor) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.assignment_ind_rounded, size: 18),
+                          label: const Text('Open Class Advisor Periods'),
+                          onPressed: () {
+                            Navigator.of(ctx).push(
+                              MaterialPageRoute(
+                                builder: (_) => const FacultyClassAdvisorScreen(
+                                  isStandalone: true,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             )
           else
-            ...periods.map((p) => _buildPeriodCard(p, isToday, tabIndex)).toList(),
+            ...periods
+                .map((p) => _buildPeriodCard(p, isToday, tabIndex))
+                .toList(),
           const SizedBox(height: AppSpacing.xl),
         ],
       ),
     );
   }
 
-  Widget _buildPeriodCard(AvailablePeriodItem period, bool isToday, int tabIndex) {
+  Widget _buildPeriodCard(
+      AvailablePeriodItem period, bool isToday, int tabIndex) {
     final colors = context.colors;
     final typography = context.typography;
     final isAvailable = period.status == 'AVAILABLE';
@@ -537,8 +639,9 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
     }
 
     return GlassCard(
-      key: _getOrCreatePeriodKey(tabIndex, period.periodNumber),
-      variant: isAvailable ? GlassCardVariant.elevated : GlassCardVariant.standard,
+      key: _getOrCreatePeriodKey(tabIndex, period.timetableEntryId),
+      variant:
+          isAvailable ? GlassCardVariant.elevated : GlassCardVariant.standard,
       enableBlur: false, // Smooth scroll list rule
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.cardInnerPadding),
@@ -550,7 +653,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isAvailable
                       ? colors.presentBg
@@ -601,6 +705,51 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
             ),
             softWrap: true,
           ),
+          if (period.isSubstituteDuty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.15),
+                borderRadius: AppRadius.smallBorder,
+                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.swap_horiz_rounded, size: 15, color: Colors.amber),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'SUBSTITUTE DUTY: Assigned for ${period.originalFacultyName ?? "Scheduled Faculty"}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (period.isSubstitutedOut) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.surfaceMuted,
+                borderRadius: AppRadius.smallBorder,
+                border: Border.all(color: colors.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.person_off_rounded, size: 15, color: colors.textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'SUBSTITUTED OUT: Assigned to ${period.substituteFacultyName ?? "Substitute"}',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 4),
 
           // Class Section
@@ -620,7 +769,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
               decoration: BoxDecoration(
                 color: colors.surfaceMuted,
                 borderRadius: AppRadius.smallBorder,
-                border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
+                border:
+                    Border.all(color: colors.warning.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -677,7 +827,7 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.present,
-                  foregroundColor: Colors.white,
+                  foregroundColor: colors.onSuccess,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   shape: RoundedRectangleBorder(
@@ -685,7 +835,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                   ),
                 ),
                 onPressed: () => _openEntryScreen(period),
-                icon: const Icon(Icons.edit_note, color: Colors.white, size: 18),
+                icon:
+                    Icon(Icons.edit_note, color: colors.onSuccess, size: 18),
                 label: const Text(
                   'MARK ATTENDANCE',
                   style: TextStyle(
@@ -772,7 +923,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
       onRefresh: () => _loadPastPeriods(_selectedPastDate),
       child: ListView(
         controller: _pastScrollController,
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.md, AppSpacing.md, 110),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           // Past Date Picker Header Card
@@ -787,7 +939,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                     color: colors.primary.withValues(alpha: 0.1),
                     borderRadius: AppRadius.smallBorder,
                   ),
-                  child: Icon(Icons.calendar_month_rounded, color: colors.primary, size: 24),
+                  child: Icon(Icons.calendar_month_rounded,
+                      color: colors.primary, size: 24),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -796,7 +949,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                     children: [
                       Text(
                         'Selected Date',
-                        style: typography.caption.copyWith(color: colors.textMuted),
+                        style: typography.caption
+                            .copyWith(color: colors.textMuted),
                       ),
                       Text(
                         _pastData != null
@@ -814,12 +968,16 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: colors.onPrimary,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   ),
                   onPressed: _pickPastDate,
                   icon: const Icon(Icons.event, size: 16),
-                  label: const Text('Change Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text('Change Date',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -830,7 +988,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
           if (_isLoadingPast)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Center(child: CircularProgressIndicator(color: colors.primary)),
+              child: Center(
+                  child: CircularProgressIndicator(color: colors.primary)),
             )
           else if (_pastErrorMessage != null)
             GlassCard(
@@ -838,9 +997,12 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 children: [
-                  Icon(Icons.error_outline_rounded, color: colors.error, size: 40),
+                  Icon(Icons.error_outline_rounded,
+                      color: colors.error, size: 40),
                   const SizedBox(height: AppSpacing.sm),
-                  Text(_pastErrorMessage!, textAlign: TextAlign.center, style: TextStyle(color: colors.textPrimary)),
+                  Text(_pastErrorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.textPrimary)),
                   const SizedBox(height: AppSpacing.md),
                   PrimaryButton(
                     text: 'Retry',
@@ -867,7 +1029,8 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'There are no teaching periods scheduled for ${_pastData!.dayOfWeek} ($dateStr). Select another past date using the calendar.',
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: typography.bodySmall
+                        .copyWith(color: colors.textSecondary),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -880,4 +1043,3 @@ class _FacultyAttendanceScreenState extends State<FacultyAttendanceScreen>
     );
   }
 }
-

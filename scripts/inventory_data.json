@@ -1,0 +1,510 @@
+{
+  "total_routes": 8,
+  "categories": {
+    "v1": 1,
+    "root": 4,
+    "oauth2-redirect": 1,
+    "live": 1,
+    "ready": 1
+  },
+  "routes": [
+    {
+      "path": "/api/v1/openapi.json",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "openapi"
+    },
+    {
+      "path": "/docs",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "swagger_ui_html"
+    },
+    {
+      "path": "/docs/oauth2-redirect",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "swagger_ui_redirect"
+    },
+    {
+      "path": "/redoc",
+      "methods": [
+        "HEAD",
+        "GET"
+      ],
+      "name": "redoc_html"
+    },
+    {
+      "path": "/openapi.json",
+      "methods": [
+        "GET"
+      ],
+      "name": "root_openapi_alias"
+    },
+    {
+      "path": "/health",
+      "methods": [
+        "GET"
+      ],
+      "name": "health_check"
+    },
+    {
+      "path": "/health/live",
+      "methods": [
+        "GET"
+      ],
+      "name": "liveness_check"
+    },
+    {
+      "path": "/health/ready",
+      "methods": [
+        "GET"
+      ],
+      "name": "readiness_check"
+    }
+  ],
+  "tables": {
+    "admin_support_sessions": [
+      "id",
+      "session_id",
+      "admin_user_id",
+      "target_user_id",
+      "target_role",
+      "read_only",
+      "reason",
+      "created_at",
+      "expires_at",
+      "ended_at",
+      "is_active"
+    ],
+    "alembic_version": [
+      "version_num"
+    ],
+    "app_releases": [
+      "id",
+      "platform",
+      "package_name",
+      "version_name",
+      "version_code",
+      "min_supported_version_code",
+      "min_sdk_version",
+      "target_sdk_version",
+      "release_notes",
+      "is_mandatory",
+      "is_active",
+      "file_path",
+      "file_name",
+      "file_size_bytes",
+      "sha256_checksum",
+      "signer_certificate_digest",
+      "signer_dn",
+      "download_count",
+      "published_at",
+      "created_at",
+      "created_by_user_id",
+      "notification_status",
+      "notification_devices_targeted",
+      "notification_devices_sent",
+      "notification_error",
+      "notification_dispatched_at",
+      "notification_attempts",
+      "notification_devices_received",
+      "notification_devices_opened"
+    ],
+    "assignment_authorized_faculty": [
+      "assignment_id",
+      "faculty_id"
+    ],
+    "attendance_audit_history": [
+      "id",
+      "session_id",
+      "attendance_record_id",
+      "student_id",
+      "action",
+      "old_status",
+      "new_status",
+      "changed_by_user_id",
+      "changed_by_role",
+      "reason",
+      "ip_address",
+      "timestamp"
+    ],
+    "attendance_policies": [
+      "id",
+      "calculation_unit",
+      "minimum_percentage",
+      "warning_threshold",
+      "critical_threshold",
+      "unmarked_behavior",
+      "exclude_no_class",
+      "exclude_suspended",
+      "exclude_timetable_not_set",
+      "od_enabled",
+      "od_faculty_can_mark",
+      "od_require_reason",
+      "od_require_approval",
+      "od_allow_retroactive",
+      "od_allow_multiple_periods",
+      "od_calculation_mode",
+      "leave_calculation_mode",
+      "calculation_mode",
+      "period_present_gain",
+      "period_absent_loss",
+      "class_present_gain",
+      "class_absent_loss",
+      "day_present_gain",
+      "day_absent_loss",
+      "description",
+      "is_active",
+      "created_at",
+      "updated_at"
+    ],
+    "attendance_records": [
+      "id",
+      "session_id",
+      "student_id",
+      "status",
+      "confidence",
+      "recognized_via",
+      "review_status",
+      "od_reason",
+      "marked_by_user_id",
+      "marked_at",
+      "updated_at",
+      "last_modified_by_user_id"
+    ],
+    "audit_logs": [
+      "id",
+      "user_id",
+      "action",
+      "target",
+      "details",
+      "ip_address",
+      "timestamp"
+    ],
+    "class_sections": [
+      "id",
+      "name",
+      "grade_level",
+      "academic_year",
+      "created_at",
+      "class_advisor_id"
+    ],
+    "class_sessions": [
+      "id",
+      "timetable_entry_id",
+      "faculty_id",
+      "date",
+      "status",
+      "start_timestamp",
+      "end_timestamp",
+      "created_at",
+      "submitted_by_faculty_id",
+      "first_submitted_at",
+      "last_modified_by_user_id",
+      "last_modified_at"
+    ],
+    "college_announcements": [
+      "id",
+      "title",
+      "content",
+      "priority",
+      "target_audience",
+      "institution",
+      "created_by_user_id",
+      "is_active",
+      "created_at"
+    ],
+    "department_announcements": [
+      "id",
+      "department",
+      "sender_user_id",
+      "title",
+      "content",
+      "priority",
+      "target_audience",
+      "target_class_id",
+      "is_forwarded",
+      "original_announcement_id",
+      "original_sender_name",
+      "original_sender_role",
+      "original_title",
+      "original_content",
+      "original_created_at",
+      "forwarding_note",
+      "recipients_count",
+      "created_at"
+    ],
+    "device_tokens": [
+      "id",
+      "user_id",
+      "token",
+      "platform",
+      "device_name",
+      "is_active",
+      "created_at",
+      "updated_at"
+    ],
+    "face_embeddings": [
+      "id",
+      "student_id",
+      "embedding_json",
+      "image_path",
+      "model_name",
+      "model_version",
+      "dimension",
+      "detector_name",
+      "distance_metric",
+      "quality_score",
+      "created_at"
+    ],
+    "faculty": [
+      "id",
+      "user_id",
+      "employee_id",
+      "full_name",
+      "department",
+      "phone",
+      "created_at",
+      "avatar_id",
+      "is_deleted",
+      "deleted_at"
+    ],
+    "faculty_assignments": [
+      "id",
+      "faculty_id",
+      "subject_id",
+      "class_id",
+      "created_at"
+    ],
+    "faculty_substitutions": [
+      "id",
+      "department",
+      "absent_faculty_id",
+      "substitute_faculty_id",
+      "date",
+      "period_id",
+      "class_id",
+      "subject_id",
+      "timetable_entry_id",
+      "reason",
+      "status",
+      "created_by_user_id",
+      "created_at",
+      "cancelled_at",
+      "cancelled_by_user_id",
+      "cancellation_reason"
+    ],
+    "holidays": [
+      "id",
+      "title",
+      "description",
+      "holiday_type",
+      "start_date",
+      "end_date",
+      "half_day_period",
+      "scope",
+      "department",
+      "created_by_user_id",
+      "creator_role",
+      "status",
+      "cancellation_reason",
+      "cancelled_by_user_id",
+      "cancelled_at",
+      "created_at",
+      "updated_at"
+    ],
+    "notification_logs": [
+      "id",
+      "user_id",
+      "notification_type",
+      "channel_id",
+      "title",
+      "body",
+      "data_payload",
+      "reference_date",
+      "period_id",
+      "timetable_entry_id",
+      "status",
+      "error_message",
+      "created_at",
+      "is_read",
+      "read_at",
+      "is_pinned",
+      "pinned_at",
+      "is_deleted",
+      "deleted_at"
+    ],
+    "password_change_windows": [
+      "id",
+      "title",
+      "scope",
+      "target_ids",
+      "start_at",
+      "end_at",
+      "is_active",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ],
+    "periods": [
+      "id",
+      "period_number",
+      "name",
+      "start_time",
+      "end_time",
+      "created_at"
+    ],
+    "principal_approval_requests": [
+      "id",
+      "request_type",
+      "title",
+      "description",
+      "department",
+      "institution",
+      "submitted_by_user_id",
+      "status",
+      "reviewed_by_user_id",
+      "review_notes",
+      "reviewed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "principal_preferences": [
+      "id",
+      "user_id",
+      "email_alerts",
+      "daily_digest",
+      "shortage_threshold",
+      "theme",
+      "updated_at"
+    ],
+    "scheduled_notifications": [
+      "id",
+      "admin_id",
+      "audience",
+      "target_type",
+      "target_id",
+      "title",
+      "body",
+      "channel",
+      "priority",
+      "route",
+      "scheduled_at",
+      "status",
+      "recipients_count",
+      "created_at"
+    ],
+    "students": [
+      "id",
+      "roll_number",
+      "full_name",
+      "email",
+      "phone",
+      "class_id",
+      "is_active",
+      "semester",
+      "department",
+      "user_id",
+      "created_at",
+      "avatar_id",
+      "is_deleted",
+      "deleted_at"
+    ],
+    "subjects": [
+      "id",
+      "code",
+      "name",
+      "description",
+      "created_at"
+    ],
+    "support_tickets": [
+      "id",
+      "ticket_number",
+      "title",
+      "description",
+      "category",
+      "priority",
+      "status",
+      "department",
+      "created_by_user_id",
+      "assigned_to_user_id",
+      "attachment_path",
+      "attachment_name",
+      "created_at",
+      "updated_at",
+      "resolved_at",
+      "closed_at",
+      "creator_role",
+      "institution"
+    ],
+    "system_settings": [
+      "id",
+      "key",
+      "value",
+      "description",
+      "updated_at"
+    ],
+    "ticket_messages": [
+      "id",
+      "ticket_id",
+      "sender_user_id",
+      "sender_role",
+      "message",
+      "attachment_path",
+      "attachment_name",
+      "is_read",
+      "read_at",
+      "created_at"
+    ],
+    "timetable_entries": [
+      "id",
+      "day_of_week",
+      "period_id",
+      "assignment_id",
+      "room",
+      "created_at"
+    ],
+    "users": [
+      "id",
+      "username",
+      "email",
+      "hashed_password",
+      "role",
+      "is_active",
+      "session_token",
+      "force_password_change",
+      "failed_login_attempts",
+      "locked_until",
+      "password_changed_at",
+      "password_change_window_id",
+      "login_identifier",
+      "created_at",
+      "avatar_id",
+      "is_deleted",
+      "deleted_at",
+      "mfa_enabled",
+      "totp_secret",
+      "mfa_recovery_codes"
+    ],
+    "web_push_subscriptions": [
+      "id",
+      "user_id",
+      "endpoint",
+      "p256dh",
+      "auth",
+      "user_agent",
+      "platform",
+      "is_active",
+      "last_used_at",
+      "created_at",
+      "updated_at"
+    ]
+  }
+}

@@ -40,6 +40,7 @@ class _FacultyAttendanceEntryScreenState
   bool _isSubmitting = false;
   String? _errorMessage;
   final List<StudentRosterItem> _students = [];
+  final Set<int> _manuallyModifiedStudentIds = {};
   String _searchQuery = '';
 
   @override
@@ -49,6 +50,7 @@ class _FacultyAttendanceEntryScreenState
   }
 
   Future<void> _loadRoster() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -57,28 +59,34 @@ class _FacultyAttendanceEntryScreenState
     try {
       final facultyService =
           Provider.of<FacultyService>(context, listen: false);
-      final response = await facultyService.fetchAttendanceRoster(
-        widget.timetableEntryId,
-        widget.date,
-      );
+      final response = await facultyService
+          .fetchAttendanceRoster(
+            widget.timetableEntryId,
+            widget.date,
+          )
+          .timeout(const Duration(seconds: 16));
 
+      if (!mounted) return;
       setState(() {
         _students.clear();
+        _manuallyModifiedStudentIds.clear();
         for (final s in response.roster) {
           _students.add(s);
         }
         _isLoading = false;
       });
     } on ApiException catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.message;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage =
-            'Unable to load student roster. Please check your connection.';
+            'Unable to load student roster. Please check your connection and tap Retry.';
       });
     }
   }
@@ -102,22 +110,52 @@ class _FacultyAttendanceEntryScreenState
         for (var s in _students) {
           if (recognizedMap.containsKey(s.studentId)) {
             final rec = recognizedMap[s.studentId]!;
-            s.attendanceStatus = 'PRESENT';
             s.recognizedInBatch = true;
             s.recognitionEvidence =
                 'Recognized in ${rec.recognizedInPhotosCount} photo${rec.recognizedInPhotosCount > 1 ? 's' : ''} (${rec.bestConfidence.toStringAsFixed(1)}%)';
+            // Preserve manually confirmed statuses (e.g. Absent/OD) without overwriting
+            final canAutoMarkPresent = s.attendanceStatus == 'UNMARKED' ||
+                (!_manuallyModifiedStudentIds.contains(s.studentId) &&
+                    s.attendanceStatus != 'OD');
+            if (canAutoMarkPresent) {
+              s.attendanceStatus = 'PRESENT';
+              s.odReason = null;
+            }
           }
         }
       });
 
+      final hasFailure = result.photosProcessed == 0 || result.photosFailed > 0;
+      String? firstError;
+      for (final s in result.photoSummaries) {
+        if (s.status == 'ERROR' && (s.errorDetail ?? '').isNotEmpty) {
+          firstError = s.errorDetail;
+          break;
+        }
+      }
+      final String bannerMessage;
+      final Color bannerColor;
+      if (result.photosProcessed == 0) {
+        bannerMessage = firstError != null
+            ? 'Face recognition failed ($firstError).'
+            : 'Face recognition could not process any uploaded photos.';
+        bannerColor = context.colors.error;
+      } else if (hasFailure) {
+        bannerMessage =
+            'Recognized ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'} (${result.photosFailed} failed${firstError != null ? ': $firstError' : ''}).';
+        bannerColor = context.colors.warning;
+      } else {
+        bannerMessage =
+            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.';
+        bannerColor = context.colors.present;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Batch Recognition: ${result.uniqueRecognizedCount} student${result.uniqueRecognizedCount == 1 ? '' : 's'} recognized as Present across ${result.photosProcessed} photo${result.photosProcessed == 1 ? '' : 's'}. Remaining students remain Unmarked.',
-          ),
-          backgroundColor: context.colors.present,
+          content: Text(bannerMessage),
+          backgroundColor: bannerColor,
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 5),
         ),
       );
     }
@@ -127,11 +165,67 @@ class _FacultyAttendanceEntryScreenState
     setState(() {
       for (final s in _students) {
         s.attendanceStatus = status;
+        _manuallyModifiedStudentIds.add(s.studentId);
         if (status != 'OD') {
           s.odReason = null;
         }
       }
     });
+  }
+
+  Future<void> _markRemainingAsAbsent() async {
+    final unmarkedCount =
+        _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
+    if (unmarkedCount == 0) return;
+
+    final colors = context.colors;
+    final typography = context.typography;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+        title: Text(
+          'Mark Remaining as Absent',
+          style: typography.titleMedium.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
+        ),
+        content: Text(
+          'Are you sure you want to mark the remaining $unmarkedCount unmarked student${unmarkedCount == 1 ? '' : 's'} as Absent?',
+          style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: colors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      setState(() {
+        for (final s in _students) {
+          if (s.attendanceStatus == 'UNMARKED') {
+            s.attendanceStatus = 'ABSENT';
+            s.odReason = null;
+            _manuallyModifiedStudentIds.add(s.studentId);
+          }
+        }
+      });
+    }
   }
 
   void _setStatus(StudentRosterItem student, String status) {
@@ -141,6 +235,7 @@ class _FacultyAttendanceEntryScreenState
       setState(() {
         student.attendanceStatus = status;
         student.odReason = null;
+        _manuallyModifiedStudentIds.add(student.studentId);
       });
     }
   }
@@ -194,7 +289,8 @@ class _FacultyAttendanceEntryScreenState
                   return ActionChip(
                     label: Text(p, style: const TextStyle(fontSize: 11)),
                     backgroundColor: colors.surfaceMuted,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.pillBorder),
                     onPressed: () {
                       controller.text = p;
                     },
@@ -208,7 +304,8 @@ class _FacultyAttendanceEntryScreenState
                 decoration: InputDecoration(
                   labelText: 'Reason for On-Duty (OD)',
                   hintText: 'Enter reason or select preset',
-                  border: OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
+                  border:
+                      OutlineInputBorder(borderRadius: AppRadius.mediumBorder),
                   filled: true,
                   fillColor: colors.surfaceMuted,
                 ),
@@ -234,9 +331,11 @@ class _FacultyAttendanceEntryScreenState
                 student.attendanceStatus = 'OD';
                 student.odReason =
                     reason.isNotEmpty ? reason : 'On-Duty Approved';
+                _manuallyModifiedStudentIds.add(student.studentId);
               });
             },
-            child: const Text('Confirm OD', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Confirm OD',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -245,7 +344,8 @@ class _FacultyAttendanceEntryScreenState
 
   Future<void> _submitAttendance() async {
     final colors = context.colors;
-    if (_students.isEmpty) return;
+    final typography = context.typography;
+    if (_students.isEmpty || _isSubmitting) return;
 
     final unmarkedCount =
         _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
@@ -261,6 +361,66 @@ class _FacultyAttendanceEntryScreenState
       );
       return;
     }
+
+    final presentCount =
+        _students.where((s) => s.attendanceStatus == 'PRESENT').length;
+    final absentCount =
+        _students.where((s) => s.attendanceStatus == 'ABSENT').length;
+    final odCount = _students.where((s) => s.attendanceStatus == 'OD').length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+        title: Text(
+          'Confirm Attendance Submission',
+          style: typography.titleMedium.copyWith(
+            fontWeight: FontWeight.bold,
+            color: colors.textPrimary,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${widget.subjectName} (${widget.subjectCode}) • ${widget.periodName}',
+              style: typography.bodySmall.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Total: ${_students.length}   Present: $presentCount   Absent: $absentCount   OD: $odCount',
+              style: typography.bodyMedium.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: colors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm Submit',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
 
     setState(() {
       _isSubmitting = true;
@@ -302,7 +462,8 @@ class _FacultyAttendanceEntryScreenState
 
       String userMessage = e.message;
       if (e.statusCode == 403) {
-        userMessage = 'You are not authorized to mark attendance for this class.';
+        userMessage =
+            'You are not authorized to mark attendance for this class.';
       } else if (e.message.toLowerCase().contains('not open yet') ||
           e.message.toLowerCase().contains('ends at')) {
         userMessage = e.message;
@@ -324,7 +485,8 @@ class _FacultyAttendanceEntryScreenState
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Unable to submit attendance. Check your connection.'),
+          content:
+              const Text('Unable to submit attendance. Check your connection.'),
           backgroundColor: colors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -348,17 +510,41 @@ class _FacultyAttendanceEntryScreenState
         _students.where((s) => s.attendanceStatus == 'PRESENT').length;
     final absentCount =
         _students.where((s) => s.attendanceStatus == 'ABSENT').length;
-    final odCount =
-        _students.where((s) => s.attendanceStatus == 'OD').length;
+    final odCount = _students.where((s) => s.attendanceStatus == 'OD').length;
     final unmarkedCount =
         _students.where((s) => s.attendanceStatus == 'UNMARKED').length;
 
+    final isCompactLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+            MediaQuery.sizeOf(context).height < 520;
+
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: isCompactLandscape ? 40 : null,
         title: const Text('Mark Attendance'),
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: colors.primary))
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeaderCard(),
+                  const Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: AppSpacing.md),
+                          Text('Loading student roster...'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : _errorMessage != null
               ? Center(
                   child: Padding(
@@ -378,7 +564,8 @@ class _FacultyAttendanceEntryScreenState
                           Text(
                             _errorMessage!,
                             textAlign: TextAlign.center,
-                            style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                            style: typography.bodyMedium
+                                .copyWith(color: colors.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           PrimaryButton(
@@ -391,89 +578,95 @@ class _FacultyAttendanceEntryScreenState
                     ),
                   ),
                 )
-              : Column(
-                  children: [
-                    // Header card with slot info
-                    _buildHeaderCard(),
-
-                    // Summary and Quick Actions bar
-                    _buildSummaryAndActions(
-                        presentCount, absentCount, odCount, unmarkedCount),
-
-                    // Search input
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
-                      ),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Search by roll number or name...',
-                          prefixIcon: Icon(Icons.search, size: 20, color: colors.textMuted),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.pillBorder,
-                            borderSide: BorderSide(color: colors.glassBorder),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: AppRadius.pillBorder,
-                            borderSide: BorderSide(color: colors.glassBorder),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: AppRadius.pillBorder,
-                            borderSide: BorderSide(color: colors.primary, width: 1.5),
-                          ),
-                          filled: true,
-                          fillColor: colors.glassSurfaceStrong,
+              : CustomScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                        child: _buildHeaderCard(compact: isCompactLandscape)),
+                    SliverToBoxAdapter(
+                      child: _buildSummaryAndActions(
+                          presentCount, absentCount, odCount, unmarkedCount,
+                          compact: isCompactLandscape),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
                         ),
-                        onChanged: (val) {
-                          setState(() {
-                            _searchQuery = val.trim();
-                          });
-                        },
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: 'Search by roll number or name...',
+                            prefixIcon: Icon(Icons.search,
+                                size: 20, color: colors.textMuted),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: AppRadius.pillBorder,
+                              borderSide: BorderSide(color: colors.glassBorder),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: AppRadius.pillBorder,
+                              borderSide: BorderSide(color: colors.glassBorder),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: AppRadius.pillBorder,
+                              borderSide:
+                                  BorderSide(color: colors.primary, width: 1.5),
+                            ),
+                            filled: true,
+                            fillColor: colors.glassSurfaceStrong,
+                          ),
+                          onChanged: (val) {
+                            setState(() {
+                              _searchQuery = val.trim();
+                            });
+                          },
+                        ),
                       ),
                     ),
-
-                    // Roster list
-                    Expanded(
-                      child: filtered.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No matching students found.',
-                                style: TextStyle(color: colors.textMuted),
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.md,
-                                0,
-                                AppSpacing.md,
-                                90,
-                              ),
-                              itemCount: filtered.length,
-                              itemBuilder: (ctx, idx) {
-                                return _buildStudentCard(filtered[idx], idx + 1);
-                              },
-                            ),
-                    ),
+                    if (filtered.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Text(
+                            'No matching students found.',
+                            style: TextStyle(color: colors.textMuted),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                        sliver: SliverList.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (_, index) =>
+                              _buildStudentCard(filtered[index], index + 1),
+                        ),
+                      ),
                   ],
                 ),
-      bottomSheet: _isLoading || _errorMessage != null
+      bottomNavigationBar: _isLoading || _errorMessage != null
           ? null
           : Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: isCompactLandscape ? 6 : AppSpacing.md,
+              ),
               decoration: BoxDecoration(
                 color: colors.glassSurfaceStrong,
                 border: Border(top: BorderSide(color: colors.glassBorder)),
                 boxShadow: AppGlass.shadowElevated,
               ),
               child: SafeArea(
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
+                top: false,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: isCompactLandscape ? 38 : AppSize.minTouchTarget,
+                  ),
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.primary,
@@ -508,9 +701,49 @@ class _FacultyAttendanceEntryScreenState
     );
   }
 
-  Widget _buildHeaderCard() {
+  Widget _buildHeaderCard({bool compact = false}) {
     final colors = context.colors;
     final typography = context.typography;
+
+    if (compact) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(AppSpacing.md, 4, AppSpacing.md, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.primary,
+          borderRadius: AppRadius.mediumBorder,
+        ),
+        child: Row(
+          children: [
+            Text(
+              widget.periodName,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: colors.onPrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${widget.subjectName} (${widget.subjectCode}) • ${widget.className}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              widget.date,
+              style: TextStyle(fontSize: 11, color: colors.onHeroSecondary),
+            ),
+          ],
+        ),
+      );
+    }
 
     return GlassCard(
       variant: GlassCardVariant.hero,
@@ -519,39 +752,38 @@ class _FacultyAttendanceEntryScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colors.heroChip,
-                  borderRadius: AppRadius.smallBorder,
-                ),
-                child: Text(
-                  widget.periodName,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: colors.accentOnHero,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: colors.heroChip,
+                    borderRadius: AppRadius.smallBorder,
+                  ),
+                  child: Text(
+                    widget.periodName,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: colors.accentOnHero,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
+                Text(
                   widget.periodTime,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: colors.onHero,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Container(
+                Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: colors.heroChip,
@@ -564,12 +796,10 @@ class _FacultyAttendanceEntryScreenState
                       fontWeight: FontWeight.w500,
                       color: colors.onHeroSecondary,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -595,9 +825,61 @@ class _FacultyAttendanceEntryScreenState
   }
 
   Widget _buildSummaryAndActions(
-      int presentCount, int absentCount, int odCount, int unmarkedCount) {
+      int presentCount, int absentCount, int odCount, int unmarkedCount,
+      {bool compact = false}) {
     final colors = context.colors;
     final total = _students.length;
+
+    if (compact) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: colors.glassSurfaceStrong,
+          borderRadius: AppRadius.mediumBorder,
+          border: Border.all(color: colors.glassBorder),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Total: $total  P: $presentCount  A: $absentCount  OD: $odCount  Unmarked: $unmarkedCount',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.textPrimary),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  ),
+                  onPressed: _openBatchPhotoPicker,
+                  child: const Text('Batch', style: TextStyle(fontSize: 11)),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  ),
+                  onPressed: () => _markAll('PRESENT'),
+                  child: const Text('All P', style: TextStyle(fontSize: 11)),
+                ),
+                if (unmarkedCount > 0)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    ),
+                    onPressed: _markRemainingAsAbsent,
+                    child: const Text('Rem. A', style: TextStyle(fontSize: 11)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return GlassCard(
       variant: GlassCardVariant.standard,
@@ -605,15 +887,20 @@ class _FacultyAttendanceEntryScreenState
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildStatCounter('Total', '$total', colors.textPrimary),
-              _buildStatCounter('Present', '$presentCount', colors.present),
-              _buildStatCounter('Absent', '$absentCount', colors.error),
-              _buildStatCounter('OD', '$odCount', colors.warning),
-              _buildStatCounter('Unmarked', '$unmarkedCount', colors.textMuted),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceAround,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _buildStatCounter('Total', '$total', colors.textPrimary),
+                _buildStatCounter('Present', '$presentCount', colors.present),
+                _buildStatCounter('Absent', '$absentCount', colors.error),
+                _buildStatCounter('OD', '$odCount', colors.warning),
+                _buildStatCounter('Unmarked', '$unmarkedCount', colors.textMuted),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -628,9 +915,11 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: _openBatchPhotoPicker,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 16),
@@ -642,9 +931,11 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.present,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.present),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _markAll('PRESENT'),
                 icon: const Icon(Icons.check_circle_outline, size: 16),
@@ -656,15 +947,40 @@ class _FacultyAttendanceEntryScreenState
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.error,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: BorderSide(color: colors.error),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.pillBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
                 ),
                 onPressed: () => _markAll('ABSENT'),
                 icon: const Icon(Icons.cancel_outlined, size: 16),
                 label: const Text(
                   'All Absent',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colors.error,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: colors.surfaceMuted,
+                  disabledForegroundColor: colors.textMuted,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.pillBorder),
+                  elevation: 0,
+                ),
+                onPressed:
+                    unmarkedCount > 0 ? _markRemainingAsAbsent : null,
+                icon: const Icon(Icons.person_off_outlined, size: 16),
+                label: Text(
+                  unmarkedCount > 0
+                      ? 'Mark All Remaining as Absent ($unmarkedCount)'
+                      : 'Mark All Remaining as Absent',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -755,18 +1071,21 @@ class _FacultyAttendanceEntryScreenState
                     ),
                     Text(
                       student.rollNumber,
-                      style: typography.caption.copyWith(color: colors.textMuted),
+                      style:
+                          typography.caption.copyWith(color: colors.textMuted),
                     ),
                     if (student.recognizedInBatch && isPresent)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Row(
                           children: [
-                            Icon(Icons.face_retouching_natural, size: 12, color: colors.present),
+                            Icon(Icons.face_retouching_natural,
+                                size: 12, color: colors.present),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                student.recognitionEvidence ?? 'Recognized via Photo',
+                                student.recognitionEvidence ??
+                                    'Recognized via Photo',
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: colors.present,
@@ -816,11 +1135,13 @@ class _FacultyAttendanceEntryScreenState
               child: GestureDetector(
                 onTap: () => _showOdReasonDialog(student),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: colors.warningBg,
                     borderRadius: AppRadius.pillBorder,
-                    border: Border.all(color: colors.warning.withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: colors.warning.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -858,37 +1179,64 @@ class _FacultyAttendanceEntryScreenState
   }) {
     final colors = context.colors;
 
-    return InkWell(
+    final foreground = selectedColor.computeLuminance() > 0.179
+        ? Colors.black
+        : Colors.white;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: switch (label) {
+        'P' => 'Present',
+        'A' => 'Absent',
+        _ => 'On duty',
+      },
+      excludeSemantics: true,
       onTap: onTap,
-      borderRadius: AppRadius.smallBorder,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? selectedColor : colors.surfaceMuted,
-          borderRadius: AppRadius.smallBorder,
-          border: Border.all(
-            color: isSelected ? selectedColor : colors.border,
-            width: isSelected ? 1.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.smallBorder,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: AppSize.minTouchTarget,
+          height: AppSize.minTouchTarget,
+          decoration: BoxDecoration(
+            color: isSelected ? selectedColor : colors.surfaceMuted,
+            borderRadius: AppRadius.smallBorder,
+            border: Border.all(
+              color: isSelected ? selectedColor : colors.border,
+              width: isSelected ? 1.5 : 1,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: selectedColor.withValues(alpha: 0.3),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: selectedColor.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+          child: Stack(
+            alignment: Alignment.center,
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: isSelected ? foreground : colors.textSecondary,
                   ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: isSelected ? Colors.white : colors.textSecondary,
+                ),
+              ),
+              if (isSelected)
+                Positioned(
+                  right: 3,
+                  top: 3,
+                  child: Icon(Icons.check, size: 12, color: foreground),
+                ),
+            ],
           ),
         ),
       ),

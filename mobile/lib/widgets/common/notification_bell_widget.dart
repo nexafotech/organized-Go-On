@@ -26,6 +26,7 @@ class NotificationBellWidget extends StatelessWidget {
   final Color? badgeBorderColor;
   final double iconSize;
   final VoidCallback? onCustomTap;
+  final int? count;
 
   const NotificationBellWidget({
     Key? key,
@@ -35,6 +36,7 @@ class NotificationBellWidget extends StatelessWidget {
     this.badgeBorderColor,
     this.iconSize = 22.0,
     this.onCustomTap,
+    this.count,
   }) : super(key: key);
 
   @override
@@ -47,7 +49,7 @@ class NotificationBellWidget extends StatelessWidget {
       notifService = null;
     }
 
-    final unread = notifService?.unreadCount ?? 0;
+    final unread = count ?? notifService?.unreadCount ?? 0;
     final bellColor = unread > 0
         ? (activeColor ?? colors.accent)
         : (inactiveColor ?? colors.textSecondary);
@@ -58,9 +60,8 @@ class NotificationBellWidget extends StatelessWidget {
           ? 'Notifications, $unread unread'
           : 'Notifications, no unread',
       child: Tooltip(
-        message: unread > 0
-            ? 'Notifications ($unread unread)'
-            : 'Notifications',
+        message:
+            unread > 0 ? 'Notifications ($unread unread)' : 'Notifications',
         child: SizedBox(
           width: 42,
           height: 42,
@@ -70,7 +71,7 @@ class NotificationBellWidget extends StatelessWidget {
             children: [
               IconButton(
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: Icon(
                   unread > 0
                       ? Icons.notifications_active_rounded

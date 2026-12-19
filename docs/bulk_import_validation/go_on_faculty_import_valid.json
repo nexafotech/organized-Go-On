@@ -1,0 +1,34 @@
+[
+  {
+    "username": "dr_alice",
+    "email": "alice@foodtech.college.edu",
+    "employee_id": "FAC_FT_101",
+    "full_name": "Dr. Alice Henderson",
+    "department": "Food Technology",
+    "password": "FacultySecret123!"
+  },
+  {
+    "username": "prof_bob",
+    "email": "bob@foodtech.college.edu",
+    "employee_id": "FAC_FT_102",
+    "full_name": "Prof. Bob Jenkins",
+    "department": "Food Technology",
+    "password": "FacultySecret123!"
+  },
+  {
+    "username": "dr_carol",
+    "email": "carol@foodtech.college.edu",
+    "employee_id": "FAC_FT_103",
+    "full_name": "Dr. Carol Danvers",
+    "department": "Food Technology",
+    "password": "FacultySecret123!"
+  },
+  {
+    "username": "dr_david",
+    "email": "david@foodtech.college.edu",
+    "employee_id": "FAC_FT_104",
+    "full_name": "Dr. David Miller",
+    "department": "Food Technology",
+    "password": "FacultySecret123!"
+  }
+]

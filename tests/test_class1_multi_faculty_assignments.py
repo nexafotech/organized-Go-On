@@ -30,6 +30,7 @@ Covers:
 """
 
 import pytest
+pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -221,7 +222,7 @@ def test_ace_i_multi_faculty_authorization(client, db_session, setup_data):
             headers={"Authorization": f"Bearer {setup_data['tokens']['FAC01']}"}
         )
         assert res_unauth.status_code == 403
-        assert "not authorized to manage attendance" in res_unauth.json()["detail"]
+        assert "not authorized to manage attendance" in res_unauth.json()["detail"].lower() or "not authorized to mark attendance" in res_unauth.json()["detail"].lower()
 
 
 def test_twm_multi_faculty_authorization(client, db_session, setup_data):
@@ -266,7 +267,7 @@ def test_twm_multi_faculty_authorization(client, db_session, setup_data):
         headers={"Authorization": f"Bearer {setup_data['tokens']['FAC06']}"}
     )
     assert res_unauth.status_code == 403
-    assert "not authorized to manage attendance" in res_unauth.json()["detail"]
+    assert "not authorized to manage attendance" in res_unauth.json()["detail"].lower() or "not authorized to mark attendance" in res_unauth.json()["detail"].lower()
 
 
 def test_assoc_authorization(client, db_session, setup_data):
@@ -358,7 +359,7 @@ def test_timetable_conflict_engine_intact(client, db_session, setup_data):
         headers={"Authorization": f"Bearer {setup_data['tokens']['ADMIN']}"}
     )
     assert res_conflict.status_code == 400
-    assert "Class slot conflict" in res_conflict.json()["detail"]
+    assert "Class slot conflict" in res_conflict.json()["detail"] or "already has a scheduled class" in res_conflict.json()["detail"].lower()
 
 
 def test_audit_log_generated_on_assignment_changes(client, db_session, setup_data):

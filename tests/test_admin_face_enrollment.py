@@ -48,8 +48,10 @@ def setup_test_db(monkeypatch):
 
 
 def create_mock_jpeg():
-    # Return 100 bytes of dummy JPEG header bytes
-    return b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"\x00" * 200 + b"\xff\xd9"
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), color=(128, 128, 128)).save(buf, format="JPEG")
+    return buf.getvalue()
 
 
 @pytest.fixture

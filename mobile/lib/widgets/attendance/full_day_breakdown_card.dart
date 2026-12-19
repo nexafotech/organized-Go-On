@@ -18,6 +18,7 @@ class FullDayBreakdownCard extends StatelessWidget {
   final List<SubjectAttendanceModel>? subjects;
   final List<TimetableItemModel>? timetable;
   final VoidCallback? onViewDetails;
+  final Map<String, dynamic>? holidayInfo;
 
   const FullDayBreakdownCard({
     Key? key,
@@ -25,6 +26,7 @@ class FullDayBreakdownCard extends StatelessWidget {
     this.subjects,
     this.timetable,
     this.onViewDetails,
+    this.holidayInfo,
   }) : super(key: key);
 
   String _formatDate(String? rawDate) {
@@ -41,7 +43,20 @@ class FullDayBreakdownCard extends StatelessWidget {
   }
 
   static String _monthName(int m) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return (m >= 1 && m <= 12) ? months[m - 1] : '';
   }
 
@@ -53,7 +68,8 @@ class FullDayBreakdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final bool hasRecordedAttendance = entry != null && entry!.periods.isNotEmpty;
+    final bool hasRecordedAttendance =
+        entry != null && entry!.periods.isNotEmpty;
 
     // Resolve effective periods specifically for the target day of the week
     final List<PeriodEntryModel> effectivePeriods = [];
@@ -67,7 +83,15 @@ class FullDayBreakdownCard extends StatelessWidget {
         final parsed = DateTime.tryParse(entry!.date);
         if (parsed != null) targetDate = parsed;
       }
-      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const days = [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday'
+      ];
       final targetDay = days[targetDate.weekday - 1];
 
       // Filter timetable specifically for this day of week (avoids dumping all 42 weekly items)
@@ -104,10 +128,22 @@ class FullDayBreakdownCard extends StatelessWidget {
       } else {
         final fallbackSlots = [
           {'num': 1, 'name': 'Foundations of Data Science', 'code': 'FDS'},
-          {'num': 2, 'name': 'Discrete Mathematics for Computing', 'code': 'DMC'},
-          {'num': 3, 'name': 'Digital Principles & Computer Org', 'code': 'DPCO'},
+          {
+            'num': 2,
+            'name': 'Discrete Mathematics for Computing',
+            'code': 'DMC'
+          },
+          {
+            'num': 3,
+            'name': 'Digital Principles & Computer Org',
+            'code': 'DPCO'
+          },
           {'num': 4, 'name': 'Data Structures', 'code': 'DS'},
-          {'num': 5, 'name': 'Object Oriented Programming Systems', 'code': 'OOPS'},
+          {
+            'num': 5,
+            'name': 'Object Oriented Programming Systems',
+            'code': 'OOPS'
+          },
           {'num': 6, 'name': 'Universal Human Values', 'code': 'UHV'},
           {'num': 7, 'name': 'Indian Knowledge System', 'code': 'IKS'},
         ];
@@ -124,9 +160,17 @@ class FullDayBreakdownCard extends StatelessWidget {
     }
 
     final totalPeriods = effectivePeriods.length;
-    final presentCount = effectivePeriods.where((p) => p.status.toUpperCase() == 'P' || p.status.toUpperCase() == 'PRESENT').length;
-    final odCount = effectivePeriods.where((p) => p.status.toUpperCase() == 'OD').length;
-    final absentCount = effectivePeriods.where((p) => p.status.toUpperCase() == 'A' || p.status.toUpperCase() == 'ABSENT').length;
+    final presentCount = effectivePeriods
+        .where((p) =>
+            p.status.toUpperCase() == 'P' ||
+            p.status.toUpperCase() == 'PRESENT')
+        .length;
+    final odCount =
+        effectivePeriods.where((p) => p.status.toUpperCase() == 'OD').length;
+    final absentCount = effectivePeriods
+        .where((p) =>
+            p.status.toUpperCase() == 'A' || p.status.toUpperCase() == 'ABSENT')
+        .length;
 
     final String statusLabel;
     final Color statusColor;
@@ -147,7 +191,9 @@ class FullDayBreakdownCard extends StatelessWidget {
       statusColor = colors.primary;
     }
 
-    final double pct = totalPeriods > 0 ? ((presentCount + odCount) / totalPeriods * 100.0) : 0.0;
+    final double pct = totalPeriods > 0
+        ? ((presentCount + odCount) / totalPeriods * 100.0)
+        : 0.0;
     final formattedDateStr = _formatDate(entry?.date);
 
     final String summarySubtitle = hasRecordedAttendance
@@ -176,6 +222,114 @@ class FullDayBreakdownCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (holidayInfo != null) ...[
+                  Builder(builder: (_) {
+                    final isHalf = holidayInfo!['holiday_type'] == 'HALF_DAY';
+                    final holidayAccent = isHalf
+                        ? (colors.isDark
+                            ? const Color(0xFF5EEAD4)
+                            : const Color(0xFF0F766E))
+                        : (colors.isDark
+                            ? const Color(0xFFC4B5FD)
+                            : const Color(0xFF5B21B6));
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: holidayAccent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: holidayAccent.withValues(alpha: 0.35),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                isHalf
+                                    ? Icons.event_available_rounded
+                                    : Icons.celebration_rounded,
+                                color: holidayAccent,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isHalf ? 'HALF-DAY HOLIDAY' : 'HOLIDAY',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                    color: holidayAccent,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceElevated
+                                      .withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  holidayInfo!['scope'] == 'INSTITUTION'
+                                      ? 'INSTITUTION-WIDE'
+                                      : 'DEPARTMENT: ${holidayInfo!['department'] ?? ""}',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: holidayAccent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            holidayInfo!['title'] ?? 'Holiday',
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary),
+                          ),
+                          if (holidayInfo!['description'] != null &&
+                              holidayInfo!['description']
+                                  .toString()
+                                  .trim()
+                                  .isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              holidayInfo!['description'],
+                              style: TextStyle(
+                                  fontSize: 12, color: colors.textSecondary),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            holidayInfo!['explanation'] ?? 'Attendance is not required for holiday-exempt sessions.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
                 // Header Row: Date & Status Pill
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -194,7 +348,8 @@ class FullDayBreakdownCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
@@ -253,7 +408,8 @@ class FullDayBreakdownCard extends StatelessWidget {
                       }
 
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                           color: pBg,
                           borderRadius: BorderRadius.circular(10),
@@ -287,10 +443,14 @@ class FullDayBreakdownCard extends StatelessWidget {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      _buildLegendItem('Present', colors.present, Icons.check_rounded, colors),
-                      _buildLegendItem('Absent', colors.absent, Icons.close_rounded, colors),
-                      _buildLegendItem('On-Duty', colors.od, Icons.verified_rounded, colors),
-                      _buildLegendItem('Scheduled', colors.textMuted, Icons.schedule_rounded, colors),
+                      _buildLegendItem('Present', colors.present,
+                          Icons.check_rounded, colors),
+                      _buildLegendItem(
+                          'Absent', colors.absent, Icons.close_rounded, colors),
+                      _buildLegendItem(
+                          'On-Duty', colors.od, Icons.verified_rounded, colors),
+                      _buildLegendItem('Scheduled', colors.textMuted,
+                          Icons.schedule_rounded, colors),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -298,7 +458,8 @@ class FullDayBreakdownCard extends StatelessWidget {
 
                 // Subject-by-Subject Attendance List Container
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: colors.glassSurfaceSubtle,
                     borderRadius: BorderRadius.circular(16),
@@ -319,19 +480,24 @@ class FullDayBreakdownCard extends StatelessWidget {
                     if (onViewDetails != null) {
                       onViewDetails!();
                     } else {
-                      final targetEntry = entry ?? DateWiseEntryModel(
-                        date: DateTime.now().toIso8601String().split('T').first,
-                        dailyResult: statusLabel,
-                        morningStatus: statusLabel,
-                        afternoonStatus: statusLabel,
-                        periods: effectivePeriods,
-                      );
+                      final targetEntry = entry ??
+                          DateWiseEntryModel(
+                            date: DateTime.now()
+                                .toIso8601String()
+                                .split('T')
+                                .first,
+                            dailyResult: statusLabel,
+                            morningStatus: statusLabel,
+                            afternoonStatus: statusLabel,
+                            periods: effectivePeriods,
+                          );
                       DateDetailSheet.show(context, targetEntry);
                     }
                   },
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 16),
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
@@ -369,7 +535,8 @@ class FullDayBreakdownCard extends StatelessWidget {
     );
   }
 
-  Widget _buildLegendItem(String label, Color color, IconData icon, AppColors colors) {
+  Widget _buildLegendItem(
+      String label, Color color, IconData icon, AppColors colors) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -387,7 +554,8 @@ class FullDayBreakdownCard extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildSubjectRows(List<PeriodEntryModel> periods, AppColors colors) {
+  List<Widget> _buildSubjectRows(
+      List<PeriodEntryModel> periods, AppColors colors) {
     if (periods.isEmpty) {
       return [
         Padding(
@@ -418,7 +586,9 @@ class FullDayBreakdownCard extends StatelessWidget {
         statusStr = 'Scheduled';
       }
 
-      final subjectTitle = p.subjectName ?? p.periodName ?? 'Period ${p.periodNumber ?? (i + 1)}';
+      final subjectTitle = p.subjectName ??
+          p.periodName ??
+          'Period ${p.periodNumber ?? (i + 1)}';
 
       rows.add(
         Padding(

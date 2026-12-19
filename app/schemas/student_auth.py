@@ -55,6 +55,8 @@ class StudentMeOut(BaseModel):
     pure_present: Optional[int] = None
     absent: int = 0
     od: int = 0
+    full_day_present: int = 0
+    full_day_absent: int = 0
     half_day_present: int = 0
     half_day_absent: int = 0
     percentage: float = 0.0
@@ -66,6 +68,10 @@ class StudentMeOut(BaseModel):
     required_future_classes: int = 0
     estimated_working_days: int = 0
     missable_future_classes: int = 0
+    # Biometric enrollment state
+    is_face_enrolled: bool = False
+    face_templates_count: int = 0
+    biometric_status: str = "ENROLLMENT_INCOMPLETE"
 
     class Config:
         from_attributes = True
@@ -123,6 +129,8 @@ class SubjectAttendanceDetail(BaseModel):
 class PeriodEntry(BaseModel):
     period_number: Optional[int] = None
     period_name: Optional[str] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
     subject_code: Optional[str] = None
     subject_name: Optional[str] = None
     status: str
@@ -167,6 +175,10 @@ class StudentAttendanceReport(BaseModel):
     required_future_classes: int = 0
     estimated_working_days: int = 0
     missable_future_classes: int = 0
+    # Biometric enrollment state
+    is_face_enrolled: bool = False
+    face_templates_count: int = 0
+    biometric_status: str = "ENROLLMENT_INCOMPLETE"
     # Period-wise summary
     period_summary: List[PeriodAttendanceRow] = []
     # Subject-wise

@@ -1,0 +1,13 @@
+# GO-ON – Role Functionality Audit
+
+**Status:** Phase Three, Four, Seven, Eleven, Twelve, Thirteen & Fourteen Live Web Verification Completed (`2026-12-05`)
+
+| Role | Login | Dashboard | Profile | Notifs | Modules/Tabs | Filters/Search | CRUD | Exports | Logout/Reload | Live Status / Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Super Admin (Web `/admin/`)** | `PASS` | `PASS` | - | `PASS` (Badge/Logs) | `PARTIAL` (`BUG-003` `'advisors'` title) | `PASS` | `PARTIAL` (`BUG-017` hardcoded path) | `FAIL` (`BUG-001` APK 404, `BUG-002` CSV->PDF) | `PASS` (`401` console note on initial load) | Live Dev tested across all 21 tabs (`task-60710`): `BUG-001`, `BUG-003`, `BUG-010` (`120` in biometrics/advisors vs `118`), `BUG-017` confirmed |
+| **Super Admin (Flutter Web)** | `PASS` | `PASS` | `PASS` | `PASS` | `FAIL` (`BUG-010`: `120` students, `11` faculty) | `PASS` | `PASS` | Verified code paths | `PASS` (reload persisted) | Confirmed `120` Total / `35` Enrolled / `85` Pending (`admin_01_dashboard.png`) |
+| **Principal (Flutter Web)** | `PASS` | `PASS` | `PASS` | `PASS` (`33` unread) | `PASS` (Overview, Depts, Attendance, Reports, Support) | `PASS` | `PASS` | `FAIL` (`BUG-013`: exports omit `CANCELLED`/OD mode) | `PASS` (reload persisted) | Shows `118` Active Enrolled & `72.3%` shortage match, `80.8%` vs Admin `81.0%` (`BUG-013`) |
+| **HOD (Flutter Web)** | `PASS` | `PASS` | `PASS` | `PASS` (`32` unread) | `PASS` (`Shortage (<75%)` dropdown + `Today's Absentees` verified!) | `PASS` | `PASS` (Messages UI) | `FAIL` (`BUG-013`: attendance export omits `CANCELLED`) | `PASS` (reload persisted) | `hod_shortage.png` & `hod_messages_history.png` verified; `BUG-007` (`Santhiya` P1 overlap) visible |
+| **Faculty + Advisor (Flutter Web)** | `PASS` | `PASS` (`1:34 PM`) | `PASS` | `PASS` (`65` unread) | `FAIL` (`BUG-007`: `P1 IKS` dropped in Attendance tab via `GlobalKey` collision; Advisor tab works) | `PASS` | `FAIL` (`BUG-010`: archived faculty listed in `yesterday_periods`) | `PASS` (`attendance_report_service`) | `PASS` (reload persisted) | Testing live Batch Photos upload on Advisor `P3` in `task-60838` |
+| **Student (Flutter Web)** | `PASS` (`721025149007`) | `PASS` (`80.9%`) | `PASS` | `PASS` (`56` unread + permission prompt) | `PASS` (Overall/Day-wise/Timetable/Profile) | `PASS` | `FAIL` (`BUG-015`: Web biometric `dart:io.File` upload broken) | N/A | `PASS` (reload persisted) | UI math `38/47 = 80.9%` exact; Web Push prompt rendered (`student_01_dashboard.png`) |
+| **Android Native (`adb`)** | - | - | - | - | - | - | - | - | - | `BLOCKED` (No device attached via `adb devices -l`) |

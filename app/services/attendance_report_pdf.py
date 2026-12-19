@@ -90,8 +90,8 @@ def _styles():
     }
 
 
-def _p(text: str, style) -> Paragraph:
-    return Paragraph(escape(str(text)), style)
+def _p(text: object, style) -> Paragraph:
+    return Paragraph(escape("" if text is None else str(text)), style)
 
 
 def _pct(v) -> str:
@@ -126,7 +126,7 @@ def _brand_header(report: AttendanceRangeReport, st) -> Table:
     text_cell = [
         Paragraph(escape(BRAND_NAME), brand),
         Paragraph("ATTENDANCE REPORT", title),
-        Paragraph(escape(report.institution), sub),
+        Paragraph(escape("" if report.institution is None else str(report.institution)), sub),
     ]
 
     logo_path = badge_path()

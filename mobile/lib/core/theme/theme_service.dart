@@ -9,7 +9,9 @@ class ThemeService extends ChangeNotifier {
 
   ThemeService({AppPreferencesService? prefs, ThemeMode? initialThemeMode})
       : _prefs = prefs ?? AppPreferencesService(),
-        _themeMode = (initialThemeMode == ThemeMode.dark) ? ThemeMode.dark : ThemeMode.light {
+        _themeMode = (initialThemeMode == ThemeMode.dark)
+            ? ThemeMode.dark
+            : ThemeMode.light {
     _applySystemOverlay();
     if (initialThemeMode == null) {
       _loadTheme();
@@ -27,8 +29,10 @@ class ThemeService extends ChangeNotifier {
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
           statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-          systemNavigationBarColor: isDark ? const Color(0xFF0D0C13) : const Color(0xFFF6F1EA),
-          systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarColor:
+              isDark ? const Color(0xFF0D0C13) : const Color(0xFFF6F1EA),
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
           systemNavigationBarDividerColor: Colors.transparent,
         ),
       );
@@ -61,13 +65,15 @@ class ThemeService extends ChangeNotifier {
   static const ThemeMode themeModeLight = ThemeMode.light;
 
   Future<void> setThemeMode(ThemeMode mode) async {
-    final targetMode = (mode == ThemeMode.dark) ? ThemeMode.dark : ThemeMode.light;
+    final targetMode =
+        (mode == ThemeMode.dark) ? ThemeMode.dark : ThemeMode.light;
     if (_themeMode == targetMode) return;
     _themeMode = targetMode;
     _applySystemOverlay();
     notifyListeners();
     try {
-      await _prefs.saveThemeMode(targetMode == ThemeMode.dark ? 'dark' : 'light');
+      await _prefs
+          .saveThemeMode(targetMode == ThemeMode.dark ? 'dark' : 'light');
     } catch (_) {}
   }
 }
@@ -76,12 +82,14 @@ class ThemeService extends ChangeNotifier {
 /// [ThemeService] if no Provider<ThemeService> is present in the widget tree
 /// (e.g. during isolated widget tests).
 class SafeThemeConsumer extends StatelessWidget {
-  final Widget Function(BuildContext context, ThemeService themeService, Widget? child) builder;
+  final Widget Function(
+      BuildContext context, ThemeService themeService, Widget? child) builder;
   final Widget? child;
 
   const SafeThemeConsumer({super.key, required this.builder, this.child});
 
-  static final ThemeService _fallback = ThemeService(initialThemeMode: ThemeMode.light);
+  static final ThemeService _fallback =
+      ThemeService(initialThemeMode: ThemeMode.light);
   static ThemeMode get fallbackThemeMode => _fallback.themeMode;
 
   @override

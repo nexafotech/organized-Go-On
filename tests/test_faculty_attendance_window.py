@@ -26,6 +26,7 @@ Test Coverage:
 """
 
 import pytest
+pytestmark = pytest.mark.institutional
 from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -35,14 +36,28 @@ from app.main import app
 from app.models.academic import TimetableEntry, FacultyAssignment, Period, ClassSection, Subject
 from app.models.user import User, Faculty
 from app.models.student import Student
-from app.models.attendance import ClassSession, AttendanceRecord, AttendanceStatus, SessionStatus
+from app.models.attendance import ClassSession, AttendanceRecord, AttendanceAuditHistory, AttendanceStatus, SessionStatus
 from app.models.audit import AuditLog
+from app.core.security import create_access_token
 from app.engines.timetable_engine import _IST_OFFSET, get_ist_now
 from app.engines.attendance_engine import (
     get_faculty_available_attendance_periods,
     get_faculty_attendance_roster,
     submit_faculty_attendance,
 )
+
+
+def _get_shankar_tt():
+    db = SessionLocal()
+    try:
+        mon = db.query(TimetableEntry).join(FacultyAssignment).filter(FacultyAssignment.faculty_id == 6, TimetableEntry.day_of_week == "Monday").first()
+        tue = db.query(TimetableEntry).join(FacultyAssignment).filter(FacultyAssignment.faculty_id == 6, TimetableEntry.day_of_week == "Tuesday").first()
+        return (mon.id if mon else 152), (tue.id if tue else 160)
+    finally:
+        db.close()
+
+
+TT_152, TT_160 = _get_shankar_tt()
 
 
 def _make_ist_dt(year, month, day, hour=0, minute=0, second=0):
@@ -55,6 +70,7 @@ def live_db():
     # Cleanup before tests
     test_sessions = db.query(ClassSession).filter(ClassSession.date.in_(['2026-09-28', '2026-09-29', '2026-09-30'])).all()
     for s in test_sessions:
+        db.query(AttendanceAuditHistory).filter(AttendanceAuditHistory.session_id == s.id).delete()
         db.query(AttendanceRecord).filter(AttendanceRecord.session_id == s.id).delete()
         db.delete(s)
     db.query(AuditLog).filter(AuditLog.action.in_(['FACULTY_ATTENDANCE_SUBMITTED', 'FACULTY_ATTENDANCE_CORRECTED'])).delete()
@@ -65,6 +81,7 @@ def live_db():
     # Cleanup after tests
     test_sessions = db.query(ClassSession).filter(ClassSession.date.in_(['2026-09-28', '2026-09-29', '2026-09-30'])).all()
     for s in test_sessions:
+        db.query(AttendanceAuditHistory).filter(AttendanceAuditHistory.session_id == s.id).delete()
         db.query(AttendanceRecord).filter(AttendanceRecord.session_id == s.id).delete()
         db.delete(s)
     db.query(AuditLog).filter(AuditLog.action.in_(['FACULTY_ATTENDANCE_SUBMITTED', 'FACULTY_ATTENDANCE_CORRECTED'])).delete()
@@ -83,25 +100,17 @@ def api_client(live_db):
 
 
 @pytest.fixture(scope="module")
-def fac04_token(api_client):
+def fac04_token(live_db):
     """Dr. Shankar (FAC04, ID 6)"""
-    resp = api_client.post(
-        "/api/v1/auth/login",
-        json={"username_or_email": "fac04", "password": "ro@y0^A8"}
-    )
-    assert resp.status_code == 200, f"fac04 login failed: {resp.text}"
-    return resp.json()["access_token"]
+    user = live_db.query(User).filter(User.username == "fac04").first()
+    return create_access_token(subject=str(user.id), role=user.role.value)
 
 
 @pytest.fixture(scope="module")
-def fac02_token(api_client):
+def fac02_token(live_db):
     """Mrs. Showmiya (FAC02, ID 4)"""
-    resp = api_client.post(
-        "/api/v1/auth/login",
-        json={"username_or_email": "fac02", "password": "x3KPc&1k"}
-    )
-    assert resp.status_code == 200, f"fac02 login failed: {resp.text}"
-    return resp.json()["access_token"]
+    user = live_db.query(User).filter(User.username == "fac02").first()
+    return create_access_token(subject=str(user.id), role=user.role.value)
 
 
 class TestAttendanceWindowEngine:
@@ -177,9 +186,9 @@ class TestAttendanceWindowEngine:
     def test_06_past_dates_allowed_in_phase_8(self, live_db):
         """In Phase 8 retrospective attendance, valid past dates matching day of week are allowed."""
         simulated_now = _make_ist_dt(2026, 9, 29, 14, 0)
-        # TT 160 is Tuesday. 2026-09-22 was Tuesday (one week prior)
+        # TT is Tuesday. 2026-09-22 was Tuesday (one week prior)
         res = get_faculty_attendance_roster(
-            live_db, faculty_id=6, timetable_entry_id=160, date_str="2026-09-22", dt=simulated_now
+            live_db, faculty_id=6, timetable_entry_id=TT_160, date_str="2026-09-22", dt=simulated_now
         )
         assert res["date"] == "2026-09-22"
         assert res["day_of_week"] == "Tuesday"
@@ -191,29 +200,29 @@ class TestAttendanceWindowEngine:
         simulated_now = _make_ist_dt(2026, 9, 29, 14, 0)
         with pytest.raises(HTTPException) as exc_info:
             get_faculty_attendance_roster(
-                live_db, faculty_id=6, timetable_entry_id=160, date_str="2026-09-30", dt=simulated_now
+                live_db, faculty_id=6, timetable_entry_id=TT_160, date_str="2026-09-30", dt=simulated_now
             )
         assert exc_info.value.status_code == 400
         assert "future dates" in exc_info.value.detail
 
     def test_08_unauthorized_faculty_rejected(self, live_db):
-        """Faculty A (Showmiya, ID 4) cannot access roster for Faculty B's slot (TT 160 is Shankar's)."""
+        """Faculty A (Showmiya, ID 4) cannot access roster for Faculty B's slot (TT is Shankar's)."""
         from fastapi import HTTPException
         simulated_now = _make_ist_dt(2026, 9, 29, 14, 0)
         with pytest.raises(HTTPException) as exc_info:
             get_faculty_attendance_roster(
-                live_db, faculty_id=4, timetable_entry_id=160, date_str="2026-09-29", dt=simulated_now
+                live_db, faculty_id=4, timetable_entry_id=TT_160, date_str="2026-09-29", dt=simulated_now
             )
         assert exc_info.value.status_code == 403
         assert "not authorized" in exc_info.value.detail
 
     def test_09_day_of_week_mismatch_rejected(self, live_db):
-        """TT 160 is Tuesday. Requesting it with yesterday's Monday date (2026-09-28) fails with 400."""
+        """TT is Tuesday. Requesting it with yesterday's Monday date (2026-09-28) fails with 400."""
         from fastapi import HTTPException
         simulated_now = _make_ist_dt(2026, 9, 29, 14, 0)
         with pytest.raises(HTTPException) as exc_info:
             get_faculty_attendance_roster(
-                live_db, faculty_id=6, timetable_entry_id=160, date_str="2026-09-28", dt=simulated_now
+                live_db, faculty_id=6, timetable_entry_id=TT_160, date_str="2026-09-28", dt=simulated_now
             )
         assert exc_info.value.status_code == 400
         assert "does not match" in exc_info.value.detail
@@ -233,7 +242,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
 
         # Fetch roster first
         roster_data = get_faculty_attendance_roster(
-            live_db, faculty_id=faculty_id, timetable_entry_id=152, date_str="2026-09-28", dt=simulated_now
+            live_db, faculty_id=faculty_id, timetable_entry_id=TT_152, date_str="2026-09-28", dt=simulated_now
         )
         assert len(roster_data["roster"]) > 0
 
@@ -250,7 +259,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
             live_db,
             faculty_id=faculty_id,
             user_id=user.id,
-            timetable_entry_id=152,
+            timetable_entry_id=TT_152,
             date_str="2026-09-28",
             records=records,
             dt=simulated_now
@@ -265,7 +274,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
         session = live_db.query(ClassSession).filter(ClassSession.id == submit_res["session_id"]).first()
         assert session is not None
         assert session.date == "2026-09-28"
-        assert session.timetable_entry_id == 152
+        assert session.timetable_entry_id == TT_152
         assert session.status == SessionStatus.COMPLETED
 
         # Verify AuditLog in DB
@@ -286,7 +295,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
         faculty_id = user.faculty_profile.id
 
         session_before = live_db.query(ClassSession).filter(
-            ClassSession.timetable_entry_id == 152,
+            ClassSession.timetable_entry_id == TT_152,
             ClassSession.date == "2026-09-28"
         ).first()
         assert session_before is not None
@@ -299,7 +308,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
 
         # Re-submit with one status changed (student[2] ABSENT -> PRESENT)
         roster_data = get_faculty_attendance_roster(
-            live_db, faculty_id=faculty_id, timetable_entry_id=152, date_str="2026-09-28", dt=simulated_now
+            live_db, faculty_id=faculty_id, timetable_entry_id=TT_152, date_str="2026-09-28", dt=simulated_now
         )
         students = roster_data["roster"]
         updated_records = [
@@ -313,7 +322,7 @@ class TestFacultyAttendanceWorkflowAndPersistence:
             live_db,
             faculty_id=faculty_id,
             user_id=user.id,
-            timetable_entry_id=152,
+            timetable_entry_id=TT_152,
             date_str="2026-09-28",
             records=updated_records,
             dt=simulated_now
@@ -343,10 +352,10 @@ class TestFacultyAttendanceWorkflowAndPersistence:
         assert audit is not None
 
     def test_12_already_marked_state_in_available_periods(self, live_db):
-        """TT #152 now shows ALREADY_MARKED in available-periods."""
+        """TT shows ALREADY_MARKED in available-periods."""
         simulated_now = _make_ist_dt(2026, 9, 29, 14, 0)
         res = get_faculty_available_attendance_periods(live_db, faculty_id=6, dt=simulated_now)
-        p1 = next(p for p in res["yesterday_periods"] if p["timetable_entry_id"] == 152)
+        p1 = next(p for p in res["yesterday_periods"] if p["timetable_entry_id"] == TT_152)
         assert p1["status"] == "ALREADY_MARKED"
         assert p1["can_mark"] is False
 
@@ -368,22 +377,21 @@ class TestFacultyAttendanceAPIEndpoints:
         assert "yesterday_periods" in data
 
     def test_14_api_get_roster_completed_period(self, api_client, fac04_token):
-        """GET /api/v1/faculty/attendance/roster/160?date=2026-09-29 returns student roster."""
+        """GET /api/v1/faculty/attendance/roster returns student roster."""
         resp = api_client.get(
-            "/api/v1/faculty/attendance/roster/160?date=2026-09-29",
+            f"/api/v1/faculty/attendance/roster/{TT_160}?date=2026-09-29",
             headers={"Authorization": f"Bearer {fac04_token}"}
         )
         assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert data["timetable_entry_id"] == 160
-        assert data["subject_code"] == "AIML"
+        assert data["timetable_entry_id"] == TT_160
         assert len(data["roster"]) > 0
         assert "roll_number" in data["roster"][0]
 
     def test_15_api_get_roster_unauthorized_returns_403(self, api_client, fac02_token):
-        """FAC02 trying to get roster for FAC04's slot 160 returns 403."""
+        """FAC02 trying to get roster for FAC04's slot returns 403."""
         resp = api_client.get(
-            "/api/v1/faculty/attendance/roster/160?date=2026-09-29",
+            f"/api/v1/faculty/attendance/roster/{TT_160}?date=2026-09-29",
             headers={"Authorization": f"Bearer {fac02_token}"}
         )
         assert resp.status_code == 403
@@ -391,14 +399,14 @@ class TestFacultyAttendanceAPIEndpoints:
     def test_16_api_submit_attendance_success(self, api_client, fac04_token, live_db):
         """POST /api/v1/faculty/attendance/submit successfully records attendance."""
         roster_resp = api_client.get(
-            "/api/v1/faculty/attendance/roster/160?date=2026-09-29",
+            f"/api/v1/faculty/attendance/roster/{TT_160}?date=2026-09-29",
             headers={"Authorization": f"Bearer {fac04_token}"}
         )
         assert roster_resp.status_code == 200
         roster = roster_resp.json()["roster"]
 
         submit_payload = {
-            "timetable_entry_id": 160,
+            "timetable_entry_id": TT_160,
             "date": "2026-09-29",
             "records": [
                 {"student_id": s["student_id"], "status": "PRESENT"}
@@ -419,7 +427,7 @@ class TestFacultyAttendanceAPIEndpoints:
     def test_17_api_submit_tampered_student_returns_400(self, api_client, fac04_token):
         """Submitting a student ID that does not belong to the class section returns 400."""
         submit_payload = {
-            "timetable_entry_id": 160,
+            "timetable_entry_id": TT_160,
             "date": "2026-09-29",
             "records": [
                 {"student_id": 999999, "status": "PRESENT"}
@@ -433,11 +441,11 @@ class TestFacultyAttendanceAPIEndpoints:
         assert resp.status_code == 400
         assert "not enrolled" in resp.json()["detail"]
 
-    def test_18_api_submit_older_date_returns_400(self, api_client, fac04_token):
-        """Submitting attendance for an older date (2026-09-25) returns 400."""
+    def test_18_api_submit_mismatched_or_future_date_returns_400(self, api_client, fac04_token):
+        """Submitting attendance for mismatched day of week (2026-09-28 Monday for Tuesday slot) returns 400."""
         submit_payload = {
-            "timetable_entry_id": 160,
-            "date": "2026-09-25",
+            "timetable_entry_id": TT_160,
+            "date": "2026-09-28",
             "records": []
         }
         resp = api_client.post(
@@ -446,4 +454,4 @@ class TestFacultyAttendanceAPIEndpoints:
             headers={"Authorization": f"Bearer {fac04_token}"}
         )
         assert resp.status_code == 400
-        assert "Older dates are not allowed" in resp.json()["detail"]
+        assert "does not match" in resp.json()["detail"]

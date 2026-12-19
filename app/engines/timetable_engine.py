@@ -1,5 +1,6 @@
 from datetime import datetime, time, timezone, timedelta
 from typing import Optional, Dict, Any, List
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from app.models.academic import Period, TimetableEntry, FacultyAssignment, Subject, ClassSection
 from app.models.user import Faculty
@@ -103,18 +104,19 @@ def get_faculty_schedule(db: Session, faculty_id: int) -> List[Dict[str, Any]]:
     from app.models.academic import assignment_authorized_faculty
     from sqlalchemy import or_
 
+    auth_assignment_ids = db.query(assignment_authorized_faculty.c.assignment_id).filter(
+        assignment_authorized_faculty.c.faculty_id == faculty_id
+    )
     entries = (
         db.query(TimetableEntry)
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
         .join(Period, TimetableEntry.period_id == Period.id)
-        .outerjoin(assignment_authorized_faculty, assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id)
         .filter(
             or_(
                 FacultyAssignment.faculty_id == faculty_id,
-                assignment_authorized_faculty.c.faculty_id == faculty_id
+                FacultyAssignment.id.in_(auth_assignment_ids)
             )
         )
-        .distinct()
         .order_by(Period.period_number.asc())
         .all()
     )
@@ -154,6 +156,8 @@ def get_faculty_schedule(db: Session, faculty_id: int) -> List[Dict[str, Any]]:
             "start_time": period.start_time,
             "end_time": period.end_time,
             "assignment_id": entry.assignment.id,
+            "class_id": entry.assignment.class_id,
+            "subject_id": entry.assignment.subject_id,
             "subject_code": sub_code,
             "subject_name": sub_name,
             "class_name": entry.assignment.class_section.name,
@@ -161,6 +165,93 @@ def get_faculty_schedule(db: Session, faculty_id: int) -> List[Dict[str, Any]]:
             "room_no": entry.room,
             "type": "Lab" if is_lab else "Theory",
         })
+    # Check active/confirmed substitutions for this faculty strictly within the current IST week
+    from app.models.hod import FacultySubstitution, SubstitutionStatus
+    now_ist = get_ist_now()
+    today_date = now_ist.date()
+    week_start_str = (today_date - timedelta(days=today_date.weekday())).strftime("%Y-%m-%d")
+    week_end_str = (today_date + timedelta(days=(6 - today_date.weekday()))).strftime("%Y-%m-%d")
+    today_str = now_ist.strftime("%Y-%m-%d")
+    today_day_name = now_ist.strftime("%A")
+
+    # A. Absent substitutions in the active week
+    absent_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.absent_faculty_id == faculty_id,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+            FacultySubstitution.date >= week_start_str,
+            FacultySubstitution.date <= week_end_str,
+        )
+        .all()
+    )
+    for s in absent_subs:
+        try:
+            sub_day_name = datetime.strptime(s.date, "%Y-%m-%d").strftime("%A")
+        except Exception:
+            sub_day_name = today_day_name
+        for it in result:
+            if normalize_day_name(it.get("day_of_week") or "") != normalize_day_name(sub_day_name):
+                continue
+            if (s.timetable_entry_id and it.get("id") == s.timetable_entry_id) or (it.get("period_id") == s.period_id):
+                it["is_substituted_out"] = True
+                sub_name = s.substitute_faculty.full_name if s.substitute_faculty else "Substitute"
+                it["substitute_faculty_name"] = sub_name
+                it["faculty_name"] = f"{sub_name} (Substitute)"
+
+    # B. Substitute duties in the active week
+    duty_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.substitute_faculty_id == faculty_id,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+            FacultySubstitution.date >= week_start_str,
+            FacultySubstitution.date <= week_end_str,
+        )
+        .all()
+    )
+    for s in duty_subs:
+        te = None
+        if s.timetable_entry_id:
+            te = db.query(TimetableEntry).filter(TimetableEntry.id == s.timetable_entry_id).first()
+        if not te:
+            d_obj = datetime.strptime(s.date, "%Y-%m-%d").date()
+            w_name = d_obj.strftime("%A")
+            te = (
+                db.query(TimetableEntry)
+                .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+                .filter(
+                    func.lower(TimetableEntry.day_of_week) == w_name.lower(),
+                    TimetableEntry.period_id == s.period_id,
+                    FacultyAssignment.class_id == s.class_id
+                )
+                .first()
+            )
+        if te and not any(it.get("id") == te.id for it in result):
+            p = te.period
+            orig_name = s.absent_faculty.full_name if s.absent_faculty else "Scheduled Faculty"
+            sub_name = s.substitute_faculty.full_name if s.substitute_faculty else "Substitute"
+            result.append({
+                "id": te.id,
+                "day_of_week": te.day_of_week,
+                "period_id": p.id,
+                "period_number": p.period_number,
+                "period_name": p.name,
+                "start_time": p.start_time,
+                "end_time": p.end_time,
+                "assignment_id": te.assignment.id if te.assignment else 0,
+                "subject_code": te.assignment.subject.code if (te.assignment and te.assignment.subject) else "",
+                "subject_name": te.assignment.subject.name if (te.assignment and te.assignment.subject) else "",
+                "class_name": te.assignment.class_section.name if (te.assignment and te.assignment.class_section) else "",
+                "faculty_name": f"{sub_name} (Substitute for {orig_name})",
+                "room_no": te.room,
+                "type": "Theory",
+                "is_substitute_duty": True,
+                "original_faculty_name": orig_name,
+                "substitute_faculty_name": sub_name,
+                "substitution_id": s.id
+            })
+
     day_weights = {d: i for i, d in enumerate(_DAY_ORDER, 1)}
     result.sort(key=lambda x: (day_weights.get(normalize_day_name(x.get("day_of_week") or ""), 8), x.get("period_number") or 0))
     return result
@@ -173,6 +264,7 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
     (Considers both primary assigned faculty and secondary authorized faculty)
     """
     from app.models.academic import assignment_authorized_faculty
+    from app.models.hod import FacultySubstitution, SubstitutionStatus
     from sqlalchemy import or_
 
     if dt is None:
@@ -182,26 +274,66 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
     current_time_str = dt.strftime("%H:%M")
     current_date_str = dt.strftime("%Y-%m-%d")
 
+    # Check confirmed substitutions for this date
+    today_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.date == current_date_str,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+            or_(
+                FacultySubstitution.absent_faculty_id == faculty_id,
+                FacultySubstitution.substitute_faculty_id == faculty_id
+            )
+        )
+        .all()
+    )
+    absent_entry_ids = set()
+    substitute_entry_ids = set()
+    for s in today_subs:
+        if s.absent_faculty_id == faculty_id:
+            if s.timetable_entry_id:
+                absent_entry_ids.add(s.timetable_entry_id)
+        elif s.substitute_faculty_id == faculty_id:
+            if s.timetable_entry_id:
+                substitute_entry_ids.add(s.timetable_entry_id)
+            else:
+                te_match = (
+                    db.query(TimetableEntry.id)
+                    .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+                    .filter(
+                        func.lower(TimetableEntry.day_of_week) == current_day.lower(),
+                        TimetableEntry.period_id == s.period_id,
+                        FacultyAssignment.class_id == s.class_id
+                    )
+                    .first()
+                )
+                if te_match:
+                    substitute_entry_ids.add(te_match[0])
 
-    # Fetch today's timetable entries for this faculty (assigned or authorized)
+    auth_assignment_ids = db.query(assignment_authorized_faculty.c.assignment_id).filter(
+        assignment_authorized_faculty.c.faculty_id == faculty_id
+    )
+    # Fetch today's timetable entries for this faculty (assigned, authorized, or substituted)
     entries = (
         db.query(TimetableEntry)
         .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
         .join(Period, TimetableEntry.period_id == Period.id)
         .join(Subject, FacultyAssignment.subject_id == Subject.id)
         .join(ClassSection, FacultyAssignment.class_id == ClassSection.id)
-        .outerjoin(assignment_authorized_faculty, assignment_authorized_faculty.c.assignment_id == FacultyAssignment.id)
         .filter(
             or_(
                 FacultyAssignment.faculty_id == faculty_id,
-                assignment_authorized_faculty.c.faculty_id == faculty_id
+                FacultyAssignment.id.in_(auth_assignment_ids),
+                TimetableEntry.id.in_(substitute_entry_ids) if substitute_entry_ids else False
             ),
             TimetableEntry.day_of_week == current_day
         )
-        .distinct()
         .order_by(Period.period_number.asc())
         .all()
     )
+
+    if absent_entry_ids:
+        entries = [e for e in entries if e.id not in absent_entry_ids]
 
     active_class = None
     upcoming_class = None
@@ -210,11 +342,35 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
         start = entry.period.start_time
         end = entry.period.end_time
 
+        # Check if entry is a substitute duty
+        sub_duty = next((
+            s for s in today_subs
+            if s.substitute_faculty_id == faculty_id and
+            (s.timetable_entry_id == entry.id or (s.period_id == entry.period_id and s.class_id == entry.assignment.class_id))
+        ), None)
+        is_sub = sub_duty is not None
+        orig_fac_name = sub_duty.absent_faculty.full_name if (sub_duty and sub_duty.absent_faculty) else None
+        sub_fac_name = sub_duty.substitute_faculty.full_name if (sub_duty and sub_duty.substitute_faculty) else None
+        display_fac_name = f"{sub_fac_name} (Substitute for {orig_fac_name})" if is_sub else entry.assignment.display_faculty_name
+
         # Active class check (start <= current_time <= end)
         if start <= current_time_str <= end:
+            from app.models.attendance import ClassSession, SessionStatus
+            existing_sess = (
+                db.query(ClassSession)
+                .filter(
+                    ClassSession.timetable_entry_id == entry.id,
+                    ClassSession.date == current_date_str,
+                    ClassSession.status != SessionStatus.CANCELLED,
+                )
+                .order_by(ClassSession.id.desc())
+                .first()
+            )
             active_class = {
                 "timetable_entry_id": entry.id,
                 "assignment_id": entry.assignment.id,
+            "class_id": entry.assignment.class_id,
+            "subject_id": entry.assignment.subject_id,
                 "day_of_week": current_day,
                 "date": current_date_str,
                 "period_number": entry.period.period_number,
@@ -225,13 +381,23 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
                 "subject_name": entry.assignment.subject.name,
                 "class_name": entry.assignment.class_section.name,
                 "class_id": entry.assignment.class_section.id,
-                "subject_id": entry.assignment.subject.id
+                "subject_id": entry.assignment.subject.id,
+                "faculty_name": display_fac_name,
+                "room_no": entry.room,
+                "is_substitute_duty": is_sub,
+                "original_faculty_name": orig_fac_name,
+                "substitute_faculty_name": sub_fac_name,
+                "substitution_id": sub_duty.id if sub_duty else None,
+                "session_id": existing_sess.id if existing_sess else None,
+                "session_status": existing_sess.status.value if existing_sess else None,
             }
         # Upcoming class check (start > current_time)
         elif current_time_str < start and upcoming_class is None:
             upcoming_class = {
                 "timetable_entry_id": entry.id,
                 "assignment_id": entry.assignment.id,
+            "class_id": entry.assignment.class_id,
+            "subject_id": entry.assignment.subject_id,
                 "day_of_week": current_day,
                 "date": current_date_str,
                 "period_number": entry.period.period_number,
@@ -242,7 +408,13 @@ def get_active_and_upcoming_class(db: Session, faculty_id: int, dt: Optional[dat
                 "subject_name": entry.assignment.subject.name,
                 "class_name": entry.assignment.class_section.name,
                 "class_id": entry.assignment.class_section.id,
-                "subject_id": entry.assignment.subject.id
+                "subject_id": entry.assignment.subject.id,
+                "faculty_name": display_fac_name,
+                "room_no": entry.room,
+                "is_substitute_duty": is_sub,
+                "original_faculty_name": orig_fac_name,
+                "substitute_faculty_name": sub_fac_name,
+                "substitution_id": sub_duty.id if sub_duty else None,
             }
 
     return {

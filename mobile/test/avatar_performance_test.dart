@@ -36,7 +36,9 @@ void main() {
       );
     }
 
-    testWidgets('Instant tap selection updates preview card and selection checkmark', (WidgetTester tester) async {
+    testWidgets(
+        'Instant tap selection updates preview card and selection checkmark',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -77,7 +79,9 @@ void main() {
       expect(savedId, equals('avatar_m2'));
     });
 
-    testWidgets('Unchanged avatar fast-path closes immediately without triggering onSave', (WidgetTester tester) async {
+    testWidgets(
+        'Unchanged avatar fast-path closes immediately without triggering onSave',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -123,7 +127,9 @@ void main() {
       expect(find.text('Choose Your Avatar'), findsNothing);
     });
 
-    testWidgets('Save button shows loading indicator and prevents concurrent duplicate saves', (WidgetTester tester) async {
+    testWidgets(
+        'Save button shows loading indicator and prevents concurrent duplicate saves',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -172,7 +178,9 @@ void main() {
       await tester.pumpAndSettle(); // Let dismiss finish
     });
 
-    testWidgets('Error handling recovers from failed save with readable banner and retry button', (WidgetTester tester) async {
+    testWidgets(
+        'Error handling recovers from failed save with readable banner and retry button',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0; // Viewport 1080x2400
       addTearDown(() {
@@ -204,7 +212,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Should display failure message and Retry button
-      expect(find.text('Failed to save avatar. Please try again.'), findsOneWidget);
+      expect(find.text('Failed to save avatar. Please try again.'),
+          findsOneWidget);
       final retryFinder = find.text('Retry');
       expect(retryFinder, findsOneWidget);
       // Spinner must NOT be stuck
@@ -222,7 +231,8 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Exception during onSave is cleanly caught and clears spinner', (WidgetTester tester) async {
+    testWidgets('Exception during onSave is cleanly caught and clears spinner',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -253,7 +263,8 @@ void main() {
       expect(find.text('Save Avatar'), findsOneWidget);
     });
 
-    testWidgets('Renders properly in Warm Light theme', (WidgetTester tester) async {
+    testWidgets('Renders properly in Warm Light theme',
+        (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -279,17 +290,23 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('StudentService performs optimistic avatar update and rolls back on server failure', () async {
+    test(
+        'StudentService performs optimistic avatar update and rolls back on server failure',
+        () async {
       bool shouldFail = false;
       final mockClient = MockClient((request) async {
         if (shouldFail) {
-          return http.Response(jsonEncode({'detail': 'Server error'}), 500, headers: {'content-type': 'application/json'});
+          return http.Response(jsonEncode({'detail': 'Server error'}), 500,
+              headers: {'content-type': 'application/json'});
         }
-        return http.Response(jsonEncode({'success': true, 'avatar_id': 'avatar_f2'}), 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+            jsonEncode({'success': true, 'avatar_id': 'avatar_f2'}), 200,
+            headers: {'content-type': 'application/json'});
       });
 
       final mockStorage = _TestMockSecureStorage();
-      final apiClient = ApiClient(httpClient: mockClient, secureStorage: mockStorage);
+      final apiClient =
+          ApiClient(httpClient: mockClient, secureStorage: mockStorage);
       final studentService = StudentService(apiClient: apiClient);
       studentService.setMockData(
         summary: StudentSummaryModel(
@@ -333,18 +350,25 @@ void main() {
       }
     });
 
-    test('AuthService performs optimistic faculty avatar update and rolls back on failure', () async {
+    test(
+        'AuthService performs optimistic faculty avatar update and rolls back on failure',
+        () async {
       bool shouldFail = false;
       final mockClient = MockClient((request) async {
         if (shouldFail) {
-          return http.Response(jsonEncode({'detail': 'Internal error'}), 500, headers: {'content-type': 'application/json'});
+          return http.Response(jsonEncode({'detail': 'Internal error'}), 500,
+              headers: {'content-type': 'application/json'});
         }
-        return http.Response(jsonEncode({'success': true, 'avatar_id': 'avatar_f4'}), 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+            jsonEncode({'success': true, 'avatar_id': 'avatar_f4'}), 200,
+            headers: {'content-type': 'application/json'});
       });
 
       final mockStorage = _TestMockSecureStorage();
-      final apiClient = ApiClient(httpClient: mockClient, secureStorage: mockStorage);
-      final authService = AuthService(apiClient: apiClient, secureStorage: mockStorage);
+      final apiClient =
+          ApiClient(httpClient: mockClient, secureStorage: mockStorage);
+      final authService =
+          AuthService(apiClient: apiClient, secureStorage: mockStorage);
       authService.setInitialCachedUser(
         UserModel(
           id: 10,
@@ -402,4 +426,3 @@ class _TestMockSecureStorage extends SecureStorageService {
     _token = null;
   }
 }
-

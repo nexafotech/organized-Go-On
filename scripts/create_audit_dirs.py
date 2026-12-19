@@ -1,0 +1,31 @@
+import os
+
+base = r"e:\originalam\GO-ON_FINAL_AUDIT"
+dirs = [
+    r"SCREENSHOTS\SUPER_ADMIN",
+    r"SCREENSHOTS\PRINCIPAL",
+    r"SCREENSHOTS\HOD",
+    r"SCREENSHOTS\FACULTY",
+    r"SCREENSHOTS\STUDENT",
+    r"SCREENSHOTS\CLASS_ADVISOR",
+    r"SCREENSHOTS\MOBILE",
+    r"SCREENSHOTS\SECURITY",
+    r"SCREENSHOTS\BEFORE_AFTER",
+    r"VIDEO_EVIDENCE\LOGIN",
+    r"VIDEO_EVIDENCE\SUPER_ADMIN",
+    r"VIDEO_EVIDENCE\PRINCIPAL",
+    r"VIDEO_EVIDENCE\HOD",
+    r"VIDEO_EVIDENCE\FACULTY",
+    r"VIDEO_EVIDENCE\STUDENT",
+    r"VIDEO_EVIDENCE\NOTIFICATIONS",
+    r"VIDEO_EVIDENCE\MOBILE_WORKFLOWS",
+    r"TEST_RESULTS",
+    r"SECURITY_REPORT",
+    r"FINAL_SUMMARY"
+]
+
+for d in dirs:
+    p = os.path.join(base, d)
+    os.makedirs(p, exist_ok=True)
+
+print("Created all folders in e:\\originalam\\GO-ON_FINAL_AUDIT")

@@ -1,3 +1,5 @@
+from app.models.principal import CollegeAnnouncement
+from app.services.face_dataset_service import save_student_face_image, clear_student_photos_dir
 """
 M4: Student Portal API
 
@@ -11,9 +13,12 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 
 from app.core.database import get_db
+from app.schemas.notification import serialize_utc_iso
 from app.models.user import User
 from app.models.student import Student
 from app.models.academic import TimetableEntry, FacultyAssignment, Period, Subject
+from app.models.hod import FacultySubstitution, SubstitutionStatus
+from app.engines.timetable_engine import get_ist_now, normalize_day_name
 from app.models.attendance import FaceEmbedding
 from app.models.audit import AuditLog
 from app.schemas.student_auth import (
@@ -24,11 +29,12 @@ from app.schemas.student_auth import (
 from app.core.avatars import (
     AVATAR_CATALOG, is_valid_avatar, resolve_avatar, get_avatar_meta
 )
-from app.api.deps import get_current_student
+from app.api.deps import get_current_student, require_student, require_student
 from app.engines.policy_engine import AttendancePolicyEngine, get_active_policy
 from app.services.face_pose_service import FacePoseService
 from app.engines.recognition.factory import RecognitionEngineFactory
 from app.services.recognition_index import recognition_index
+from app.services.sync_bus import sync_bus
 
 router = APIRouter(prefix="/student", tags=["Student Portal"])
 
@@ -51,6 +57,23 @@ def get_student_profile(
     summary = engine.calculate_student_attendance(student.id)
 
     class_name = student.class_section.name if student.class_section else None
+
+    # Authoritative biometric enrollment calculation
+    try:
+        rec_engine = RecognitionEngineFactory.get_engine()
+        m_name = rec_engine.model_name
+        m_dim = rec_engine.embedding_dimension
+    except Exception:
+        m_name = "w600k_r50"
+        m_dim = 512
+
+    emb_count = db.query(FaceEmbedding).filter(
+        FaceEmbedding.student_id == student.id,
+        FaceEmbedding.model_name == m_name,
+        FaceEmbedding.dimension == m_dim
+    ).count()
+    is_enrolled = emb_count >= 3
+    bio_status = "ENROLLED" if is_enrolled else "ENROLLMENT_INCOMPLETE"
 
     return StudentMeOut(
         student_id=student.id,
@@ -81,6 +104,9 @@ def get_student_profile(
         required_future_classes=summary["required_future_classes"],
         estimated_working_days=summary["estimated_working_days"],
         missable_future_classes=summary["missable_future_classes"],
+        is_face_enrolled=is_enrolled,
+        face_templates_count=emb_count,
+        biometric_status=bio_status,
     )
 
 
@@ -149,6 +175,8 @@ def get_student_attendance_report(
                 PeriodEntry(
                     period_number=p.get("period_number"),
                     period_name=p.get("period_name"),
+                    start_time=p.get("start_time"),
+                    end_time=p.get("end_time"),
                     subject_code=p.get("subject_code"),
                     subject_name=p.get("subject_name"),
                     status=p["status"],
@@ -163,6 +191,23 @@ def get_student_attendance_report(
 
     class_name = student.class_section.name if student.class_section else None
 
+    # Authoritative biometric enrollment calculation
+    try:
+        rec_engine = RecognitionEngineFactory.get_engine()
+        m_name = rec_engine.model_name
+        m_dim = rec_engine.embedding_dimension
+    except Exception:
+        m_name = "w600k_r50"
+        m_dim = 512
+
+    emb_count = db.query(FaceEmbedding).filter(
+        FaceEmbedding.student_id == student.id,
+        FaceEmbedding.model_name == m_name,
+        FaceEmbedding.dimension == m_dim
+    ).count()
+    is_enrolled = emb_count >= 3
+    bio_status = "ENROLLED" if is_enrolled else "ENROLLMENT_INCOMPLETE"
+
     return StudentAttendanceReport(
         student_id=student.id,
         full_name=student.full_name,
@@ -174,6 +219,8 @@ def get_student_attendance_report(
         pure_present=overall.get("pure_present"),
         absent=overall["absent"],
         od=overall["od"],
+        full_day_present=overall.get("full_day_present", 0),
+        full_day_absent=overall.get("full_day_absent", 0),
         half_day_present=overall.get("half_day_present", 0),
         half_day_absent=overall.get("half_day_absent", 0),
         percentage=overall["percentage"],
@@ -239,6 +286,35 @@ def get_student_single_subject_attendance(
     subject = db.query(Subject).filter(Subject.id == subject_id).first()
     if not subject:
         raise HTTPException(status_code=404, detail="Subject not found")
+
+    # SEC-005: Verify the authenticated student is enrolled in this subject
+    # (via class FacultyAssignment or an existing AttendanceRecord)
+    is_assigned = (
+        db.query(FacultyAssignment)
+        .filter(
+            FacultyAssignment.subject_id == subject_id,
+            FacultyAssignment.class_id == student.class_id,
+        )
+        .first()
+        is not None
+    )
+    has_record = (
+        db.query(AttendanceRecord)
+        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+        .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
+        .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+        .filter(
+            AttendanceRecord.student_id == student.id,
+            FacultyAssignment.subject_id == subject_id,
+        )
+        .first()
+        is not None
+    )
+    if not is_assigned and not has_record:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not enrolled in this subject.",
+        )
 
     engine = AttendancePolicyEngine(db)
     summary = engine.calculate_subject_attendance(student.id, subject_id)
@@ -314,11 +390,46 @@ def get_student_timetable(
         .all()
     )
 
+    # Fetch confirmed substitutions for this class
+    now_ist = get_ist_now()
+    today_str = now_ist.strftime("%Y-%m-%d")
+    today_weekday = now_ist.strftime("%A")
+
+    active_subs = (
+        db.query(FacultySubstitution)
+        .filter(
+            FacultySubstitution.class_id == student.class_id,
+            FacultySubstitution.status == SubstitutionStatus.CONFIRMED,
+        )
+        .order_by(FacultySubstitution.date.desc(), FacultySubstitution.id.desc())
+        .all()
+    )
+
     timetable = []
     for e in entries:
         assign = e.assignment
         period = e.period
-        fac_name = assign.faculty.full_name if (assign and assign.faculty) else "Faculty assignment pending"
+        orig_fac_name = assign.faculty.full_name if (assign and assign.faculty) else "Faculty assignment pending"
+        display_fac_name = orig_fac_name
+        is_sub = False
+        sub_fac_name = None
+
+        # Prefer active/today substitution match over historical entries
+        matching_sub = next((
+            s for s in active_subs
+            if s.date == today_str and (
+                s.timetable_entry_id == e.id
+                or (s.period_id == e.period_id and normalize_day_name(e.day_of_week) == normalize_day_name(today_weekday))
+            )
+        ), None)
+        if matching_sub is None:
+            matching_sub = next((s for s in active_subs if s.timetable_entry_id == e.id), None)
+
+        if matching_sub and matching_sub.substitute_faculty:
+            is_sub = True
+            sub_fac_name = matching_sub.substitute_faculty.full_name
+            display_fac_name = f"{sub_fac_name} (Substitute)"
+
         timetable.append({
             "day_of_week": e.day_of_week,
             "period_number": period.period_number if period else None,
@@ -327,8 +438,13 @@ def get_student_timetable(
             "end_time": period.end_time if period else None,
             "subject_code": assign.subject.code if assign and assign.subject else None,
             "subject_name": assign.subject.name if assign and assign.subject else None,
-            "faculty_name": fac_name,
+            "faculty_name": display_fac_name,
             "room": e.room,
+            "is_substituted": is_sub,
+            "original_faculty_name": orig_fac_name if is_sub else None,
+            "substitute_faculty_name": sub_fac_name if is_sub else None,
+            "substitution_date": matching_sub.date if is_sub else None,
+            "substitution_status": matching_sub.status.value if (matching_sub and hasattr(matching_sub.status, "value")) else None,
         })
 
     day_weights = {"Monday": 1, "Tuesday": 2, "Wednesday": 3, "Thursday": 4, "Friday": 5, "Saturday": 6, "Sunday": 7}
@@ -351,7 +467,25 @@ def get_student_profile_detail(
     student: Student = Depends(get_current_student),
     db: Session = Depends(get_db)
 ):
-    """Returns full student profile including resolved avatar."""
+    """Returns full student profile including resolved avatar and biometric enrollment status."""
+    try:
+        rec_engine = RecognitionEngineFactory.get_engine()
+        m_name = rec_engine.model_name
+        m_dim = rec_engine.embedding_dimension
+    except Exception:
+        m_name = "w600k_r50"
+        m_dim = 512
+
+    emb_count = db.query(FaceEmbedding).filter(
+        FaceEmbedding.student_id == student.id,
+        FaceEmbedding.model_name == m_name,
+        FaceEmbedding.dimension == m_dim
+    ).count()
+    if emb_count == 0:
+        emb_count = db.query(FaceEmbedding).filter(
+            FaceEmbedding.student_id == student.id
+        ).count()
+    is_enrolled = emb_count >= 3
     return {
         "student_id": student.id,
         "full_name": student.full_name,
@@ -363,6 +497,9 @@ def get_student_profile_detail(
         "department": student.department,
         "is_active": student.is_active,
         "avatar_id": resolve_avatar(student.avatar_id, student.roll_number or student.id),
+        "is_face_enrolled": is_enrolled,
+        "face_templates_count": emb_count,
+        "biometric_status": "ENROLLED" if is_enrolled else "ENROLLMENT_INCOMPLETE",
     }
 
 
@@ -548,6 +685,11 @@ def get_enrollment_status(
     A student is fully enrolled ONLY when 3/3 templates are accepted for the active engine.
     """
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
     embeddings = db.query(FaceEmbedding).filter(
         FaceEmbedding.student_id == student.id,
         FaceEmbedding.model_name == engine.model_name,
@@ -585,7 +727,8 @@ def get_enrollment_status(
         "full_name": student.full_name,
         "model_name": engine.model_name,
         "dimension": engine.embedding_dimension,
-        "has_legacy_templates": legacy_count > 0
+        "has_legacy_templates": legacy_count > 0,
+        "is_face_enrolled": count >= 3
     }
 
 
@@ -618,8 +761,18 @@ async def student_validate_pose(
         engine = RecognitionEngineFactory.get_engine("scrfd_arcface")
     except Exception:
         engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     result = service.validate_image_and_pose(image_bytes, step, engine, mirrored=mirrored)
+    if result.get("status") == "ENGINE_UNAVAILABLE":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.get("message", "Face recognition engine is currently unavailable.")
+        )
     return result
 
 
@@ -643,6 +796,11 @@ async def student_capture_template(
         )
 
     engine = RecognitionEngineFactory.get_engine()
+    if not getattr(engine, "is_available", True):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Face recognition engine is currently unavailable on this server."
+        )
 
     # 1. Verify step sequence for active engine
     existing_embs = db.query(FaceEmbedding).filter(
@@ -717,11 +875,16 @@ async def student_capture_template(
 
     emb_json = json.dumps(emb_vec.tolist())
 
-    # 5. Persist FaceEmbedding row (Privacy rule: no raw image stored)
+    # 5. Persist student face photo into canonical dataset: data/student_faces/<roll_number>/capture_<step>.jpg
+    rel_path, abs_path = save_student_face_image(
+        student.roll_number,
+        image_bytes,
+        f"capture_{step_clean.lower()}.jpg"
+    )
     face_emb = FaceEmbedding(
         student_id=student.id,
         embedding_json=emb_json,
-        image_path=f"memory:capture_{step_clean.lower()}",
+        image_path=rel_path,
         model_name=engine.model_name,
         model_version=engine.model_version,
         dimension=engine.embedding_dimension,
@@ -745,6 +908,8 @@ async def student_capture_template(
     db.commit()
     db.refresh(face_emb)
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="STUDENT_ENROLL", entity_id=student.id, class_id=student.class_id, user_id=student.user_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_ENROLL", entity_id=student.id, class_id=student.class_id)
 
     new_count = count + 1
     is_complete = new_count >= 3
@@ -779,6 +944,7 @@ def student_reset_enrollment(
     deleted = db.query(FaceEmbedding).filter(
         FaceEmbedding.student_id == student.id
     ).delete(synchronize_session=False)
+    clear_student_photos_dir(student.roll_number)
 
     audit = AuditLog(
         user_id=student.user_id,
@@ -788,6 +954,8 @@ def student_reset_enrollment(
     db.add(audit)
     db.commit()
     recognition_index.invalidate(student.class_id)
+    sync_bus.publish(entity="biometrics", action="STUDENT_RESET", entity_id=student.id, class_id=student.class_id, user_id=student.user_id)
+    sync_bus.publish(entity="students", action="BIOMETRIC_RESET", entity_id=student.id, class_id=student.class_id)
 
     return {
         "message": "Biometric face enrollment reset successfully.",
@@ -798,3 +966,32 @@ def student_reset_enrollment(
         "next_step": "FRONTAL"
     }
 
+
+
+@router.get("/announcements")
+def get_student_announcements(
+    current_user: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """
+    Returns active announcements visible to students (target_audience ALL or STUDENTS).
+    """
+    announcements = (
+        db.query(CollegeAnnouncement)
+        .filter(
+            CollegeAnnouncement.is_active == True,
+            CollegeAnnouncement.target_audience.in_(["ALL", "STUDENTS", "STUDENT"]),
+        )
+        .order_by(CollegeAnnouncement.created_at.desc())
+        .limit(20)
+        .all()
+    )
+    return [{
+        "id": a.id,
+        "title": a.title,
+        "content": a.content,
+        "priority": a.priority.value if hasattr(a.priority, "value") else str(a.priority),
+        "target_audience": a.target_audience,
+        "institution": a.institution,
+        "created_at": serialize_utc_iso(a.created_at),
+    } for a in announcements]

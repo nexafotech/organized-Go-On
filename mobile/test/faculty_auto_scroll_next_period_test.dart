@@ -17,12 +17,14 @@ class MockAutoScrollFacultyService extends FacultyService {
   });
 
   @override
-  Future<ClassAdvisorAvailablePeriodsResponse> fetchClassAdvisorAvailablePeriods() async {
+  Future<ClassAdvisorAvailablePeriodsResponse>
+      fetchClassAdvisorAvailablePeriods() async {
     return mockAvailable;
   }
 
   @override
-  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(String date) async {
+  Future<ClassAdvisorPeriodsForDateResponse> fetchClassAdvisorPeriodsForDate(
+      String date) async {
     return mockPast;
   }
 
@@ -49,13 +51,55 @@ List<ClassAdvisorPeriodItem> _createTestPeriods({
   }
 
   final periodTimes = [
-    {'num': 1, 'start': '09:10', 'end': '10:00', 'code': 'CF', 'name': 'Cyber Forensics'},
-    {'num': 2, 'start': '10:00', 'end': '10:50', 'code': 'AIML', 'name': 'AI & ML'},
-    {'num': 3, 'start': '11:10', 'end': '12:00', 'code': 'CNS', 'name': 'Cryptography'},
-    {'num': 4, 'start': '12:00', 'end': '12:50', 'code': 'SPM', 'name': 'Software PM'},
-    {'num': 5, 'start': '13:40', 'end': '14:30', 'code': 'CC', 'name': 'Cloud Computing'},
-    {'num': 6, 'start': '14:30', 'end': '15:20', 'code': 'IOT', 'name': 'Internet of Things'},
-    {'num': 7, 'start': '15:20', 'end': '16:10', 'code': 'LIB', 'name': 'Library / Mentoring'},
+    {
+      'num': 1,
+      'start': '09:10',
+      'end': '10:00',
+      'code': 'CF',
+      'name': 'Cyber Forensics'
+    },
+    {
+      'num': 2,
+      'start': '10:00',
+      'end': '10:50',
+      'code': 'AIML',
+      'name': 'AI & ML'
+    },
+    {
+      'num': 3,
+      'start': '11:10',
+      'end': '12:00',
+      'code': 'CNS',
+      'name': 'Cryptography'
+    },
+    {
+      'num': 4,
+      'start': '12:00',
+      'end': '12:50',
+      'code': 'SPM',
+      'name': 'Software PM'
+    },
+    {
+      'num': 5,
+      'start': '13:40',
+      'end': '14:30',
+      'code': 'CC',
+      'name': 'Cloud Computing'
+    },
+    {
+      'num': 6,
+      'start': '14:30',
+      'end': '15:20',
+      'code': 'IOT',
+      'name': 'Internet of Things'
+    },
+    {
+      'num': 7,
+      'start': '15:20',
+      'end': '16:10',
+      'code': 'LIB',
+      'name': 'Library / Mentoring'
+    },
   ];
 
   return periodTimes.map((item) {
@@ -93,7 +137,8 @@ ClassAdvisorPeriodItem? findNextEligiblePeriod(
   for (final p in sortedPeriods) {
     if (p.periodNumber > savedPeriodNumber) {
       final bool isAlreadyMarked = p.status == 'ALREADY_MARKED';
-      final bool isEligible = (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
+      final bool isEligible =
+          (p.status == 'AVAILABLE' || p.canMark) && !isAlreadyMarked;
       if (isEligible) {
         return p;
       }
@@ -133,7 +178,8 @@ void main() {
       expect(next.subjectCode, equals('CC'));
     });
 
-    test('Skips already marked periods (e.g., P2 already marked -> goes to P3)', () {
+    test('Skips already marked periods (e.g., P2 already marked -> goes to P3)',
+        () {
       final periods = _createTestPeriods(
         date: testDate,
         dayOfWeek: testDay,
@@ -144,7 +190,9 @@ void main() {
       expect(next!.periodNumber, equals(3));
     });
 
-    test('Skips multiple already marked periods (P2 and P3 marked -> goes to P4)', () {
+    test(
+        'Skips multiple already marked periods (P2 and P3 marked -> goes to P4)',
+        () {
       final periods = _createTestPeriods(
         date: testDate,
         dayOfWeek: testDay,
@@ -179,7 +227,9 @@ void main() {
     });
 
     test('Handles out-of-order period arrays correctly by sorting', () {
-      final periods = _createTestPeriods(date: testDate, dayOfWeek: testDay).reversed.toList();
+      final periods = _createTestPeriods(date: testDate, dayOfWeek: testDay)
+          .reversed
+          .toList();
       final next = findNextEligiblePeriod(periods, 2);
       expect(next, isNotNull);
       expect(next!.periodNumber, equals(3));
@@ -199,11 +249,17 @@ void main() {
       );
     }
 
-    testWidgets('Renders all periods and attaches GlobalKeys for auto-scroll targets', (tester) async {
+    testWidgets(
+        'Renders all periods and attaches GlobalKeys for auto-scroll targets',
+        (tester) async {
       final periods = _createTestPeriods(date: testDate, dayOfWeek: testDay);
       final mockData = ClassAdvisorAvailablePeriodsResponse(
         isClassAdvisor: true,
-        advisedClass: AdvisedClassInfo(id: 10, name: 'CSE - A', academicYear: '2026-2027', gradeLevel: 'IV'),
+        advisedClass: AdvisedClassInfo(
+            id: 10,
+            name: 'CSE - A',
+            academicYear: '2026-2027',
+            gradeLevel: 'IV'),
         todayDate: testDate,
         todayDay: testDay,
         yesterdayDate: '2026-10-18',
@@ -249,7 +305,8 @@ void main() {
       expect(find.text('P5'), findsOneWidget);
     });
 
-    testWidgets('Tab bar switching works properly and maintains active index', (tester) async {
+    testWidgets('Tab bar switching works properly and maintains active index',
+        (tester) async {
       final periods = _createTestPeriods(date: testDate, dayOfWeek: testDay);
       final mockData = ClassAdvisorAvailablePeriodsResponse(
         isClassAdvisor: true,
@@ -287,7 +344,8 @@ void main() {
       await tester.tap(find.text('YESTERDAY'));
       await tester.pumpAndSettle();
 
-      expect(find.text("Yesterday's Periods (Sunday, 2026-10-18)"), findsOneWidget);
+      expect(find.text("Yesterday's Periods (Sunday, 2026-10-18)"),
+          findsOneWidget);
 
       // Tap PAST DATES tab
       await tester.tap(find.text('PAST DATES'));
