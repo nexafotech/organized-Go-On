@@ -63,12 +63,12 @@ class _FakeSession:
             return _FakeResp(200, content=b"%PDF-1.4\n%%EOF")
         if "/export/" in url and ("format=excel" in url or url.endswith("/export/excel")):
             return _FakeResp(200, content=b"PK\x03\x04xlsx")
-        if "/dashboard" in url:
+        if ("/dashboard" in url) or url.endswith("/faculty/timetable") or url.endswith("/student/attendance"):
             return _FakeResp(200, {"ok": True})
         return _FakeResp(404, {})
 
-    def post(self, url: str, json=None, headers=None, timeout=12):
-        if url.endswith("/api/v1/auth/logout") and (headers or {}).get("Origin") == "https://evil.invalid":
+    def post(self, url: str, json=None, headers=None, cookies=None, timeout=12):
+        if url.endswith(("/api/v1/auth/logout", "/api/v1/admin/classes")) and (headers or {}).get("Origin") == "https://evil.invalid":
             return _FakeResp(403, {"detail": "CSRF blocked"})
         if url.endswith("/api/v1/auth/login"):
             hdrs = {"set-cookie": "attendance_session=opaque; HttpOnly; SameSite=Lax; Secure"}

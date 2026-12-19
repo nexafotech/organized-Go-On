@@ -38,11 +38,11 @@ DEFAULT_WEAK_SECRETS = {
 }
 
 ROLE_SPECS = [
-    ("ADMIN", "GOON_CHECK_ADMIN_USER", "GOON_CHECK_ADMIN_PASS", "/api/v1/admin/dashboard"),
+    ("ADMIN", "GOON_CHECK_ADMIN_USER", "GOON_CHECK_ADMIN_PASS", "/api/v1/admin/dashboard-stats"),
     ("PRINCIPAL", "GOON_CHECK_PRINCIPAL_USER", "GOON_CHECK_PRINCIPAL_PASS", "/api/v1/principal/dashboard"),
     ("HOD", "GOON_CHECK_HOD_USER", "GOON_CHECK_HOD_PASS", "/api/v1/hod/dashboard"),
-    ("FACULTY", "GOON_CHECK_FACULTY_USER", "GOON_CHECK_FACULTY_PASS", "/api/v1/faculty/dashboard"),
-    ("STUDENT", "GOON_CHECK_STUDENT_USER", "GOON_CHECK_STUDENT_PASS", "/api/v1/student/dashboard"),
+    ("FACULTY", "GOON_CHECK_FACULTY_USER", "GOON_CHECK_FACULTY_PASS", "/api/v1/faculty/timetable"),
+    ("STUDENT", "GOON_CHECK_STUDENT_USER", "GOON_CHECK_STUDENT_PASS", "/api/v1/student/attendance"),
 ]
 
 REQUIRED_SEC_HEADERS = (
@@ -133,8 +133,11 @@ def check_local_env_and_files(
 
     # 5. FACE_MODEL_BASE_URL (or local ONNX models present)
     fmb = (env.get("FACE_MODEL_BASE_URL") or "").strip()
-    det_path = repo_root / "models" / "face_recognition" / "buffalo_l" / "det_10g.onnx"
-    local_weights = det_path.exists() and det_path.stat().st_size > 10000
+    det_candidates = (
+        repo_root / "models" / "face_recognition" / "det_10g.onnx",
+        repo_root / "models" / "face_recognition" / "buffalo_l" / "det_10g.onnx",
+    )
+    local_weights = any(p.exists() and p.stat().st_size > 10000 for p in det_candidates)
     if fmb:
         ok_url = fmb.startswith("https://") and "example.com" not in fmb
         _rec(rows, "ENV_FACE_MODEL_BASE_URL", PASS if ok_url else FAIL, "HTTPS model URL configured." if ok_url else "FACE_MODEL_BASE_URL must be real https:// URL.")
@@ -262,19 +265,9 @@ def check_live_target(
     except Exception as exc:
         _rec(rows, "LIVE_APP_UPDATE_APK", FAIL, f"Request failed: {type(exc).__name__}")
 
-    # CSRF check (foreign Origin write without bearer must be 403)
-    try:
-        r_csrf = sess.post(
-            f"{base}/api/v1/auth/logout",
-            headers={"Origin": "https://evil.invalid"},
-            timeout=timeout,
-        )
-        _rec(rows, "LIVE_CSRF_REJECT", PASS if r_csrf.status_code == 403 else FAIL, f"Foreign Origin POST -> HTTP {r_csrf.status_code}")
-    except Exception as exc:
-        _rec(rows, "LIVE_CSRF_REJECT", FAIL, f"Request failed: {type(exc).__name__}")
-
-    # Role logins + dashboards + one PDF/Excel export check
+    # Role logins + dashboards + CSRF on authenticated cookie session + PDF/Excel export check
     cookie_checked = False
+    csrf_checked = False
     export_checked = False
     for role_name, user_var, pass_var, dash_path in ROLE_SPECS:
         u = (env.get(user_var) or "").strip()
@@ -298,8 +291,18 @@ def check_live_target(
                 _rec(rows, "LIVE_COOKIE_FLAGS", PASS if ok_ck else FAIL, f"HttpOnly={'httponly' in sc_low}, SameSite=lax={'samesite=lax' in sc_low}, Secure={'secure' in sc_low}")
                 cookie_checked = True
 
+                # Foreign Origin POST with cookie session must be blocked by CSRF middleware (403)
+                r_csrf = role_sess.post(
+                    f"{base}/api/v1/admin/classes",
+                    json={"name": "SHOULD_BE_BLOCKED_CSRF", "grade_level": "Year 1", "academic_year": "2026-2027"},
+                    headers={"Origin": "https://evil.invalid"},
+                    timeout=timeout,
+                )
+                _rec(rows, "LIVE_CSRF_REJECT", PASS if r_csrf.status_code == 403 else FAIL, f"Cookie POST w/ foreign Origin -> HTTP {r_csrf.status_code}")
+                csrf_checked = True
+
             r_dash = role_sess.get(f"{base}{dash_path}", headers=hdrs, timeout=timeout)
-            _rec(rows, f"LIVE_ROLE_{role_name}", PASS if r_dash.status_code == 200 else FAIL, f"Login=200, Dashboard HTTP {r_dash.status_code}")
+            _rec(rows, f"LIVE_ROLE_{role_name}", PASS if r_dash.status_code == 200 else FAIL, f"Login=200, Endpoint {dash_path} HTTP {r_dash.status_code}")
 
             if not export_checked and role_name in ("ADMIN", "PRINCIPAL", "HOD"):
                 if role_name == "ADMIN":
@@ -319,6 +322,18 @@ def check_live_target(
         except Exception as exc:
             _rec(rows, f"LIVE_ROLE_{role_name}", FAIL, f"Exception: {type(exc).__name__}")
 
+    if not csrf_checked:
+        try:
+            r_csrf = sess.post(
+                f"{base}/api/v1/admin/classes",
+                json={"name": "SHOULD_BE_BLOCKED_CSRF", "grade_level": "Year 1", "academic_year": "2026-2027"},
+                cookies={"attendance_session": "csrf-probe"},
+                headers={"Origin": "https://evil.invalid"},
+                timeout=timeout,
+            )
+            _rec(rows, "LIVE_CSRF_REJECT", PASS if r_csrf.status_code == 403 else FAIL, f"Cookie POST w/ foreign Origin -> HTTP {r_csrf.status_code}")
+        except Exception as exc:
+            _rec(rows, "LIVE_CSRF_REJECT", FAIL, f"Request failed: {type(exc).__name__}")
     if not cookie_checked:
         _rec(rows, "LIVE_COOKIE_FLAGS", NOT_YET, "Provide GOON_CHECK_ADMIN_USER/PASS to verify Set-Cookie flags.")
     if not export_checked:
