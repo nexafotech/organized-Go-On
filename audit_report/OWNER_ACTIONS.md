@@ -23,6 +23,7 @@ The following 4 files were removed from Git tracking (`git rm --cached`) and add
 2. Rotate the previously hardcoded staging `SECRET_KEY` removed from `scripts/deploy_appsail_python.py:76` (now read via `GOON_STAGING_SECRET_KEY` / `SECRET_KEY` env var) and purge/rewrite history if shared externally.
 3. Provision a persistent managed database (PostgreSQL / MySQL / Catalyst DataStore) and set `DATABASE_URL` via Catalyst environment variables.
 4. Inject Firebase Admin SDK credentials via `FIREBASE_CREDENTIALS_JSON` or `FIREBASE_CREDENTIALS_PATH` env var (never committed).
+5. Set `FACE_MODEL_BASE_URL` to your HTTPS model mirror hosting `manifest.json`, `det_10g.onnx`, and `w600k_r50.onnx.part00..03` (unless deploying a custom container image with `models/face_recognition/`). `.catalystignore` excludes `models/**` (`182 MB`), `lib/cv2`, `lib/onnxruntime*`, and `audit_report*` so the Catalyst CLI upload stays `~62 MB` zipped while `requirements.txt` installs `opencv-python-headless` and `onnxruntime` during container build. (If uploading `backups/deploy_bundle.zip` via `build_deployment_bundle.py`, `lib/onnxruntime` is bundled and Pillow+NumPy handle image decode/alignment cleanly within `~73 MB`.)
 
 ## 3. Release APK Signing (`mobile/android/key.properties`)
 Provide an untracked `E:\originalam\mobile\android\key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and set `GOON_REQUIRE_RELEASE_SIGNING=true` in release CI pipelines.

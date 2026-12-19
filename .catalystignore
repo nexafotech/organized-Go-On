@@ -94,5 +94,13 @@ lib/onnxruntime.libs/**
 # Exclude web client from AppSail container bundle
 client/**
 
+# Exclude audit artifacts & reports from AppSail container bundle
+audit_report
+audit_report/**
+audit_report_v2
+audit_report_v2/**
+security-audit-report
+security-audit-report/**
+
 # Keep Master Database
 !attendance_system.db

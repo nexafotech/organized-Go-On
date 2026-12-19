@@ -3,11 +3,7 @@
 #   pip install -r requirements-dev.txt
 -r requirements.txt
 
-# Required by face recognition engine tests (tests/test_scrfd_arcface_engine.py, etc.)
-opencv-python-headless>=4.8.0
-onnxruntime>=1.18.0
-
-# Test runner
+# Test runner (opencv-python-headless and onnxruntime are now included via requirements.txt)
 pytest>=8.0.0
 
 # Optional for running PostgreSQL parity suites without Docker (install separately on Windows/Linux):
