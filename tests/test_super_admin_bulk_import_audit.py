@@ -107,6 +107,10 @@ def standard_periods(db):
 # 1. TIMETABLE IMPORT AUDIT & RAW FIXTURE DIAGNOSTICS
 # ============================================================================
 
+@pytest.mark.skipif(
+    not os.path.exists("go_on_timetable_import_test.json"),
+    reason="Missing fixture: go_on_timetable_import_test.json",
+)
 def test_raw_timetable_fixture_preview_diagnostics(client, admin_headers, standard_periods):
     """
     Verifies that the unadapted raw fixture (go_on_timetable_import_test.json)
@@ -146,6 +150,10 @@ def test_raw_timetable_fixture_preview_diagnostics(client, admin_headers, standa
     assert "cannot be imported directly" in err_data["message"]
 
 
+@pytest.mark.skipif(
+    not os.path.exists("go_on_timetable_adapted_test.json"),
+    reason="Missing fixture: go_on_timetable_adapted_test.json",
+)
 def test_adapted_timetable_fixture_preview_and_import(client, admin_headers, standard_periods, db):
     """
     Tests end-to-end preview, prerequisite creation, import, and database read-back

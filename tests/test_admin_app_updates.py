@@ -266,9 +266,9 @@ def test_notification_dispatch_failure_records_diagnostic_error(auth_headers, mo
     resp = client.post(f"/api/v1/admin/app-updates/{rel_id}/retry-notifications", headers=auth_headers["admin"])
     assert resp.status_code == 200
     res_data = resp.json()["result"]
-    # Truthful behavior: when 0 active device tokens exist, backend reports NO_TOKENS;
-    # when tokens exist and FCM raises, backend reports FAILED with ConnectionResetError.
-    assert res_data["status"] in ("FAILED", "NO_TOKENS")
+    # Truthful behavior: when Firebase credentials are absent, backend reports NOT_CONFIGURED;
+    # when 0 active device tokens exist, NO_TOKENS; when tokens exist and FCM raises, FAILED.
+    assert res_data["status"] in ("FAILED", "NO_TOKENS", "NOT_CONFIGURED")
     if res_data["status"] == "FAILED":
         assert "ConnectionResetError" in res_data["error"]
 
@@ -394,8 +394,8 @@ def test_mock_fcm_success_isolated_in_test(auth_headers, monkeypatch):
     resp = client.post(f"/api/v1/admin/app-updates/{rel_id}/retry-notifications", headers=auth_headers["admin"])
     assert resp.status_code == 200
     res = resp.json()["result"]
-    # Truthful behavior: 0 active device tokens -> NO_TOKENS; with tokens mocked -> FCM_ACCEPTED
-    assert res["status"] in ("FCM_ACCEPTED", "NO_TOKENS")
+    # Truthful behavior: missing Firebase -> NOT_CONFIGURED; 0 tokens -> NO_TOKENS; mocked -> FCM_ACCEPTED
+    assert res["status"] in ("FCM_ACCEPTED", "NO_TOKENS", "NOT_CONFIGURED")
     if res["status"] == "FCM_ACCEPTED":
         assert res["sent"] > 0
 

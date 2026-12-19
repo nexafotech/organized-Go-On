@@ -80,6 +80,10 @@ def standard_periods(db):
     return periods
 
 
+@pytest.mark.skipif(
+    not os.path.exists(os.path.join("jeson demo", "go_on_subjects.json")),
+    reason="Missing fixture: jeson demo/go_on_subjects.json",
+)
 def test_jeson_demo_subjects_preview_and_import(client, admin_headers, db):
     """Test preview and live import of jeson demo/go_on_subjects.json."""
     filepath = os.path.join("jeson demo", "go_on_subjects.json")
@@ -109,6 +113,10 @@ def test_jeson_demo_subjects_preview_and_import(client, admin_headers, db):
     assert cet.name == "Career Enhancement Training"
 
 
+@pytest.mark.skipif(
+    not os.path.exists(os.path.join("jeson demo", "go_on_faculty_details.json")),
+    reason="Missing fixture: jeson demo/go_on_faculty_details.json",
+)
 def test_jeson_demo_faculty_preview_safety_gate(client, admin_headers, db):
     """Test safety gating for unprovisioned photographic faculty transcription in jeson demo/go_on_faculty_details.json."""
     filepath = os.path.join("jeson demo", "go_on_faculty_details.json")
@@ -138,6 +146,10 @@ def test_jeson_demo_faculty_preview_safety_gate(client, admin_headers, db):
     assert db.query(Faculty).count() == 0
 
 
+@pytest.mark.skipif(
+    not os.path.exists(os.path.join("jeson demo", "go_on_timetable.json")),
+    reason="Missing fixture: jeson demo/go_on_timetable.json",
+)
 def test_jeson_demo_timetable_hierarchical_preview(client, admin_headers, standard_periods, db):
     """Test preview of hierarchical days-grid timetable in jeson demo/go_on_timetable.json."""
     filepath = os.path.join("jeson demo", "go_on_timetable.json")
@@ -177,6 +189,10 @@ def test_jeson_demo_timetable_hierarchical_preview(client, admin_headers, standa
     assert any(r["day_of_week"] == "Monday" and r["period_number"] == 4 for r in records)
 
 
+@pytest.mark.skipif(
+    not os.path.exists("go_on_timetable_adapted_test.json"),
+    reason="Missing fixture: go_on_timetable_adapted_test.json",
+)
 def test_cross_portal_timetable_visibility(client, admin_headers, standard_periods, db):
     """
     Test F: Cross-Portal Verification

@@ -11,6 +11,13 @@ from app.core.database import SessionLocal
 from app.models.user import User
 
 WORKBOOK_PATH = os.path.abspath(r"reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx")
+pytestmark = [
+    pytest.mark.institutional,
+    pytest.mark.skipif(
+        not os.path.exists(WORKBOOK_PATH),
+        reason="Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx",
+    ),
+]
 
 def test_workbook_file_exists():
     assert os.path.exists(WORKBOOK_PATH), f"Workbook not found at {WORKBOOK_PATH}"

@@ -159,32 +159,30 @@ def test_hod_account_lifecycle_complete(db_session: Session):
     db_session.add(ticket)
     db_session.commit()
 
-    # Attempt to permanently delete HOD -> MUST FAIL with 400
-    del_blocked = client.delete(f"/api/v1/admin/hod-accounts/{user_id}", headers=admin_headers)
-    assert del_blocked.status_code == 400
-    assert "cannot permanently delete" in del_blocked.json()["detail"].lower()
-    assert "support ticket" in del_blocked.json()["detail"].lower()
-    assert "deactivate" in del_blocked.json()["detail"].lower()
+    # 6. Test Historical Preservation (Tombstone Archival) on Deletion when Ticket exists
+    del_tombstone = client.delete(f"/api/v1/admin/hod-accounts/{user_id}", headers=admin_headers)
+    assert del_tombstone.status_code == 200
+    assert del_tombstone.json()["action"] == "REMOVED_WITH_PRESERVATION"
+    assert del_tombstone.json()["records_retained"] >= 1
+    assert "removed successfully" in del_tombstone.json()["message"].lower()
 
-    # Verify HOD account is still alive in DB
-    assert db_session.query(User).filter(User.id == user_id).first() is not None
-
-    # 7. Remove the blocker ticket and execute safe permanent deletion
-    db_session.delete(ticket)
-    db_session.commit()
-
-    del_success = client.delete(f"/api/v1/admin/hod-accounts/{user_id}", headers=admin_headers)
-    assert del_success.status_code == 200
-    assert "deleted successfully" in del_success.json()["message"].lower()
-
-    # Verify HOD and linked Faculty are completely gone from DB
+    # Verify HOD user is soft-archived and login is revoked while SupportTicket stays preserved
     db_session.expire_all()
-    assert db_session.query(User).filter(User.id == user_id).first() is None
-    assert db_session.query(Faculty).filter(Faculty.employee_id == hod_emp_id).first() is None
+    archived_u = db_session.query(User).filter(User.id == user_id).first()
+    assert archived_u is not None and archived_u.is_deleted is True and archived_u.is_active is False
+    assert db_session.query(SupportTicket).filter(SupportTicket.id == ticket.id).first() is not None
+
+    # Clean up test ticket + archived rows
+    db_session.delete(ticket)
+    fac_arch = db_session.query(Faculty).filter(Faculty.user_id == user_id).first()
+    if fac_arch:
+        db_session.delete(fac_arch)
+    db_session.delete(archived_u)
+    db_session.commit()
 
     # Verify Audit Log
     audit = db_session.query(AuditLog).filter(
-        AuditLog.action == "DELETE_HOD",
+        AuditLog.action == "REMOVE_HOD",
         AuditLog.details.like(f"%{hod_username}%")
     ).first()
     assert audit is not None
@@ -252,20 +250,22 @@ def test_principal_account_lifecycle_complete(db_session: Session):
     db_session.add(appr)
     db_session.commit()
 
-    del_blocked = client.delete(f"/api/v1/admin/principal-accounts/{user_id}", headers=admin_headers)
-    assert del_blocked.status_code == 400
-    assert "cannot permanently delete" in del_blocked.json()["detail"].lower()
-    assert "approval request" in del_blocked.json()["detail"].lower()
-
-    # 6. Clean Deletion
-    db_session.delete(appr)
-    db_session.commit()
-
-    del_success = client.delete(f"/api/v1/admin/principal-accounts/{user_id}", headers=admin_headers)
-    assert del_success.status_code == 200
+    del_tombstone = client.delete(f"/api/v1/admin/principal-accounts/{user_id}", headers=admin_headers)
+    assert del_tombstone.status_code == 200
+    assert del_tombstone.json()["action"] == "REMOVED_WITH_PRESERVATION"
+    assert del_tombstone.json()["records_retained"] >= 1
 
     db_session.expire_all()
-    assert db_session.query(User).filter(User.id == user_id).first() is None
+    archived_prin = db_session.query(User).filter(User.id == user_id).first()
+    assert archived_prin is not None and archived_prin.is_deleted is True and archived_prin.is_active is False
+
+    # 6. Clean up approval request + archived principal
+    db_session.delete(appr)
+    prin_fac = db_session.query(Faculty).filter(Faculty.user_id == user_id).first()
+    if prin_fac:
+        db_session.delete(prin_fac)
+    db_session.delete(archived_prin)
+    db_session.commit()
 
 
 def test_super_admin_self_protection_and_last_admin(db_session: Session):
@@ -284,7 +284,7 @@ def test_super_admin_self_protection_and_last_admin(db_session: Session):
     # 1. Attempt self-deletion on /api/v1/admin/users/{user_id}
     del_self = client.delete(f"/api/v1/admin/users/{current_admin.id}", headers=admin_headers)
     assert del_self.status_code == 400
-    assert "cannot delete your own" in del_self.json()["detail"].lower()
+    assert "cannot remove or delete your own" in del_self.json()["detail"].lower()
 
     # 2. Attempt self-deactivation on /api/v1/admin/users/{user_id}/toggle-active
     toggle_self = client.post(f"/api/v1/admin/users/{current_admin.id}/toggle-active", headers=admin_headers)
@@ -343,22 +343,15 @@ def test_generic_user_delete_endpoint_safety(db_session: Session):
     db_session.commit()
 
     try:
-        # Attempt to delete student user via /users/{user_id} -> MUST FAIL (400)
-        del_blocked = client.delete(f"/api/v1/admin/users/{st_user_id}", headers=admin_headers)
-        assert del_blocked.status_code == 400
-        assert "attendance record" in del_blocked.json()["detail"].lower()
-
-        # Clean up attendance record and retry deletion -> MUST SUCCEED
-        db_session.delete(att)
-        db_session.commit()
-
-        del_ok = client.delete(f"/api/v1/admin/users/{st_user_id}", headers=admin_headers)
-        assert del_ok.status_code == 200
-        assert "deleted successfully" in del_ok.json()["message"].lower()
-
-        # Verify both User and Student were cleanly deleted
-        assert db_session.query(User).filter(User.id == st_user_id).first() is None
-        assert db_session.query(Student).filter(Student.roll_number == st_roll).first() is None
+        # Attempt to delete student user with attendance -> Tombstone archival preserves attendance record
+        del_tombstone = client.delete(f"/api/v1/admin/users/{st_user_id}", headers=admin_headers)
+        assert del_tombstone.status_code == 200
+        assert del_tombstone.json()["action"] == "REMOVED_WITH_PRESERVATION"
+        assert del_tombstone.json()["records_retained"] >= 1
+        db_session.expire_all()
+        archived_u = db_session.query(User).filter(User.id == st_user_id).first()
+        assert archived_u is not None and archived_u.is_deleted is True and archived_u.is_active is False
+        assert db_session.query(AttendanceRecord).filter(AttendanceRecord.id == att.id).first() is not None
     finally:
         # Cleanup in case of assertion failure
         st_in_db = db_session.query(Student).filter(Student.roll_number == st_roll).first()
@@ -402,8 +395,11 @@ def test_deletion_check_diagnostics_all_roles(db_session: Session):
     assert fac_diag["role"] == "FACULTY"
     assert fac_diag["identifier"] == "FAC01"
     assert len(fac_diag["dependencies"]) > 0
-    assert fac_diag["can_delete"] is False
-    assert fac_diag["recommended_action"] == "DEACTIVATE"
+    assert fac_diag["can_delete"] is True
+    assert fac_diag["can_erase_permanently"] is False
+    assert fac_diag["has_historical_records"] is True
+    assert fac_diag["action_type"] == "REMOVE_WITH_PRESERVATION"
+    assert fac_diag["recommended_action"] == "REMOVE_ACCOUNT"
 
     # 3. Official Student Check
     student = db_session.query(Student).first()
@@ -412,7 +408,9 @@ def test_deletion_check_diagnostics_all_roles(db_session: Session):
     assert st_diag_res.status_code == 200
     st_diag = st_diag_res.json()
     assert st_diag["role"] == "STUDENT"
-    assert st_diag["can_delete"] is False
+    assert st_diag["can_delete"] is True
+    assert st_diag["can_erase_permanently"] is False
+    assert st_diag["has_historical_records"] is True
     assert len(st_diag["dependencies"]) > 0
 
     # 4. HOD Profile GET, PUT & Deletion Diagnostics
@@ -464,7 +462,7 @@ def test_deletion_check_diagnostics_all_roles(db_session: Session):
         hod_diag = hod_diag_res.json()
         assert hod_diag["can_delete"] is True
         assert hod_diag["action_type"] == "SAFE_DELETE"
-        assert hod_diag["recommended_action"] == "DELETE"
+        assert hod_diag["recommended_action"] == "REMOVE_ACCOUNT"
 
         # Attach support ticket to HOD -> becomes blocked
         ticket = SupportTicket(
@@ -482,8 +480,9 @@ def test_deletion_check_diagnostics_all_roles(db_session: Session):
         db_session.commit()
 
         hod_diag_blocked = client.get(f"/api/v1/admin/hod-accounts/{hod_user_id}/deletion-check", headers=admin_headers).json()
-        assert hod_diag_blocked["can_delete"] is False
-        assert hod_diag_blocked["action_type"] == "DEACTIVATE_REQUIRED"
+        assert hod_diag_blocked["can_delete"] is True
+        assert hod_diag_blocked["can_erase_permanently"] is False
+        assert hod_diag_blocked["action_type"] == "REMOVE_WITH_PRESERVATION"
         assert any("support ticket" in d.lower() for d in hod_diag_blocked["dependencies"])
 
         # Clean ticket

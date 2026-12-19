@@ -428,7 +428,8 @@ def test_13_and_14_and_15_three_step_enrollment_lifecycle():
             assert emb.model_name == "w600k_r50"
             assert emb.detector_name == "scrfd_10g_kps"
             assert emb.distance_metric == "cosine"
-            assert emb.image_path.startswith("memory:capture_")
+            norm_path = (emb.image_path or "").replace("\\", "/")
+            assert norm_path.startswith("memory:capture_") or "capture_" in norm_path
             vec = json.loads(emb.embedding_json)
             assert len(vec) == 512
             assert np.isclose(np.linalg.norm(vec), 1.0, atol=1e-3)

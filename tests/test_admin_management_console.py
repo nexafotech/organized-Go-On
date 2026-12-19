@@ -247,11 +247,14 @@ def test_student_delete_referential_integrity(client, console_fixture, db_sessio
     db_session.add(att)
     db_session.commit()
 
-    # Attempt to delete student -> must fail with 400
+    # Attempt to delete student with attendance -> soft-delete (tombstone archival) preserves attendance history
     del_r = client.delete(f"/api/v1/admin/students/{st_id}", headers=headers)
-    assert del_r.status_code == 400
-    assert "attendance record" in del_r.json()["detail"].lower()
-    assert "deactivate" in del_r.json()["detail"].lower()
+    assert del_r.status_code == 200
+    assert del_r.json().get("action") == "REMOVED_WITH_PRESERVATION"
+    assert db_session.query(AttendanceRecord).filter(AttendanceRecord.student_id == st_id).count() == 1
+    db_session.expire_all()
+    archived_st = db_session.query(Student).filter(Student.id == st_id).first()
+    assert archived_st is not None and archived_st.is_deleted is True
 
     # Create a fresh student without attendance -> deletion must succeed
     fresh_r = client.post("/api/v1/admin/students", json={
@@ -264,7 +267,7 @@ def test_student_delete_referential_integrity(client, console_fixture, db_sessio
 
     del_success = client.delete(f"/api/v1/admin/students/{fresh_id}", headers=headers)
     assert del_success.status_code == 200
-    assert del_success.json()["student_id"] == fresh_id
+    assert del_success.json().get("action") == "PERMANENT_ERASE"
 
 
 # ========================================================
@@ -321,10 +324,13 @@ def test_faculty_delete_referential_integrity(client, console_fixture, db_sessio
     headers = console_fixture["admin_headers"]
     fac_id = console_fixture["faculty_id"]
 
-    # Faculty is assigned to course -> delete must fail
+    # Faculty is assigned to course -> soft-delete (tombstone archival) preserves history and unassigns duties
     del_r = client.delete(f"/api/v1/admin/faculty/{fac_id}", headers=headers)
-    assert del_r.status_code == 400
-    assert "assignment" in del_r.json()["detail"].lower()
+    assert del_r.status_code == 200
+    assert del_r.json().get("action") == "REMOVED_WITH_PRESERVATION"
+    db_session.expire_all()
+    archived_fac = db_session.query(Faculty).filter(Faculty.id == fac_id).first()
+    assert archived_fac is not None and archived_fac.is_deleted is True
 
     # Create unassigned faculty -> delete must succeed
     fresh_fac = client.post("/api/v1/admin/faculty", json={
@@ -339,7 +345,7 @@ def test_faculty_delete_referential_integrity(client, console_fixture, db_sessio
 
     del_ok = client.delete(f"/api/v1/admin/faculty/{f_id}", headers=headers)
     assert del_ok.status_code == 200
-    assert del_ok.json()["faculty_id"] == f_id
+    assert del_ok.json().get("action") == "PERMANENT_ERASE"
 
 
 # ========================================================
@@ -520,16 +526,31 @@ def test_biometric_face_profiles_and_reset(client, console_fixture, db_session):
     headers = console_fixture["admin_headers"]
     st_id = console_fixture["student_id"]
 
-    # Add 3 face templates for student to simulate complete enrollment
+    from app.engines.recognition.factory import RecognitionEngineFactory
+    try:
+        active_engine = RecognitionEngineFactory.get_engine()
+        active_model = active_engine.model_name
+        active_ver = active_engine.model_version
+        active_dim = active_engine.embedding_dimension
+        active_det = active_engine.detector_name
+        active_metric = active_engine.distance_metric
+    except Exception:
+        active_model = "SCRFD + ArcFace"
+        active_ver = "v1.0-cloud"
+        active_dim = 512
+        active_det = "SCRFD"
+        active_metric = "cosine"
+
+    # Add 3 face templates matching active engine for student to simulate complete enrollment
     for i in range(3):
         emb = FaceEmbedding(
             student_id=st_id,
             embedding_json="[0.1, 0.2, 0.3]",
-            model_name="dlib_resnet",
-            model_version="v1",
-            dimension=128,
-            detector_name="dlib_hog",
-            distance_metric="euclidean",
+            model_name=active_model,
+            model_version=active_ver,
+            dimension=active_dim,
+            detector_name=active_det,
+            distance_metric=active_metric,
             quality_score=95.0,
             created_at=datetime.now(timezone.utc)
         )
