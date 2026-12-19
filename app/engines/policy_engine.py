@@ -10,7 +10,8 @@ All rules come from the active AttendancePolicy in the database.
 from datetime import datetime
 import math
 from typing import Dict, Any, List, Optional, Tuple
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func as sa_func
 
 from app.models.policy import AttendancePolicy, SystemSetting
 from app.models.attendance import AttendanceRecord, ClassSession, AttendanceStatus, SessionStatus
@@ -629,17 +630,180 @@ class AttendancePolicyEngine:
         student_ids: List[int],
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
+        include_recovery: bool = True,
     ) -> Dict[int, Dict[str, Any]]:
         """
         High-performance batch calculation of attendance for multiple students.
-        Fetches all attendance records in a single query with joinedload,
-        deduplicating per (date, period_number) identically to calculate_student_attendance.
-        Optional date_from/date_to filter evaluates within a bounded reporting window.
+        Uses grouped SQL aggregation whenever no active holiday or duplicate
+        (student_id, date, period_number) slot exists in RECORD_BASED mode, and
+        otherwise deduplicates identically to calculate_student_attendance.
+        Optional date_from/date_to filters within a bounded reporting window.
         """
         if not student_ids:
             return {}
 
         from types import SimpleNamespace
+        from app.models.holiday import Holiday, HolidayStatus
+
+        calc_mode = getattr(self.policy, "calculation_mode", "RECORD_BASED")
+        min_req = self.policy.minimum_percentage
+
+        student_meta = (
+            self.db.query(Student.id, Student.department, Student.class_id)
+            .filter(Student.id.in_(student_ids))
+            .all()
+        )
+        student_depts = {s.id: s.department for s in student_meta}
+        student_class_ids = {s.id: s.class_id for s in student_meta if s.class_id}
+
+        class_avg_per_day: Dict[int, float] = {}
+        tt_count_cache: Dict[Tuple[int, str], int] = {}
+        if include_recovery or calc_mode == "IMPACT_BASED":
+            distinct_cids = list(set(student_class_ids.values()))
+            if distinct_cids:
+                tt_rows = (
+                    self.db.query(FacultyAssignment.class_id, TimetableEntry.day_of_week)
+                    .join(TimetableEntry, TimetableEntry.assignment_id == FacultyAssignment.id)
+                    .filter(FacultyAssignment.class_id.in_(distinct_cids))
+                    .all()
+                )
+                by_cid: Dict[int, List[str]] = {}
+                for cid, dow in tt_rows:
+                    by_cid.setdefault(cid, []).append(dow)
+                    if dow:
+                        k = (cid, dow.lower())
+                        tt_count_cache[k] = tt_count_cache.get(k, 0) + 1
+                for cid, dows in by_cid.items():
+                    class_avg_per_day[cid] = len(dows) / max(1, len(set(dows)))
+
+        def _finalize_student(sid: int, counts: Dict[str, int], raw_pct: float, pct: float, has_recs: bool) -> Dict[str, Any]:
+            attendance_status = "NO_DATA"
+            if counts["total"] > 0 or has_recs:
+                if raw_pct < self.policy.critical_threshold:
+                    attendance_status = "CRITICAL"
+                elif raw_pct < self.policy.warning_threshold:
+                    attendance_status = "WARNING"
+                else:
+                    attendance_status = "OK"
+            if include_recovery:
+                cid = student_class_ids.get(sid)
+                avg_per_day = class_avg_per_day.get(cid) if cid else None
+                recovery = self.calculate_future_recovery(
+                    sid, pct, counts, avg_periods_per_day=avg_per_day
+                )
+            else:
+                recovery = {}
+            return {
+                "student_id": sid,
+                **counts,
+                "percentage": pct,
+                "raw_percentage": raw_pct,
+                "calculation_mode": calc_mode,
+                "status": attendance_status,
+                "minimum_required": min_req,
+                "warning_threshold": self.policy.warning_threshold,
+                "critical_threshold": self.policy.critical_threshold,
+                **recovery,
+            }
+
+        # Fast path: grouped SQL aggregation when RECORD_BASED and neither active holidays
+        # nor duplicate session slots exist.
+        if calc_mode != "IMPACT_BASED":
+            from sqlalchemy import or_
+            has_active_holidays = (
+                self.db.query(Holiday.id).filter(Holiday.status == HolidayStatus.ACTIVE).first() is not None
+            )
+            if not has_active_holidays:
+                sess_dupe_q = (
+                    self.db.query(ClassSession.date)
+                    .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
+                    .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+                    .join(Period, TimetableEntry.period_id == Period.id)
+                    .filter(
+                        ClassSession.status != SessionStatus.CANCELLED,
+                        Period.period_number.isnot(None),
+                        Period.period_number > 0,
+                    )
+                )
+                if date_from:
+                    sess_dupe_q = sess_dupe_q.filter(ClassSession.date >= date_from)
+                if date_to:
+                    sess_dupe_q = sess_dupe_q.filter(ClassSession.date <= date_to)
+                has_dupes = (
+                    sess_dupe_q.group_by(FacultyAssignment.class_id, ClassSession.date, Period.period_number)
+                    .having(sa_func.count(ClassSession.id) > 1)
+                    .first()
+                    is not None
+                )
+                if not has_dupes:
+                    bad_sess_ids = [
+                        r[0]
+                        for r in self.db.query(ClassSession.id)
+                        .outerjoin(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
+                        .outerjoin(Period, TimetableEntry.period_id == Period.id)
+                        .filter(
+                            or_(
+                                ClassSession.timetable_entry_id.is_(None),
+                                ClassSession.status == SessionStatus.CANCELLED,
+                                Period.period_number.is_(None),
+                                Period.period_number <= 0,
+                            )
+                        )
+                        .all()
+                    ]
+                    if date_from or date_to:
+                        date_sess_q = self.db.query(ClassSession.id).filter(
+                            ClassSession.timetable_entry_id.isnot(None),
+                            ClassSession.status != SessionStatus.CANCELLED,
+                        )
+                        if date_from:
+                            date_sess_q = date_sess_q.filter(ClassSession.date >= date_from)
+                        if date_to:
+                            date_sess_q = date_sess_q.filter(ClassSession.date <= date_to)
+                        if bad_sess_ids:
+                            date_sess_q = date_sess_q.filter(ClassSession.id.notin_(bad_sess_ids))
+                        allowed_sess_ids = [r[0] for r in date_sess_q.all()]
+                        if not allowed_sess_ids:
+                            empty_counts = {
+                                "total": 0, "present": 0, "pure_present": 0, "absent": 0,
+                                "od": 0, "uncertain": 0, "not_entered": 0, "excluded": 0,
+                            }
+                            return {sid: _finalize_student(sid, dict(empty_counts), 0.0, 0.0, False) for sid in student_ids}
+                        grp_q = self.db.query(
+                            AttendanceRecord.student_id,
+                            AttendanceRecord.status,
+                            sa_func.count(AttendanceRecord.id),
+                        ).filter(AttendanceRecord.session_id.in_(allowed_sess_ids))
+                    else:
+                        grp_q = self.db.query(
+                            AttendanceRecord.student_id,
+                            AttendanceRecord.status,
+                            sa_func.count(AttendanceRecord.id),
+                        )
+                        if bad_sess_ids:
+                            grp_q = grp_q.filter(AttendanceRecord.session_id.notin_(bad_sess_ids))
+                    if len(student_ids) < 200:
+                        grp_q = grp_q.filter(AttendanceRecord.student_id.in_(student_ids))
+                    sid_set = set(student_ids)
+                    status_maps: Dict[int, Dict[AttendanceStatus, int]] = {}
+                    for sid, st, cnt in grp_q.group_by(AttendanceRecord.student_id, AttendanceRecord.status).all():
+                        if sid not in sid_set:
+                            continue
+                        smap = status_maps.setdefault(sid, {})
+                        smap[st] = smap.get(st, 0) + cnt
+                    results: Dict[int, Dict[str, Any]] = {}
+                    for sid in student_ids:
+                        smap = status_maps.get(sid)
+                        counts = status_counts_from_map(smap, self.policy) if smap else {
+                            "total": 0, "present": 0, "pure_present": 0, "absent": 0,
+                            "od": 0, "uncertain": 0, "not_entered": 0, "excluded": 0,
+                        }
+                        raw_pct = min(100.0, max(0.0, (counts["present"] / counts["total"]) * 100.0)) if counts["total"] > 0 else 0.0
+                        pct = _safe_percentage(counts["present"], counts["total"])
+                        results[sid] = _finalize_student(sid, counts, raw_pct, pct, bool(smap))
+                    return results
+
+        # General deduplicating path (handles active holidays, duplicate period slots, and IMPACT_BASED mode)
         records_query = (
             self.db.query(
                 AttendanceRecord.student_id,
@@ -665,7 +829,50 @@ class AttendancePolicyEngine:
             records_query = records_query.filter(ClassSession.date <= date_to)
         raw_rows = records_query.all()
 
-        # Group valid records by student_id using lightweight namespace objects (avoids ORM overhead)
+        if calc_mode != "IMPACT_BASED":
+            # Compact tuple deduplication without allocating 100k+ SimpleNamespace objects
+            best_by_sid: Dict[int, Dict[Tuple[str, int], Tuple[Tuple[int, int, int], AttendanceStatus]]] = {
+                sid: {} for sid in student_ids
+            }
+            for sid, rec_status, sess_id, sess_date, sess_status, tt_dow, p_num in raw_rows:
+                if not p_num or p_num <= 0:
+                    continue
+                dept = student_depts.get(sid)
+                if self._is_slot_holiday_exempt(sess_date, dept, p_num):
+                    continue
+                actual_dow = self._date_dow_cache.get(sess_date)
+                if actual_dow is None:
+                    try:
+                        actual_dow = datetime.strptime(sess_date, "%Y-%m-%d").strftime("%A")
+                    except Exception:
+                        actual_dow = ""
+                    self._date_dow_cache[sess_date] = actual_dow
+                day_matches = 1 if (tt_dow and tt_dow.lower() == actual_dow.lower()) else 0
+                is_completed = 1 if (sess_status == SessionStatus.COMPLETED) else 0
+                score = (day_matches, is_completed, sess_id)
+                dmap = best_by_sid.get(sid)
+                key = (sess_date, p_num)
+                if dmap is not None and (key not in dmap or score > dmap[key][0]):
+                    dmap[key] = (score, rec_status)
+
+            results = {}
+            for sid in student_ids:
+                dmap = best_by_sid.get(sid, {})
+                if dmap:
+                    smap: Dict[AttendanceStatus, int] = {}
+                    for _sc, st in dmap.values():
+                        smap[st] = smap.get(st, 0) + 1
+                    counts = status_counts_from_map(smap, self.policy)
+                else:
+                    counts = {
+                        "total": 0, "present": 0, "pure_present": 0, "absent": 0,
+                        "od": 0, "uncertain": 0, "not_entered": 0, "excluded": 0,
+                    }
+                raw_pct = min(100.0, max(0.0, (counts["present"] / counts["total"]) * 100.0)) if counts["total"] > 0 else 0.0
+                pct = _safe_percentage(counts["present"], counts["total"])
+                results[sid] = _finalize_student(sid, counts, raw_pct, pct, bool(dmap))
+            return results
+
         student_dedup_maps: Dict[int, Dict[Tuple[str, int], Dict[str, Any]]] = {sid: {} for sid in student_ids}
         session_cache: Dict[int, Any] = {}
         raw_records = []
@@ -687,43 +894,13 @@ class AttendancePolicyEngine:
                 status=rec_status,
                 session=sess_obj,
             ))
-        student_meta = (
-            self.db.query(Student.id, Student.department, Student.class_id)
-            .filter(Student.id.in_(student_ids))
-            .all()
-        )
-        student_depts = {s.id: s.department for s in student_meta}
-        student_class_ids = {s.id: s.class_id for s in student_meta if s.class_id}
-
-        # Precompute timetable avg periods/day and day-specific slot counts per class_id
-        class_avg_per_day: Dict[int, float] = {}
-        tt_count_cache: Dict[Tuple[int, str], int] = {}
-        distinct_cids = list(set(student_class_ids.values()))
-        if distinct_cids:
-            tt_rows = (
-                self.db.query(FacultyAssignment.class_id, TimetableEntry.day_of_week)
-                .join(TimetableEntry, TimetableEntry.assignment_id == FacultyAssignment.id)
-                .filter(FacultyAssignment.class_id.in_(distinct_cids))
-                .all()
-            )
-            by_cid: Dict[int, List[str]] = {}
-            for cid, dow in tt_rows:
-                by_cid.setdefault(cid, []).append(dow)
-                if dow:
-                    k = (cid, dow.lower())
-                    tt_count_cache[k] = tt_count_cache.get(k, 0) + 1
-            for cid, dows in by_cid.items():
-                class_avg_per_day[cid] = len(dows) / max(1, len(set(dows)))
 
         for rec in raw_records:
             dedup_map = student_dedup_maps.get(rec.student_id)
             if dedup_map is not None:
                 self._insert_dedup_record(dedup_map, rec, student_depts.get(rec.student_id))
 
-        calc_mode = getattr(self.policy, "calculation_mode", "RECORD_BASED")
-        min_req = self.policy.minimum_percentage
         results = {}
-
         for sid in student_ids:
             dedup_map = student_dedup_maps.get(sid, {})
             sorted_items = sorted(
@@ -736,47 +913,14 @@ class AttendancePolicyEngine:
             valid_recs = [item["record"] for item in sorted_items]
             counts = _status_counts(valid_recs, self.policy)
             cid = student_class_ids.get(sid)
-
-            if calc_mode == "IMPACT_BASED":
-                pct = _calculate_impact_based_percentage(
-                    valid_recs,
-                    self.policy,
-                    db=self.db,
-                    student_class_id=cid,
-                    tt_count_cache=tt_count_cache,
-                )
-                raw_pct = pct
-            else:
-                raw_pct = min(100.0, max(0.0, (counts["present"] / counts["total"]) * 100.0)) if counts["total"] > 0 else 0.0
-                pct = _safe_percentage(counts["present"], counts["total"])
-
-            attendance_status = "NO_DATA"
-            if counts["total"] > 0 or len(valid_recs) > 0:
-                if raw_pct < self.policy.critical_threshold:
-                    attendance_status = "CRITICAL"
-                elif raw_pct < self.policy.warning_threshold:
-                    attendance_status = "WARNING"
-                else:
-                    attendance_status = "OK"
-
-            cid = student_class_ids.get(sid)
-            avg_per_day = class_avg_per_day.get(cid) if cid else None
-            recovery = self.calculate_future_recovery(
-                sid, pct, counts, avg_periods_per_day=avg_per_day
+            pct = _calculate_impact_based_percentage(
+                valid_recs,
+                self.policy,
+                db=self.db,
+                student_class_id=cid,
+                tt_count_cache=tt_count_cache,
             )
-
-            results[sid] = {
-                "student_id": sid,
-                **counts,
-                "percentage": pct,
-                "raw_percentage": raw_pct,
-                "calculation_mode": calc_mode,
-                "status": attendance_status,
-                "minimum_required": min_req,
-                "warning_threshold": self.policy.warning_threshold,
-                "critical_threshold": self.policy.critical_threshold,
-                **recovery,
-            }
+            results[sid] = _finalize_student(sid, counts, pct, pct, len(valid_recs) > 0)
 
         return results
 
@@ -1322,7 +1466,11 @@ class AttendancePolicyEngine:
         Retrieves all students with attendance percentage strictly below the minimum threshold.
         """
         thresh = threshold if threshold is not None else self.policy.minimum_percentage
-        query = self.db.query(Student).filter(Student.is_deleted == False)
+        query = (
+            self.db.query(Student)
+            .options(joinedload(Student.class_section))
+            .filter(Student.is_deleted == False)
+        )
         if class_id is not None:
             query = query.filter(Student.class_id == class_id)
         if department is not None:

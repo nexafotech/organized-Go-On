@@ -2978,8 +2978,8 @@ body:not(.dark-theme) .input-group-text {
 /* Header Global Quick Search */
 .header-search-container {
     position: relative;
-    flex: 0 1 280px;
-    min-width: 190px;
+    flex: 0 1 320px;
+    min-width: 210px;
     width: auto;
     margin: 0;
 }

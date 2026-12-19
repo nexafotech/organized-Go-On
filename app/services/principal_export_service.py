@@ -23,7 +23,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, or_
 from app.models.user import User, Faculty, UserRole
 from app.models.student import Student
@@ -32,6 +32,207 @@ from app.models.attendance import ClassSession, AttendanceRecord, AttendanceStat
 from app.engines.attendance_engine import resolve_attendance_marker
 from app.engines.policy_engine import AttendancePolicyEngine, get_active_policy, _status_counts, _safe_percentage
 from app.models.hod import FacultySubstitution
+
+
+def _load_college_summary_rows(
+    db: Session,
+    department: Optional[str],
+    year: Optional[str],
+    class_id: Optional[int],
+    date_str: str,
+) -> list[dict]:
+    """Bulk-load college-wide class attendance summary rows without per-class N+1 queries."""
+    classes_q = db.query(ClassSection).order_by(ClassSection.name.asc())
+    if class_id:
+        classes_q = classes_q.filter(ClassSection.id == class_id)
+    if year:
+        classes_q = classes_q.filter(
+            or_(
+                ClassSection.grade_level.ilike(f"%{year}%"),
+                ClassSection.academic_year.ilike(f"%{year}%"),
+                ClassSection.name.ilike(f"%{year}%"),
+            )
+        )
+    all_classes = classes_q.all()
+    all_class_ids = [c.id for c in all_classes]
+
+    stus_by_class: dict = {}
+    stu_to_class: dict = {}
+    if all_class_ids:
+        bulk_stus_q = db.query(Student.id, Student.class_id, Student.department).filter(
+            Student.class_id.in_(all_class_ids),
+            Student.is_deleted == False,
+        )
+        if department:
+            bulk_stus_q = bulk_stus_q.filter(Student.department == department)
+        for sid, cid, s_dept in bulk_stus_q.all():
+            stus_by_class.setdefault(cid, []).append((sid, s_dept))
+            stu_to_class[sid] = cid
+
+    sessions_by_class: dict = {}
+    if all_class_ids:
+        bulk_sessions = (
+            db.query(FacultyAssignment.class_id, ClassSession.id, ClassSession.status)
+            .join(TimetableEntry, TimetableEntry.assignment_id == FacultyAssignment.id)
+            .join(ClassSession, ClassSession.timetable_entry_id == TimetableEntry.id)
+            .filter(FacultyAssignment.class_id.in_(all_class_ids), ClassSession.date == date_str)
+            .all()
+        )
+        for cid, sess_id, sess_status in bulk_sessions:
+            sessions_by_class.setdefault(cid, []).append((sess_id, sess_status))
+
+    records_by_class: dict = {}
+    if stu_to_class:
+        bulk_records = (
+            db.query(AttendanceRecord.student_id, AttendanceRecord.session_id, AttendanceRecord.status)
+            .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+            .filter(ClassSession.date == date_str, AttendanceRecord.student_id.in_(list(stu_to_class.keys())))
+            .all()
+        )
+        for sid, sess_id, r_status in bulk_records:
+            cid = stu_to_class.get(sid)
+            if cid is not None:
+                records_by_class.setdefault(cid, []).append((sess_id, r_status))
+
+    rows: list[dict] = []
+    for c in all_classes:
+        stus = stus_by_class.get(c.id, [])
+        if department and not stus:
+            continue
+        enrolled_cnt = len(stus)
+        c_dept = stus[0][1] if stus and stus[0][1] else (department or "General")
+        c_sessions = sessions_by_class.get(c.id, [])
+        sessions_cnt = len(c_sessions)
+        c_records = records_by_class.get(c.id, [])
+        if sessions_cnt == 0 and len(c_records) > 0:
+            sessions_cnt = len({r[0] for r in c_records})
+
+        c_pres = sum(1 for r in c_records if r[1] in (AttendanceStatus.PRESENT, AttendanceStatus.OD))
+        c_abs = sum(1 for r in c_records if r[1] == AttendanceStatus.ABSENT)
+        valid_marked = c_pres + c_abs
+        completed_cnt = sum(1 for s in c_sessions if s[1] == SessionStatus.COMPLETED)
+        rows.append({
+            "dept": c_dept,
+            "name": c.name,
+            "year_label": c.grade_level or c.academic_year or "—",
+            "enrolled": enrolled_cnt,
+            "sessions": sessions_cnt,
+            "present": c_pres,
+            "absent": c_abs,
+            "valid_marked": valid_marked,
+            "completed": completed_cnt,
+        })
+    return rows
+
+
+def _query_college_detailed_records(
+    db: Session,
+    date_str: str,
+    department: Optional[str],
+    class_id: Optional[int],
+    year: Optional[str],
+    status: Optional[str],
+    search: Optional[str],
+):
+    """Query filtered college attendance records for detailed PDF/Excel sections."""
+    records_q = (
+        db.query(AttendanceRecord, Student, ClassSection, ClassSession)
+        .join(Student, AttendanceRecord.student_id == Student.id)
+        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+        .outerjoin(ClassSection, Student.class_id == ClassSection.id)
+        .filter(
+            ClassSession.date == date_str,
+            ClassSession.status != SessionStatus.CANCELLED,
+            Student.is_deleted == False,
+        )
+    )
+    if department:
+        records_q = records_q.filter(Student.department == department)
+    if class_id:
+        records_q = records_q.filter(Student.class_id == class_id)
+    if year:
+        records_q = records_q.filter(
+            or_(
+                ClassSection.grade_level.ilike(f"%{year}%"),
+                ClassSection.academic_year.ilike(f"%{year}%"),
+                ClassSection.name.ilike(f"%{year}%"),
+            )
+        )
+    if status:
+        if status.upper() == "PRESENT":
+            records_q = records_q.filter(AttendanceRecord.status.in_([AttendanceStatus.PRESENT, AttendanceStatus.OD]))
+        elif status.upper() == "ABSENT":
+            records_q = records_q.filter(AttendanceRecord.status == AttendanceStatus.ABSENT)
+    if search:
+        s_term = f"%{search}%"
+        records_q = records_q.filter(
+            or_(
+                Student.full_name.ilike(s_term),
+                Student.roll_number.ilike(s_term),
+            )
+        )
+    return records_q.order_by(Student.department.asc(), Student.roll_number.asc()).all()
+
+
+def _build_marker_and_subject_caches(db: Session, records) -> tuple[dict, dict, dict]:
+    """Batch-resolve marker users, faculty names, and session subject names without N+1 queries."""
+    marker_uids = {
+        rec.marked_by_user_id
+        for rec, _, _, _ in records
+        if getattr(rec, "marked_by_user_id", None)
+    }
+    fac_ids = set()
+    sess_ids = set()
+    for _, _, _, sess in records:
+        if sess:
+            sess_ids.add(sess.id)
+            if getattr(sess, "submitted_by_faculty_id", None):
+                fac_ids.add(sess.submitted_by_faculty_id)
+            if getattr(sess, "faculty_id", None):
+                fac_ids.add(sess.faculty_id)
+
+    user_marker_cache: dict = {}
+    if marker_uids:
+        users = (
+            db.query(User)
+            .options(joinedload(User.faculty_profile))
+            .filter(User.id.in_(marker_uids))
+            .all()
+        )
+        for u in users:
+            fac = getattr(u, "faculty_profile", None)
+            if fac:
+                user_marker_cache[u.id] = fac.full_name
+            else:
+                role_val = u.role.value if hasattr(u.role, "value") else str(u.role)
+                if role_val in ("ADMIN", "HOD", "PRINCIPAL"):
+                    user_marker_cache[u.id] = f"{role_val.capitalize()} ({u.username})"
+                else:
+                    user_marker_cache[u.id] = u.username
+
+    faculty_cache: dict = {}
+    if fac_ids:
+        faculty_cache = dict(
+            db.query(Faculty.id, Faculty.full_name)
+            .filter(Faculty.id.in_(fac_ids))
+            .all()
+        )
+
+    subject_by_session: dict = {}
+    if sess_ids:
+        subj_rows = (
+            db.query(ClassSession.id, Subject.name)
+            .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
+            .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
+            .join(Subject, FacultyAssignment.subject_id == Subject.id)
+            .filter(ClassSession.id.in_(sess_ids))
+            .all()
+        )
+        for sid, sname in subj_rows:
+            if sname:
+                subject_by_session[sid] = sname
+
+    return user_marker_cache, faculty_cache, subject_by_session
 
 
 def export_college_attendance_excel(
@@ -88,56 +289,13 @@ def export_college_attendance_excel(
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    # Fetch classes
-    classes_q = db.query(ClassSection).order_by(ClassSection.name.asc())
-    if class_id:
-        classes_q = classes_q.filter(ClassSection.id == class_id)
-    if year:
-        classes_q = classes_q.filter(
-            or_(
-                ClassSection.grade_level.ilike(f"%{year}%"),
-                ClassSection.academic_year.ilike(f"%{year}%"),
-                ClassSection.name.ilike(f"%{year}%")
-            )
-        )
-    all_classes = classes_q.all()
-
+    summary_rows = _load_college_summary_rows(db, department, year, class_id, date_str)
     s_row = 5
-    for c in all_classes:
-        stus_q = db.query(Student).filter(Student.class_id == c.id, Student.is_deleted == False)
-        if department:
-            stus_q = stus_q.filter(Student.department == department)
-        stus = stus_q.all()
-        enrolled_cnt = len(stus)
-        c_dept = stus[0].department if stus and stus[0].department else (department or "General")
-
-        if department and not stus:
-            continue
-
-        c_sessions = (
-            db.query(ClassSession)
-            .join(TimetableEntry, ClassSession.timetable_entry_id == TimetableEntry.id)
-            .join(FacultyAssignment, TimetableEntry.assignment_id == FacultyAssignment.id)
-            .filter(FacultyAssignment.class_id == c.id, ClassSession.date == date_str)
-            .all()
-        )
-        sessions_cnt = len(c_sessions)
-
-        stu_ids = [s.id for s in stus]
-        c_records = (
-            db.query(AttendanceRecord)
-            .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
-            .filter(ClassSession.date == date_str, AttendanceRecord.student_id.in_(stu_ids))
-            .all()
-        ) if stu_ids else []
-
-        if sessions_cnt == 0 and len(c_records) > 0:
-            rec_sess = list({r.session_id for r in c_records})
-            sessions_cnt = len(rec_sess)
-
-        c_pres = sum(1 for r in c_records if r.status in (AttendanceStatus.PRESENT, AttendanceStatus.OD))
-        c_abs = sum(1 for r in c_records if r.status == AttendanceStatus.ABSENT)
-        valid_marked = c_pres + c_abs
+    for item in summary_rows:
+        sessions_cnt = item["sessions"]
+        c_pres = item["present"]
+        c_abs = item["absent"]
+        valid_marked = item["valid_marked"]
 
         if sessions_cnt == 0:
             rate_str = "N/A"
@@ -148,17 +306,16 @@ def export_college_attendance_excel(
         else:
             pct = round((c_pres / valid_marked) * 100.0, 1)
             rate_str = f"{pct}%"
-            completed_cnt = sum(1 for s in c_sessions if s.status == SessionStatus.COMPLETED)
-            c_status = "Completed" if completed_cnt == sessions_cnt else "Provisional"
+            c_status = "Completed" if item["completed"] == sessions_cnt else "Provisional"
 
-        ws_summary.cell(row=s_row, column=1, value=c_dept).alignment = Alignment(horizontal="left")
-        ws_summary.cell(row=s_row, column=2, value=c.name).alignment = Alignment(horizontal="left")
-        ws_summary.cell(row=s_row, column=3, value=c.grade_level or c.academic_year or "—").alignment = Alignment(horizontal="center")
-        ws_summary.cell(row=s_row, column=4, value=enrolled_cnt).alignment = Alignment(horizontal="center")
+        ws_summary.cell(row=s_row, column=1, value=item["dept"]).alignment = Alignment(horizontal="left")
+        ws_summary.cell(row=s_row, column=2, value=item["name"]).alignment = Alignment(horizontal="left")
+        ws_summary.cell(row=s_row, column=3, value=item["year_label"]).alignment = Alignment(horizontal="center")
+        ws_summary.cell(row=s_row, column=4, value=item["enrolled"]).alignment = Alignment(horizontal="center")
         ws_summary.cell(row=s_row, column=5, value=sessions_cnt).alignment = Alignment(horizontal="center")
         ws_summary.cell(row=s_row, column=6, value=c_pres).alignment = Alignment(horizontal="center")
         ws_summary.cell(row=s_row, column=7, value=c_abs).alignment = Alignment(horizontal="center")
-        
+
         rate_cell = ws_summary.cell(row=s_row, column=8, value=rate_str)
         rate_cell.alignment = Alignment(horizontal="center")
         rate_cell.font = Font(name="Arial", size=10, bold=True)
@@ -176,7 +333,13 @@ def export_college_attendance_excel(
             ws_summary.cell(row=s_row, column=col_idx).border = thin_border
         s_row += 1
 
-    has_records = db.query(AttendanceRecord.id).join(ClassSession, AttendanceRecord.session_id == ClassSession.id).filter(ClassSession.date == date_str).first() is not None
+    has_records = any(item["valid_marked"] > 0 or item["sessions"] > 0 for item in summary_rows) and (
+        db.query(AttendanceRecord.id)
+        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
+        .filter(ClassSession.date == date_str)
+        .first()
+        is not None
+    )
     if not has_records:
         ws_summary.merge_cells(f"A{s_row}:I{s_row}")
         emp_cell = ws_summary.cell(row=s_row, column=1, value="No attendance records found for the selected criteria.")
@@ -210,60 +373,10 @@ def export_college_attendance_excel(
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    records_q = (
-        db.query(AttendanceRecord, Student, ClassSection, ClassSession)
-        .join(Student, AttendanceRecord.student_id == Student.id)
-        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
-        .outerjoin(ClassSection, Student.class_id == ClassSection.id)
-        .filter(
-            ClassSession.date == date_str,
-            ClassSession.status != SessionStatus.CANCELLED,
-            Student.is_deleted == False,
-        )
-    )
-
-    if department:
-        records_q = records_q.filter(Student.department == department)
-    if class_id:
-        records_q = records_q.filter(Student.class_id == class_id)
-    if year:
-        records_q = records_q.filter(
-            or_(
-                ClassSection.grade_level.ilike(f"%{year}%"),
-                ClassSection.academic_year.ilike(f"%{year}%"),
-                ClassSection.name.ilike(f"%{year}%")
-            )
-        )
-    if status:
-        if status.upper() == "PRESENT":
-            records_q = records_q.filter(AttendanceRecord.status.in_([AttendanceStatus.PRESENT, AttendanceStatus.OD]))
-        elif status.upper() == "ABSENT":
-            records_q = records_q.filter(AttendanceRecord.status == AttendanceStatus.ABSENT)
-    if search:
-        s_term = f"%{search}%"
-        records_q = records_q.filter(
-            or_(
-                Student.full_name.ilike(s_term),
-                Student.roll_number.ilike(s_term)
-            )
-        )
-
-    records = records_q.order_by(Student.department.asc(), Student.roll_number.asc()).all()
+    records = _query_college_detailed_records(db, date_str, department, class_id, year, status, search)
 
     current_row = 5
-    user_marker_cache = {}
-    for u in db.query(User).all():
-        fac = getattr(u, "faculty_profile", None)
-        if fac:
-            user_marker_cache[u.id] = fac.full_name
-        else:
-            role_val = u.role.value if hasattr(u.role, "value") else str(u.role)
-            if role_val in ("ADMIN", "HOD", "PRINCIPAL"):
-                user_marker_cache[u.id] = f"{role_val.capitalize()} ({u.username})"
-            else:
-                user_marker_cache[u.id] = u.username
-
-    faculty_cache = {f.id: f.full_name for f in db.query(Faculty).all()}
+    user_marker_cache, faculty_cache, subject_by_session = _build_marker_and_subject_caches(db, records)
 
     for idx, (rec, stu, cs, sess) in enumerate(records, 1):
         ws_detail.cell(row=current_row, column=1, value=idx).alignment = Alignment(horizontal="center")
@@ -272,7 +385,7 @@ def export_college_attendance_excel(
         ws_detail.cell(row=current_row, column=4, value=stu.full_name).alignment = Alignment(horizontal="left")
         ws_detail.cell(row=current_row, column=5, value=cs.name if cs else "N/A").alignment = Alignment(horizontal="center")
 
-        subj_name = sess.timetable_entry.assignment.subject.name if (sess and sess.timetable_entry and sess.timetable_entry.assignment and sess.timetable_entry.assignment.subject) else "Class Session"
+        subj_name = subject_by_session.get(sess.id, "Class Session") if sess else "Class Session"
         ws_detail.cell(row=current_row, column=6, value=subj_name).alignment = Alignment(horizontal="left")
 
         status_val = rec.status.value if hasattr(rec.status, "value") else str(rec.status)
@@ -430,80 +543,14 @@ def export_college_attendance_pdf(
         Paragraph("Status", th_style),
     ]]
 
-    classes_q = db.query(ClassSection).order_by(ClassSection.name.asc())
-    if class_id:
-        classes_q = classes_q.filter(ClassSection.id == class_id)
-    if year:
-        classes_q = classes_q.filter(
-            or_(
-                ClassSection.grade_level.ilike(f"%{year}%"),
-                ClassSection.academic_year.ilike(f"%{year}%"),
-                ClassSection.name.ilike(f"%{year}%")
-            )
-        )
-    all_classes = classes_q.all()
-
-    # Bulk-load students, sessions, and records once (eliminates N+1 per class)
-    all_class_ids = [c.id for c in all_classes]
-    stus_by_class: dict = {}
-    stu_to_class: dict = {}
-    if all_class_ids:
-        bulk_stus_q = db.query(Student.id, Student.class_id, Student.department).filter(
-            Student.class_id.in_(all_class_ids),
-            Student.is_deleted == False,
-        )
-        if department:
-            bulk_stus_q = bulk_stus_q.filter(Student.department == department)
-        for sid, cid, s_dept in bulk_stus_q.all():
-            stus_by_class.setdefault(cid, []).append((sid, s_dept))
-            stu_to_class[sid] = cid
-
-    sessions_by_class: dict = {}
-    if all_class_ids:
-        bulk_sessions = (
-            db.query(FacultyAssignment.class_id, ClassSession.id, ClassSession.status)
-            .join(TimetableEntry, TimetableEntry.assignment_id == FacultyAssignment.id)
-            .join(ClassSession, ClassSession.timetable_entry_id == TimetableEntry.id)
-            .filter(FacultyAssignment.class_id.in_(all_class_ids), ClassSession.date == date_str)
-            .all()
-        )
-        for cid, sess_id, sess_status in bulk_sessions:
-            sessions_by_class.setdefault(cid, []).append((sess_id, sess_status))
-
-    records_by_class: dict = {}
-    if stu_to_class:
-        bulk_records = (
-            db.query(AttendanceRecord.student_id, AttendanceRecord.session_id, AttendanceRecord.status)
-            .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
-            .filter(ClassSession.date == date_str, AttendanceRecord.student_id.in_(list(stu_to_class.keys())))
-            .all()
-        )
-        for sid, sess_id, r_status in bulk_records:
-            cid = stu_to_class.get(sid)
-            if cid is not None:
-                records_by_class.setdefault(cid, []).append((sess_id, r_status))
-
+    summary_rows = _load_college_summary_rows(db, department, year, class_id, date_str)
     has_classes = False
-    for c in all_classes:
-        stus = stus_by_class.get(c.id, [])
-        enrolled_cnt = len(stus)
-        c_dept = stus[0][1] if stus and stus[0][1] else (department or "General")
-
-        if department and not stus:
-            continue
-
-        c_sessions = sessions_by_class.get(c.id, [])
-        sessions_cnt = len(c_sessions)
-
-        c_records = records_by_class.get(c.id, [])
-
-        if sessions_cnt == 0 and len(c_records) > 0:
-            rec_sess = list({r[0] for r in c_records})
-            sessions_cnt = len(rec_sess)
-
-        c_pres = sum(1 for r in c_records if r[1] in (AttendanceStatus.PRESENT, AttendanceStatus.OD))
-        c_abs = sum(1 for r in c_records if r[1] == AttendanceStatus.ABSENT)
-        valid_marked = c_pres + c_abs
+    for item in summary_rows:
+        enrolled_cnt = item["enrolled"]
+        sessions_cnt = item["sessions"]
+        c_pres = item["present"]
+        c_abs = item["absent"]
+        valid_marked = item["valid_marked"]
 
         if sessions_cnt == 0:
             rate_p = Paragraph("<font color='#6B5B52'>N/A</font>", td_center)
@@ -515,14 +562,13 @@ def export_college_attendance_pdf(
             pct = round((c_pres / valid_marked) * 100.0, 1)
             rate_color = "#1B5E20" if pct >= 75.0 else ("#E65100" if pct >= 65.0 else "#B71C1C")
             rate_p = Paragraph(f"<font color='{rate_color}'><b>{pct}%</b></font>", td_center)
-            completed_cnt = sum(1 for s in c_sessions if s[1] == SessionStatus.COMPLETED)
-            stat_text = "Completed" if completed_cnt == sessions_cnt else "Provisional"
+            stat_text = "Completed" if item["completed"] == sessions_cnt else "Provisional"
             status_p = Paragraph(f"<font color='#1B5E20'><b>{stat_text}</b></font>", td_center)
 
         summary_table_data.append([
-            Paragraph(_xml_esc(c_dept), td_style),
-            Paragraph(_xml_esc(c.name), td_style),
-            Paragraph(_xml_esc(c.grade_level or c.academic_year or "—"), td_center),
+            Paragraph(_xml_esc(item["dept"]), td_style),
+            Paragraph(_xml_esc(item["name"]), td_style),
+            Paragraph(_xml_esc(item["year_label"]), td_center),
             Paragraph(str(enrolled_cnt), td_center),
             Paragraph(str(sessions_cnt), td_center),
             Paragraph(str(c_pres), td_center),
@@ -558,45 +604,7 @@ def export_college_attendance_pdf(
     story.append(Spacer(1, 6))
 
     # SECTION 2: Detailed Student Attendance Records
-    records_q = (
-        db.query(AttendanceRecord, Student, ClassSection, ClassSession)
-        .join(Student, AttendanceRecord.student_id == Student.id)
-        .join(ClassSession, AttendanceRecord.session_id == ClassSession.id)
-        .outerjoin(ClassSection, Student.class_id == ClassSection.id)
-        .filter(
-            ClassSession.date == date_str,
-            ClassSession.status != SessionStatus.CANCELLED,
-            Student.is_deleted == False,
-        )
-    )
-
-    if department:
-        records_q = records_q.filter(Student.department == department)
-    if class_id:
-        records_q = records_q.filter(Student.class_id == class_id)
-    if year:
-        records_q = records_q.filter(
-            or_(
-                ClassSection.grade_level.ilike(f"%{year}%"),
-                ClassSection.academic_year.ilike(f"%{year}%"),
-                ClassSection.name.ilike(f"%{year}%")
-            )
-        )
-    if status:
-        if status.upper() == "PRESENT":
-            records_q = records_q.filter(AttendanceRecord.status.in_([AttendanceStatus.PRESENT, AttendanceStatus.OD]))
-        elif status.upper() == "ABSENT":
-            records_q = records_q.filter(AttendanceRecord.status == AttendanceStatus.ABSENT)
-    if search:
-        s_term = f"%{search}%"
-        records_q = records_q.filter(
-            or_(
-                Student.full_name.ilike(s_term),
-                Student.roll_number.ilike(s_term)
-            )
-        )
-
-    records = records_q.order_by(Student.department.asc(), Student.roll_number.asc()).all()
+    records = _query_college_detailed_records(db, date_str, department, class_id, year, status, search)
 
     table_data = [[
         Paragraph("#", th_style),
@@ -610,25 +618,13 @@ def export_college_attendance_pdf(
         Paragraph("Marked At", th_style),
     ]]
 
-    user_marker_cache = {}
-    for u in db.query(User).all():
-        fac = getattr(u, "faculty_profile", None)
-        if fac:
-            user_marker_cache[u.id] = fac.full_name
-        else:
-            role_val = u.role.value if hasattr(u.role, "value") else str(u.role)
-            if role_val in ("ADMIN", "HOD", "PRINCIPAL"):
-                user_marker_cache[u.id] = f"{role_val.capitalize()} ({u.username})"
-            else:
-                user_marker_cache[u.id] = u.username
-
-    faculty_cache = {f.id: f.full_name for f in db.query(Faculty).all()}
+    user_marker_cache, faculty_cache, subject_by_session = _build_marker_and_subject_caches(db, records)
 
     for idx, (rec, stu, cs, sess) in enumerate(records, 1):
         status_val = rec.status.value if hasattr(rec.status, "value") else str(rec.status)
         status_color = "#1B5E20" if status_val in ("PRESENT", "OD") else ("#B71C1C" if status_val == "ABSENT" else "#E65100")
         status_p = Paragraph(f"<font color='{status_color}'><b>{status_val}</b></font>", td_center)
-        subj_name = sess.timetable_entry.assignment.subject.name if (sess and sess.timetable_entry and sess.timetable_entry.assignment and sess.timetable_entry.assignment.subject) else "Class Session"
+        subj_name = subject_by_session.get(sess.id, "Class Session") if sess else "Class Session"
         marked_str = rec.marked_at.strftime("%H:%M:%S") if rec.marked_at else "N/A"
 
         marker_name = "System Auto-recorded"

@@ -678,7 +678,7 @@ def list_students(
     class_id: Optional[int] = None,
     is_active: Optional[bool] = None,
     skip: int = Query(0, ge=0),
-    limit: Optional[int] = Query(None, ge=1, le=10000),
+    limit: Optional[int] = Query(200, ge=0, le=10000),
     db: Session = Depends(get_db)
 ):
     query = db.query(Student).options(
@@ -703,10 +703,13 @@ def list_students(
     total_count = query.count()
     if response:
         response.headers["X-Total-Count"] = str(total_count)
+        response.headers["X-Page-Skip"] = str(skip)
+        if limit is not None and limit > 0:
+            response.headers["X-Page-Limit"] = str(limit)
     query = query.order_by(Student.id.asc())
     if skip > 0:
         query = query.offset(skip)
-    if limit is not None:
+    if limit is not None and limit > 0:
         query = query.limit(limit)
 
     students = query.all()

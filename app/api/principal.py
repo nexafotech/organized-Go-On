@@ -312,7 +312,7 @@ def get_principal_dashboard(
             dept_by_class[cid] = s_dept
 
     batch_att = (
-        policy_engine.calculate_students_attendance_batch(all_stu_ids)
+        policy_engine.calculate_students_attendance_batch(all_stu_ids, include_recovery=False)
         if all_stu_ids else {}
     )
     for cs in classes:
@@ -707,6 +707,10 @@ def get_principal_attendance_monitoring(
     status: Optional[str] = None,
     search: Optional[str] = None,
     threshold: Optional[float] = None,
+    include_students: bool = Query(True),
+    student_limit: Optional[int] = Query(None, ge=0, le=5000),
+    student_skip: int = Query(0, ge=0),
+    shortage_limit: Optional[int] = Query(None, ge=0, le=5000),
     current_user: User = Depends(require_principal_or_admin),
     institution: str = Depends(get_current_principal_institution_or_admin),
     db: Session = Depends(get_db)
@@ -944,6 +948,22 @@ def get_principal_attendance_monitoring(
                     "class_name": c.name,
                 })
 
+            students_total = len(student_items)
+            if not include_students:
+                paged_students = []
+            else:
+                eff_s_limit = (
+                    student_limit
+                    if student_limit is not None
+                    else (20 if (class_id is None and not search and not status and len(all_stu_ids) > 200) else 0)
+                )
+                if eff_s_limit > 0:
+                    paged_students = student_items[student_skip : student_skip + eff_s_limit]
+                elif student_skip > 0:
+                    paged_students = student_items[student_skip:]
+                else:
+                    paged_students = student_items
+
             class_obj = {
                 "class_id": c.id,
                 "class_name": c.name,
@@ -959,7 +979,9 @@ def get_principal_attendance_monitoring(
                 "attendance_percentage": c_pct,
                 "status_label": c_status_label,
                 "last_updated_time": latest_time,
-                "students": student_items,
+                "students": paged_students,
+                "students_total": students_total,
+                "students_truncated": len(paged_students) < students_total,
             }
             classes_data.append(class_obj)
             all_classes_flat.append(class_obj)
@@ -1152,6 +1174,13 @@ def get_principal_attendance_monitoring(
 
     unmarked_sessions.sort(key=lambda u: (u.get("period_number", 999), u.get("department", ""), u.get("class_name", "")))
 
+    eff_shortage_limit = (
+        shortage_limit
+        if shortage_limit is not None
+        else (100 if (class_id is None and not search and len(all_stu_ids) > 200) else 0)
+    )
+    paged_shortage = shortage_students[:eff_shortage_limit] if eff_shortage_limit > 0 else shortage_students
+
     return {
         "date": target_date,
         "summary": {
@@ -1167,10 +1196,16 @@ def get_principal_attendance_monitoring(
         },
         "department_groups": department_groups,
         "classes": all_classes_flat,
-        "shortage_students": shortage_students,
+        "shortage_students": paged_shortage,
         "shortage_total_count": len(shortage_students),
         "shortage_threshold": min_thresh,
         "missing_sessions": unmarked_sessions,
+        "pagination": {
+            "include_students": include_students,
+            "student_skip": student_skip,
+            "student_limit": student_limit if student_limit is not None else (20 if (class_id is None and not search and not status and len(all_stu_ids) > 200) else None),
+            "shortage_limit": eff_shortage_limit if eff_shortage_limit > 0 else None,
+        },
     }
 
 
