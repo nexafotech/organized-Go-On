@@ -1,0 +1,15 @@
+# Development & Test Dependencies for GO-ON
+# Install in a clean virtual environment to run the full non-institutional pytest suite:
+#   pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Required by face recognition engine tests (tests/test_scrfd_arcface_engine.py, etc.)
+opencv-python-headless>=4.8.0
+onnxruntime>=1.18.0
+
+# Test runner
+pytest>=8.0.0
+
+# Optional for running PostgreSQL parity suites without Docker (install separately on Windows/Linux):
+# pgserver>=0.1.5
+# psycopg2-binary>=2.9.9

@@ -65,6 +65,11 @@ def api_readiness_check():
     db = SessionLocal()
     try:
         db.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "connected"}
+        from app.engines.recognition.factory import RecognitionEngineFactory
+        return {
+            "status": "ready",
+            "database": "connected",
+            "face_engine": RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True),
+        }
     finally:
         db.close()

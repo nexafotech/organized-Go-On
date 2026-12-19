@@ -68,12 +68,19 @@ def deploy_appsail():
         "CATALYST-ORG": ORG_ID
     }
 
+    staging_secret = (os.getenv("GOON_STAGING_SECRET_KEY") or os.getenv("SECRET_KEY") or "").strip()
+    if not staging_secret or len(staging_secret) < 32:
+        raise RuntimeError(
+            "Missing or weak GOON_STAGING_SECRET_KEY (or SECRET_KEY) environment variable (>= 32 chars). "
+            "Do not hardcode secret keys in deploy scripts."
+        )
+
     env_vars = {
         "ENVIRONMENT": "development",
         "COOKIE_SECURE": "true",
         "PYTHONUNBUFFERED": "1",
         "DATABASE_URL": "sqlite:////tmp/attendance_system.db",
-        "SECRET_KEY": "go-on-catalyst-staging-secret-key-2026-attendance-verified",
+        "SECRET_KEY": staging_secret,
         "PORT": "9000",
         "FACE_MODEL_BASE_URL": "https://huggingface.co/Aitrepreneur/insightface/resolve/main/models/buffalo_l",
     }

@@ -20,8 +20,9 @@ The following 4 files were removed from Git tracking (`git rm --cached`) and add
 
 **Required Owner Actions in Zoho Catalyst AppSail:**
 1. Set `SECRET_KEY` to a freshly generated 64-hex random string (`python -c "import secrets; print(secrets.token_hex(32))"`).
-2. Provision a persistent managed database (PostgreSQL / MySQL / Catalyst DataStore) and set `DATABASE_URL` via Catalyst environment variables.
-3. Inject Firebase Admin SDK credentials via `FIREBASE_CREDENTIALS_JSON` or `FIREBASE_CREDENTIALS_PATH` env var (never committed).
+2. Rotate the previously hardcoded staging `SECRET_KEY` removed from `scripts/deploy_appsail_python.py:76` (now read via `GOON_STAGING_SECRET_KEY` / `SECRET_KEY` env var) and purge/rewrite history if shared externally.
+3. Provision a persistent managed database (PostgreSQL / MySQL / Catalyst DataStore) and set `DATABASE_URL` via Catalyst environment variables.
+4. Inject Firebase Admin SDK credentials via `FIREBASE_CREDENTIALS_JSON` or `FIREBASE_CREDENTIALS_PATH` env var (never committed).
 
 ## 3. Release APK Signing (`mobile/android/key.properties`)
 Provide an untracked `E:\originalam\mobile\android\key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and set `GOON_REQUIRE_RELEASE_SIGNING=true` in release CI pipelines.

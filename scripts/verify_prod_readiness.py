@@ -64,6 +64,27 @@ def main() -> int:
     record("CSP_ENFORCED", PASS if has_enforced_csp else FAIL, "Enforcing Content-Security-Policy header active.")
     record("HSTS_PROD", PASS if has_hsts else FAIL, "Strict-Transport-Security enabled for production.")
 
+    # Face recognition engine availability check (WARN by default if headless fallback, FAIL if --strict-face-engine)
+    strict_face = ("--strict-face-engine" in sys.argv[1:]) or (os.getenv("GOON_STRICT_FACE_ENGINE", "").strip().lower() == "true")
+    try:
+        from app.engines.recognition.factory import RecognitionEngineFactory
+        diag = RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True)
+        if not diag.get("is_headless_fallback", True):
+            record(
+                "FACE_ENGINE",
+                PASS,
+                f"Active={diag['active_class']} source={diag['model_source']} cv2={diag['cv2_available']} ort={diag['onnxruntime_available']}",
+            )
+        else:
+            status_val = FAIL if strict_face else WARN
+            record(
+                "FACE_ENGINE",
+                status_val,
+                f"Headless fallback active ({diag['active_class']}, source={diag['model_source']}, cv2={diag['cv2_available']}, ort={diag['onnxruntime_available']}, local_weights={diag['local_weights_present']}).",
+            )
+    except Exception as exc:
+        record("FACE_ENGINE", FAIL if strict_face else WARN, f"Unable to inspect face engine: {type(exc).__name__}")
+
     # Tracked secret files check (Git index only)
     import subprocess
     try:

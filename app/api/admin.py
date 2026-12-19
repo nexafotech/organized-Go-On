@@ -3213,6 +3213,8 @@ def get_dashboard_stats(
             "details": l.details or ""
         })
 
+    from app.engines.recognition.factory import RecognitionEngineFactory
+
     return {
         "total_students": total_students,
         "total_faculty": total_faculty,
@@ -3225,6 +3227,7 @@ def get_dashboard_stats(
         "biometric_enrolled": biometric_enrolled,
         "total_users": total_users,
         "active_users": active_users,
+        "face_engine": RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True),
         "attendance_stats": {
             "total_records": total_records,
             "present_count": present_count,

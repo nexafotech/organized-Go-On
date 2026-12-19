@@ -89,6 +89,7 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=15, help="Per-request HTTP timeout in seconds")
     parser.add_argument("--max-ms", type=int, default=int(os.getenv("GOON_CHECK_MAX_MS", "2000")), help="Latency threshold in ms")
     parser.add_argument("--log-file", default=os.getenv("GOON_CHECK_LOG_FILE", ""), help="Optional log file for aggregate error-rate counts")
+    parser.add_argument("--strict-face-engine", action="store_true", help="Fail if server reports headless face-recognition fallback")
     args = parser.parse_args()
 
     base = os.getenv("GOON_CHECK_BASE_URL", "").strip().rstrip("/")
@@ -96,17 +97,47 @@ def main() -> int:
         print("[ERROR] Missing GOON_CHECK_BASE_URL environment variable.")
         return 2
 
-    results: List[Tuple[str, bool, str, str]] = []
+    results: List[Tuple[str, str, str, str]] = []
 
-    def record(name: str, ok: bool, ms: float, detail: str) -> None:
-        results.append((name, ok, f"{ms:.0f} ms" if ms >= 0 else "-", detail))
+    def record(name: str, status_label: object, ms: float, detail: str) -> None:
+        if isinstance(status_label, bool):
+            st = "PASS" if status_label else "FAIL"
+        else:
+            st = str(status_label)
+        results.append((name, st, f"{ms:.0f} ms" if ms >= 0 else "-", detail))
 
-    # 1. Health check
+    # 1. Health & readiness check (including face engine visibility)
     resp, ms, err = timed_request("GET", f"{base}/health", args.timeout)
     if resp is None:
         record("GET /health", False, ms, f"ERR {err}")
     else:
         record("GET /health", resp.status_code == 200 and ms <= args.max_ms, ms, f"HTTP {resp.status_code}")
+
+    rdy, ms_r, err_r = timed_request("GET", f"{base}/health/ready", args.timeout)
+    if rdy is None:
+        record("GET /health/ready", False, ms_r, f"ERR {err_r}")
+    else:
+        record("GET /health/ready", rdy.status_code == 200 and ms_r <= args.max_ms, ms_r, f"HTTP {rdy.status_code}")
+        try:
+            fe = (rdy.json() or {}).get("face_engine")
+        except Exception:
+            fe = None
+        if not isinstance(fe, dict):
+            record("Face recognition engine", "FAIL" if args.strict_face_engine else "WARN", -1, "face_engine metadata absent on /health/ready")
+        elif fe.get("is_headless_fallback"):
+            record(
+                "Face recognition engine",
+                "FAIL" if args.strict_face_engine else "WARN",
+                -1,
+                f"Headless fallback ({fe.get('active_class')}, source={fe.get('model_source')})",
+            )
+        else:
+            record(
+                "Face recognition engine",
+                "PASS",
+                -1,
+                f"Active={fe.get('active_class')} source={fe.get('model_source')}",
+            )
 
     # 2. Per-role login & key endpoint response-time checks
     roles = [
@@ -181,16 +212,19 @@ def main() -> int:
             )
             record("Log error-rate sample", ok_log, -1, detail)
 
-    # Print PASS/FAIL table
+    # Print PASS/WARN/FAIL table
     print(f"\n{'CHECK':<34} | {'STATUS':<6} | {'LATENCY':<9} | DETAIL")
     print("-" * 92)
     fails = 0
-    for name, ok, lat, detail in results:
-        if not ok:
+    warns = 0
+    for name, st, lat, detail in results:
+        if st == "FAIL":
             fails += 1
-        print(f"{name:<34} | {'PASS' if ok else 'FAIL':<6} | {lat:<9} | {detail}")
+        elif st == "WARN":
+            warns += 1
+        print(f"{name:<34} | {st:<6} | {lat:<9} | {detail}")
     print("-" * 92)
-    print(f"Summary: {len(results) - fails}/{len(results)} passed (threshold <= {args.max_ms} ms).")
+    print(f"Summary: {len(results) - fails - warns}/{len(results)} passed, {warns} WARN(s), {fails} FAIL(s) (threshold <= {args.max_ms} ms).")
     return 1 if fails else 0
 
 

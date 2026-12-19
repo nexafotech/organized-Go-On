@@ -50,14 +50,34 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         scheduler_logger.warning("Database schema init warning: %s", exc)
 
-    # Startup: Launch background scheduler task
+    # Startup: Launch background scheduler task & log face engine status
     task = asyncio.create_task(next_class_reminder_scheduler_loop())
+    try:
+        from app.engines.recognition.factory import RecognitionEngineFactory
+        eng_diag = RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True)
+        scheduler_logger.info(
+            "Face recognition engine startup: engine=%s active_class=%s headless_fallback=%s model_source=%s",
+            eng_diag["configured_engine"],
+            eng_diag["active_class"],
+            eng_diag["is_headless_fallback"],
+            eng_diag["model_source"],
+        )
+    except Exception as exc:
+        scheduler_logger.warning("Face engine startup status warning: %s", exc)
     if (os.getenv("FACE_MODEL_BASE_URL") or "").strip():
         import threading
         def _prewarm_face_engine():
             try:
                 from app.engines.recognition.factory import RecognitionEngineFactory
                 RecognitionEngineFactory.get_engine()
+                diag = RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=False)
+                scheduler_logger.info(
+                    "Face recognition engine prewarmed: engine=%s active_class=%s headless_fallback=%s model_source=%s",
+                    diag["configured_engine"],
+                    diag["active_class"],
+                    diag["is_headless_fallback"],
+                    diag["model_source"],
+                )
             except Exception as exc:
                 scheduler_logger.warning("Face engine prewarm warning: %s", exc)
         threading.Thread(target=_prewarm_face_engine, name="face-engine-prewarm", daemon=True).start()
@@ -265,11 +285,13 @@ def readiness_check(response: Response):
         db = SessionLocal()
         try:
             db.execute(text("SELECT 1"))
+            from app.engines.recognition.factory import RecognitionEngineFactory
             return {
                 "status": "ready",
                 "database": "connected",
                 "project": settings.PROJECT_NAME,
-                "version": settings.VERSION
+                "version": settings.VERSION,
+                "face_engine": RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True),
             }
         finally:
             db.close()
