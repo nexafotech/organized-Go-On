@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../config/api_config.dart';
 import '../storage/secure_storage.dart';
+import 'certificate_pinning.dart';
 import 'http_client_factory.dart';
 import 'server_connectivity.dart';
 
@@ -104,6 +105,14 @@ class ApiClient {
         title: 'Request Timed Out',
         message:
             'Request timed out while waiting for the server. Please try again.',
+        isNetwork: true,
+      );
+    }
+    if (error is ApiException && error.reasonCode == 'CERT_PIN_MISMATCH') {
+      return const ApiErrorPresentation(
+        statusCode: 0,
+        title: 'Security Error',
+        message: kSecureConnectionFailedMessage,
         isNetwork: true,
       );
     }
@@ -354,21 +363,48 @@ class ApiClient {
     for (int attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
         return await call();
-      } on SocketException {
+      } on CertificatePinningException {
+        throw ApiException(
+          0,
+          kSecureConnectionFailedMessage,
+          reasonCode: 'CERT_PIN_MISMATCH',
+        );
+      } on SocketException catch (e) {
+        if (e.toString().contains(kSecureConnectionFailedMessage)) {
+          throw ApiException(
+            0,
+            kSecureConnectionFailedMessage,
+            reasonCode: 'CERT_PIN_MISMATCH',
+          );
+        }
         _recycleDefaultHttpClient();
         if (attempt < retryDelays.length) {
           await Future.delayed(retryDelays[attempt]);
           continue;
         }
         throw ApiException(0, kTemporarilyUnavailableMessage);
-      } on TlsException {
+      } on TlsException catch (e) {
+        if (e.toString().contains(kSecureConnectionFailedMessage)) {
+          throw ApiException(
+            0,
+            kSecureConnectionFailedMessage,
+            reasonCode: 'CERT_PIN_MISMATCH',
+          );
+        }
         _recycleDefaultHttpClient();
         if (attempt < retryDelays.length) {
           await Future.delayed(retryDelays[attempt]);
           continue;
         }
         throw ApiException(0, kTemporarilyUnavailableMessage);
-      } on http.ClientException {
+      } on http.ClientException catch (e) {
+        if (e.toString().contains(kSecureConnectionFailedMessage)) {
+          throw ApiException(
+            0,
+            kSecureConnectionFailedMessage,
+            reasonCode: 'CERT_PIN_MISMATCH',
+          );
+        }
         _recycleDefaultHttpClient();
         if (attempt < retryDelays.length) {
           await Future.delayed(retryDelays[attempt]);

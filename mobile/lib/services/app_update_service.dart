@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../core/config/api_config.dart';
+import '../core/network/http_client_factory.dart';
 import '../models/app_update_model.dart';
 import 'app_version_service.dart';
 
@@ -106,7 +107,7 @@ class AppUpdateService {
     AppUpdateInfo? rawInfo = mockUpdateCheckResult;
 
     if (rawInfo == null) {
-      final effectiveClient = client ?? http.Client();
+      final effectiveClient = client ?? createPlatformHttpClient();
       final queryParams = {
         'current_version_code': installedCode.toString(),
         'current_version_name': installedName,
@@ -180,7 +181,7 @@ class AppUpdateService {
     http.Client? client,
     CancelToken? cancelToken,
   }) async {
-    final effectiveClient = client ?? http.Client();
+    final effectiveClient = client ?? createPlatformHttpClient();
     String fullUrl = downloadUrl.trim();
     if (fullUrl.startsWith('/')) {
       fullUrl = '${ApiConfig.baseUrl}$fullUrl';

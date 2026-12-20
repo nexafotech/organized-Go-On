@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
+import 'certificate_pinning.dart';
+import 'http_client_factory.dart';
 
 enum ServerConnectionStatus {
   connected, // HTTP 200 OK
@@ -49,7 +51,7 @@ class ServerConnectivityService {
   final http.Client _client;
 
   ServerConnectivityService({http.Client? client})
-      : _client = client ?? http.Client();
+      : _client = client ?? createPlatformHttpClient();
 
   /// Inspects backend availability internally using the /health endpoint.
   /// Keeps user-facing messages clean without exposing internal URLs or diagnostics.
@@ -118,6 +120,13 @@ class ServerConnectivityService {
           technicalDetail: 'HTTP $code',
         );
       }
+    } on CertificatePinningException {
+      return const ServerConnectionResult(
+        status: ServerConnectionStatus.tlsFailure,
+        isReachable: false,
+        userMessage: kSecureConnectionFailedMessage,
+        technicalDetail: 'SPKI certificate pin mismatch',
+      );
     } on TimeoutException {
       return ServerConnectionResult(
         status: ServerConnectionStatus.timedOut,
@@ -200,14 +209,30 @@ class ServerConnectivityService {
         userMessage: friendlyUnavailableMessage,
         technicalDetail: 'Connection unavailable',
       );
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      if (e.toString().contains(kSecureConnectionFailedMessage)) {
+        return const ServerConnectionResult(
+          status: ServerConnectionStatus.tlsFailure,
+          isReachable: false,
+          userMessage: kSecureConnectionFailedMessage,
+          technicalDetail: 'SPKI certificate pin mismatch',
+        );
+      }
       return const ServerConnectionResult(
         status: ServerConnectionStatus.connectionRefused,
         isReachable: false,
         userMessage: friendlyUnavailableMessage,
         technicalDetail: 'Connection unavailable',
       );
-    } catch (_) {
+    } catch (e) {
+      if (e.toString().contains(kSecureConnectionFailedMessage)) {
+        return const ServerConnectionResult(
+          status: ServerConnectionStatus.tlsFailure,
+          isReachable: false,
+          userMessage: kSecureConnectionFailedMessage,
+          technicalDetail: 'SPKI certificate pin mismatch',
+        );
+      }
       return const ServerConnectionResult(
         status: ServerConnectionStatus.unknownError,
         isReachable: false,

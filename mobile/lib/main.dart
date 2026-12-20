@@ -22,12 +22,17 @@ import 'auth/screens/splash_screen.dart';
 import 'auth/screens/login_screen.dart';
 import 'widgets/widgets.dart';
 import 'core/notifications/web_push_bridge.dart';
+import 'core/config/api_config.dart';
+import 'core/network/certificate_pinning.dart';
 import 'faculty/screens/faculty_notification_history_screen.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && kReleaseMode && ApiConfig.environment == 'production') {
+    CertificatePinningConfig.fromEnvironment().assertReleasePinsValid();
+  }
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     debugPrint('FLUTTER_ERROR_EX: ${details.exceptionAsString()}');

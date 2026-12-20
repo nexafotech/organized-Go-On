@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -91,4 +92,59 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+gradle.taskGraph.whenReady {
+    val runningReleaseBuild = allTasks.any {
+        it.project == project &&
+            it.name.contains("Release", ignoreCase = true) &&
+            !it.name.contains("UnitTest", ignoreCase = true) &&
+            !it.name.contains("Lint", ignoreCase = true)
+    }
+    if (runningReleaseBuild && System.getenv("GOON_ALLOW_UNPINNED_RELEASE") != "true") {
+        val decodedDefines = mutableMapOf<String, String>()
+        val rawDefines = project.findProperty("dart-defines")?.toString() ?: ""
+        if (rawDefines.isNotBlank()) {
+            for (item in rawDefines.split(",")) {
+                val trimmed = item.trim()
+                if (trimmed.isNotEmpty()) {
+                    val decoded = String(Base64.getDecoder().decode(trimmed), Charsets.UTF_8)
+                    val eq = decoded.indexOf('=')
+                    if (eq > 0) {
+                        decodedDefines[decoded.substring(0, eq)] = decoded.substring(eq + 1)
+                    }
+                }
+            }
+        }
+        val goonEnv = decodedDefines["GOON_ENV"] ?: "production"
+        if (goonEnv == "production") {
+            val rawPins = decodedDefines["GOON_SPKI_PINS"] ?: ""
+            val validPins = rawPins
+                .split(Regex("[\\s,;]+"))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .filter { pin ->
+                    val norm = pin.removePrefix("sha256//").removePrefix("sha256/")
+                    val upper = norm.uppercase()
+                    val hasPlaceholder = upper.contains("PLACEHOLDER") ||
+                        upper.contains("REPLACE") ||
+                        upper.contains("DUMMY") ||
+                        upper.contains("CHANGEME") ||
+                        upper.contains("TODO") ||
+                        upper.contains("EXAMPLE")
+                    val decodedBytes = try {
+                        Base64.getDecoder().decode(norm)
+                    } catch (_: Exception) {
+                        ByteArray(0)
+                    }
+                    !hasPlaceholder && decodedBytes.size == 32
+                }
+                .toSet()
+            if (validPins.size < 2) {
+                throw GradleException(
+                    "RELEASE BUILD BLOCKED: Production release builds require at least 2 valid non-placeholder SHA-256 SPKI pins (primary + backup) via --dart-define=GOON_SPKI_PINS=sha256/<primary>,sha256/<backup>. See docs/CERT_PINNING.md."
+                )
+            }
+        }
+    }
 }
