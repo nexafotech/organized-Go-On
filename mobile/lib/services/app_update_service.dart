@@ -12,8 +12,8 @@ import '../models/app_update_model.dart';
 import 'app_version_service.dart';
 
 class AppUpdateService {
-  static const String fallbackVersionName = '2.2.21';
-  static const int fallbackVersionCode = 41;
+  static const String fallbackVersionName = '2.3.2';
+  static const int fallbackVersionCode = 44;
   static const String packageName = 'com.aifaceattendance.mobile_app';
 
   static int _cachedVersionCode = -1;

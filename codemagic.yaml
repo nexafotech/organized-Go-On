@@ -53,10 +53,10 @@ workflows:
             mkdir -p build/ios/ipa/Payload
             cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
             cd build/ios/ipa
-            zip -r -y -q go-on-v2.2.6.ipa Payload
-            cp go-on-v2.2.6.ipa go-on-latest.ipa
+            zip -r -y -q go-on-v2.3.2.ipa Payload
+            cp go-on-v2.3.2.ipa go-on-latest.ipa
             rm -rf Payload
-            echo "Successfully generated release go-on-v2.2.6.ipa and go-on-latest.ipa!"
+            echo "Successfully generated release go-on-v2.3.2.ipa and go-on-latest.ipa!"
           fi
     artifacts:
       - mobile/build/ios/ipa/*.ipa

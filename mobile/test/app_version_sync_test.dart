@@ -18,10 +18,10 @@ void main() {
 
   group('AppVersionService Unit Tests', () {
     test('Default initial state returns fallback version', () {
-      expect(AppVersionService.versionName, '2.2.21');
-      expect(AppVersionService.versionCode, 41);
-      expect(AppVersionService.versionDisplay, 'Go-On v2.2.21');
-      expect(AppVersionService.fullVersionDisplay, 'Go-On Attendance v2.2.21 (Build 41)');
+      expect(AppVersionService.versionName, '2.3.2');
+      expect(AppVersionService.versionCode, 44);
+      expect(AppVersionService.versionDisplay, 'Go-On v2.3.2');
+      expect(AppVersionService.fullVersionDisplay, 'Go-On Attendance v2.3.2 (Build 44)');
       expect(AppVersionService.packageName, 'com.aifaceattendance.mobile_app');
     });
 
@@ -85,7 +85,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Go-On v2.2.21'), findsOneWidget);
+      expect(find.text('Go-On v2.3.2'), findsOneWidget);
     });
 
     testWidgets('Renders detailed format for profile screens', (tester) async {
@@ -102,7 +102,7 @@ void main() {
       );
 
       expect(
-        find.text('Go-On Attendance v2.2.21 (Build 41)'),
+        find.text('Go-On Attendance v2.3.2 (Build 44)'),
         findsOneWidget,
       );
     });
@@ -122,8 +122,8 @@ void main() {
         ),
       );
 
-      expect(find.text('v2.2.21'), findsOneWidget);
-      expect(find.text('2.2.21'), findsOneWidget);
+      expect(find.text('v2.3.2'), findsOneWidget);
+      expect(find.text('2.3.2'), findsOneWidget);
     });
 
     testWidgets('Dynamic synchronization: updates UI reactively without rebuilding parent', (tester) async {
@@ -141,21 +141,21 @@ void main() {
         ),
       );
 
-      expect(find.text('Go-On v2.2.21'), findsOneWidget);
-      expect(find.text('Go-On Attendance v2.2.21 (Build 41)'), findsOneWidget);
+      expect(find.text('Go-On v2.3.2'), findsOneWidget);
+      expect(find.text('Go-On Attendance v2.3.2 (Build 44)'), findsOneWidget);
 
       // Simulate app update installation and version refresh
       AppVersionService.setMockVersion(
-        versionName: '2.3.0',
-        versionCode: 42,
+        versionName: '2.3.3',
+        versionCode: 45,
       );
 
       await tester.pump();
 
       // Verified both widgets updated synchronously
-      expect(find.text('Go-On v2.3.0'), findsOneWidget);
-      expect(find.text('Go-On Attendance v2.3.0 (Build 42)'), findsOneWidget);
-      expect(find.text('Go-On v2.2.21'), findsNothing);
+      expect(find.text('Go-On v2.3.3'), findsOneWidget);
+      expect(find.text('Go-On Attendance v2.3.3 (Build 45)'), findsOneWidget);
+      expect(find.text('Go-On v2.3.2'), findsNothing);
     });
 
     testWidgets('Student and Faculty portals render identical version badge', (tester) async {
@@ -176,13 +176,13 @@ void main() {
       );
 
       // Both instances must find the same consistent version
-      expect(find.text('Go-On v2.2.21'), findsNWidgets(2));
+      expect(find.text('Go-On v2.3.2'), findsNWidgets(2));
 
       // After dynamic update
-      AppVersionService.setMockVersion(versionName: '2.3.0', versionCode: 42);
+      AppVersionService.setMockVersion(versionName: '2.3.3', versionCode: 45);
       await tester.pump();
 
-      expect(find.text('Go-On v2.3.0'), findsNWidgets(2));
+      expect(find.text('Go-On v2.3.3'), findsNWidgets(2));
     });
 
     testWidgets('Applies custom typography and theme colors cleanly', (tester) async {
@@ -199,7 +199,7 @@ void main() {
         ),
       );
 
-      final textFinder = find.text('Go-On v2.2.21');
+      final textFinder = find.text('Go-On v2.3.2');
       expect(textFinder, findsOneWidget);
 
       final textWidget = tester.widget<Text>(textFinder);

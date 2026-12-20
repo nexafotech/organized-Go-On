@@ -171,7 +171,7 @@ void main() {
         (tester) async {
       AppUpdateService.mockUpdateCheckResult = const AppUpdateInfo(
         updateAvailable: true,
-        versionName: '2.3.0',
+        versionName: '2.3.9',
         versionCode: 50,
         releaseNotes: 'Critical security and speed enhancements.',
       );
@@ -185,7 +185,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Update Available: v2.3.0'), findsOneWidget);
+      expect(find.text('Update Available: v2.3.9'), findsOneWidget);
       expect(find.text('Update'), findsOneWidget);
 
       // Advance by 60 seconds (well past the 30s auto-dismissal threshold)
@@ -193,7 +193,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Update available banner remains permanently visible until acted upon
-      expect(find.text('Update Available: v2.3.0'), findsOneWidget);
+      expect(find.text('Update Available: v2.3.9'), findsOneWidget);
       expect(find.text('Update'), findsOneWidget);
     });
 
