@@ -11,18 +11,23 @@
 *.key
 *.bundle
 firebase-credentials.json
+*firebase-adminsdk*.json
 *service_account*.json
 *credentials*.json
 !app/assets/firebase/README.md
 GO_ON_MASTER_CREDENTIALS_*.csv
 GO_ON_MASTER_CREDENTIALS_*.xlsx
+ATTENDANCE_MARKER_ALL_ACCOUNT_CREDENTIALS*
 secrets/
+secrets/**
 *.jks
 *.keystore
 *.p12
 *.pfx
+*.mobileprovision
 key.properties
 mobile/android/key.properties
+mobile/android/**/key.properties
 
 # ── Production Databases (contain real student records) ────
 *.db
