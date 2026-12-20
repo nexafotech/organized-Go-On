@@ -127,3 +127,73 @@ def test_force_password_reset_dry_run_and_apply(tmp_path: Path):
         timeout=30,
     )
     assert res_strict.returncode == 1
+
+
+def test_pre_reset_token_returns_401_after_force_password_reset(tmp_path: Path):
+    from fastapi.testclient import TestClient
+    from app.core.database import get_db
+    from app.main import app
+
+    db_path = tmp_path / "rot_401_test.db"
+    db_url, _ = _seed_isolated_db(db_path)
+
+    engine = create_engine(db_url, connect_args={"check_same_thread": False})
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    def _override_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+
+        # 1. Login before reset -> valid token, force_password_change is False
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"username_or_email": "rot_admin", "password": "SyntheticPass123!"},
+        )
+        assert login_res.status_code == 200, login_res.text
+        prior_token = login_res.json()["access_token"]
+        assert login_res.json()["force_password_change"] is False
+
+        # 2. Prior token succeeds against /api/v1/auth/me before force_password_reset
+        me_before = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {prior_token}"},
+        )
+        assert me_before.status_code == 200, me_before.text
+
+        # 3. Execute force_password_reset.py --apply on rot_admin
+        env = os.environ.copy()
+        env["DATABASE_URL"] = db_url
+        res_apply = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--usernames", "rot_admin", "--apply"],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert res_apply.returncode == 0, res_apply.stdout + res_apply.stderr
+
+        # 4. Exact token issued before force_password_reset now returns 401
+        me_after = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {prior_token}"},
+        )
+        assert me_after.status_code == 401, me_after.text
+
+        # 5. Fresh login succeeds and enforces mandatory password change
+        relogin_res = client.post(
+            "/api/v1/auth/login",
+            json={"username_or_email": "rot_admin", "password": "SyntheticPass123!"},
+        )
+        assert relogin_res.status_code == 200, relogin_res.text
+        assert relogin_res.json()["force_password_change"] is True
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        engine.dispose()
