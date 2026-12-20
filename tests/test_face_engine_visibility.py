@@ -110,3 +110,24 @@ def test_verify_prod_readiness_and_post_deploy_check_face_engine_modes(monkeypat
 
     monkeypatch.setattr("sys.argv", ["post_deploy_check.py", "--strict-face-engine"])
     assert post_deploy_check.main() == 1
+
+
+def test_verify_prod_readiness_firebase_path_and_sqlite_rejection(monkeypatch, tmp_path):
+    fb_file = tmp_path / "fb_creds.json"
+    fb_file.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SECRET_KEY", "A" * 40)
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'local.db').as_posix()}")
+    monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", str(fb_file))
+    monkeypatch.delenv("FIREBASE_CREDENTIALS_JSON", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+
+    verify_prod_readiness.checks.clear()
+    monkeypatch.setattr("sys.argv", ["verify_prod_readiness.py"])
+    rc = verify_prod_readiness.main()
+    statuses = {n: s for n, s, _ in verify_prod_readiness.checks}
+    assert rc == 1
+    assert statuses["DATABASE_URL"] == "FAIL"
+    assert statuses["FIREBASE_CONFIG"] == "PASS"
+

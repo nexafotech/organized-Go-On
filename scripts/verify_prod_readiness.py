@@ -33,7 +33,7 @@ def main() -> int:
     db_url = os.getenv("DATABASE_URL", "").strip()
     if not db_url:
         record("DATABASE_URL", FAIL, "Missing DATABASE_URL environment variable.")
-    elif "/tmp/" in db_url or db_url.startswith("sqlite:///./"):
+    elif "/tmp/" in db_url or db_url.lower().startswith("sqlite"):
         record("DATABASE_URL", FAIL, "Ephemeral/local SQLite path disallowed in production.")
     else:
         scheme = db_url.split(":", 1)[0]
@@ -41,16 +41,24 @@ def main() -> int:
         try:
             from sqlalchemy import create_engine, text, inspect
             eng = create_engine(db_url, pool_pre_ping=True)
-            with eng.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            tables = inspect(eng).get_table_names()
+            try:
+                with eng.connect() as conn:
+                    conn.execute(text("SELECT 1"))
+                tables = inspect(eng).get_table_names()
+            finally:
+                eng.dispose()
             record("DB_CONNECTIVITY", PASS if len(tables) >= 5 else WARN, f"Connected OK ({len(tables)} tables).")
         except Exception as exc:
             record("DB_CONNECTIVITY", FAIL, f"Connection failed: {type(exc).__name__}")
 
     # Push notification secrets presence only (never print values)
-    fb_ok = bool(os.getenv("FIREBASE_CREDENTIALS_JSON") or os.getenv("GOOGLE_APPLICATION_CREDENTIALS"))
-    record("FIREBASE_CONFIG", PASS if fb_ok else WARN, "Configured via env." if fb_ok else "Not set in env (FCM push may be disabled).")
+    fb_path = os.getenv("FIREBASE_CREDENTIALS_PATH") or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+    fb_ok = bool(os.getenv("FIREBASE_CREDENTIALS_JSON") or (fb_path and os.path.isfile(fb_path)))
+    record(
+        "FIREBASE_CONFIG",
+        PASS if fb_ok else WARN,
+        "Configured via env." if fb_ok else "Not set in env or credentials file missing (FCM push may be disabled).",
+    )
 
     vapid_ok = bool(os.getenv("VAPID_PRIVATE_KEY") or os.getenv("VAPID_PRIVATE_KEY_PATH"))
     record("VAPID_CONFIG", PASS if vapid_ok else WARN, "Configured via env." if vapid_ok else "Not set in env (Web Push may regenerate keys on restart).")
