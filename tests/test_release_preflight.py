@@ -272,6 +272,21 @@ def test_preflight_git_dirty_and_missing_tag_fail(tmp_path: Path):
     assert "[FAIL] Git:" in res_dirty.stdout
     assert "VERDICT: NO-GO" in res_dirty.stdout
 
+    # Removing stray untracked file and having only audit_report_v2/ passes (and flags it)
+    (fix["repo"] / "uncommitted.txt").unlink()
+    (fix["repo"] / "audit_report_v2").mkdir()
+    (fix["repo"] / "audit_report_v2" / "notes.txt").write_text("archive", encoding="utf-8")
+    res_audit_dir = _run_preflight_cli(fix)
+    assert res_audit_dir.returncode == 0, res_audit_dir.stdout
+    assert "[PASS] Git:" in res_audit_dir.stdout
+    assert "audit_report_v2/" in res_audit_dir.stdout
+
+    # Adding another real untracked file alongside audit_report_v2/ still fails
+    (fix["repo"] / "real_stray.txt").write_text("stray", encoding="utf-8")
+    res_both = _run_preflight_cli(fix)
+    assert res_both.returncode != 0
+    assert "[FAIL] Git:" in res_both.stdout
+
 
 def test_preflight_version_mismatch_fails(tmp_path: Path):
     fix = _init_fixture_repo(tmp_path)

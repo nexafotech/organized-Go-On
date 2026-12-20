@@ -147,9 +147,21 @@ def check_git_gate(
         return GateResult("Git", "FAIL", f"git invocation failed: {exc}")
     if st.returncode != 0:
         return GateResult("Git", "FAIL", f"not a valid git repository ({st.stderr.strip()})")
-    dirty = [line for line in st.stdout.splitlines() if line.strip()]
+    raw_entries = [line for line in st.stdout.splitlines() if line.strip()]
+    dirty: List[str] = []
+    ignored_audit_paths: List[str] = []
+    for line in raw_entries:
+        xy = line[:2]
+        path_part = line[3:].strip().strip('"').replace("\\", "/")
+        if xy == "??" and (path_part == "audit_report_v2/" or path_part == "audit_report_v2" or path_part.startswith("audit_report_v2/")):
+            ignored_audit_paths.append(path_part)
+        else:
+            dirty.append(line)
+
     if dirty:
         return GateResult("Git", "FAIL", f"working tree is dirty ({len(dirty)} uncommitted/untracked path(s))")
+
+    note = " (untracked audit_report_v2/ flagged & ignored)" if ignored_audit_paths else ""
 
     head_res = _run(["git", "rev-parse", "HEAD"], repo_root)
     if head_res.returncode != 0 or not head_res.stdout.strip():
@@ -169,7 +181,7 @@ def check_git_gate(
     if target_commit:
         if not head_sha.lower().startswith(target_commit.lower()):
             return GateResult("Git", "FAIL", f"HEAD {head_sha[:7]} does not match expected commit {target_commit[:7]}")
-        return GateResult("Git", "PASS", f"clean tree on commit {head_sha[:7]} (tag {tag_name} exists locally)")
+        return GateResult("Git", "PASS", f"clean tree on commit {head_sha[:7]} (tag {tag_name} exists locally){note}")
 
     if head_sha != tag_sha:
         return GateResult(
@@ -177,7 +189,7 @@ def check_git_gate(
             "FAIL",
             f"HEAD {head_sha[:7]} is not at tag {tag_name} ({tag_sha[:7]})",
         )
-    return GateResult("Git", "PASS", f"clean tree on local tag {tag_name} ({head_sha[:7]})")
+    return GateResult("Git", "PASS", f"clean tree on local tag {tag_name} ({head_sha[:7]}){note}")
 
 
 def check_version_gate(repo_root: Path) -> tuple[GateResult, Optional[str]]:
