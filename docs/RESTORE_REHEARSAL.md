@@ -36,20 +36,35 @@ Automated end-to-end verification in `tests/test_restore_db.py::test_backup_and_
   - `pg_restore` completed with `exit 0`
   - Restored counts verified identical (`users: 3`, `students: 2`, `attendance_records: 2`, `class_sessions: 1`)
   - Foreign-key integrity checks: `orphan_students_user_id=0`, `orphan_attendance_student_id=0`, `orphan_attendance_session_id=0`
-- **Overall result:** `tests/test_restore_db.py` **PASSED (`1 passed`)**.
+- **Overall result:** `tests/test_restore_db.py` **PASSED (`2 passed`)**.
 
 ---
 
-## 3. Staging / Production Cutover Restore Drill Command
+## 3. Realistic Scale Rehearsal (5,000 Students / 200,000 Attendance Records)
 
-Run this drill into a disposable staging database **before** cutover (never against production without a fresh pre-restore snapshot and `--i-know-this-is-prod`):
+Executed against an ephemeral local PostgreSQL 16 (`pgserver`) instance populated in a temporary directory (`%TEMP%`, kept out of Git) with synthetic institutional-scale data (`50` faculty users + `5,000` student users across `100` classes, `40` days × `100` classes = `4,000` sessions, `200,000` attendance records):
+
+| Metric | Observed Result |
+|---|---|
+| **Dataset Scope (Synthetic Only)** | `users`: `5,050` · `students`: `5,000` · `class_sessions`: `4,000` · `attendance_records`: `200,000` |
+| **Backup Dump Size (`pg_dump -Fc -Z9`)** | `1,326,593` bytes (`1.27 MiB`) + `.sha256` sidecar |
+| **Backup Duration (`scripts/backup_db.sh`)** | `1.36 s` |
+| **Restore + Verify Duration (`scripts/restore_db.sh`)** | `3.93 s` (`pg_restore` + SHA-256 check + row-count query + 3 FK integrity checks) |
+| **Restored Row Counts (`goon_scale_dst`)** | `users=5,050`, `students=5,000`, `attendance_records=200,000`, `class_sessions=4,000` (100% parity) |
+| **FK Integrity Checks (`goon_scale_dst`)** | `orphan_students_user_id=0`, `orphan_attendance_student_id=0`, `orphan_attendance_session_id=0` |
+
+---
+
+## 4. Staging / Production Cutover Restore Drill Command
+
+Run this drill into a disposable staging database **before** cutover (never against production without a fresh pre-restore snapshot and `--i-know-this-is-prod`; use `--allow-remote-nonprod` for remote staging servers):
 
 ```bash
 # 1. Take a checksummed dump
 DATABASE_URL="$STAGING_SRC_DB_URL" ./scripts/backup_db.sh --out-dir ./tmp_backups
 
-# 2. Restore into an empty staging verification database
-./scripts/restore_db.sh ./tmp_backups/goon_pg_<STAMP>.dump "postgresql://user:pass@localhost:5432/goon_restore_drill"
+# 2. Restore into an empty staging verification database (add --allow-remote-nonprod if non-localhost)
+./scripts/restore_db.sh --allow-remote-nonprod ./tmp_backups/goon_pg_<STAMP>.dump "postgresql://user:pass@staging-db.internal:5432/goon_restore_drill"
 
 # 3. Point verify_prod_readiness.py or smoke_test.py at goon_restore_drill to confirm app-level reads/logins
 ```
