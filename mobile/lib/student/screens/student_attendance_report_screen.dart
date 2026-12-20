@@ -6,6 +6,22 @@ import '../../models/student_model.dart';
 import '../../services/student_service.dart';
 import '../../widgets/widgets.dart';
 
+/// Computes effective scheduled period count for Student Daily Attendance.
+/// On Sundays with scheduled classes or conducted attendance records, returns the
+/// actual timetable/recorded period count instead of 0 (fixes 1/0 & 0.0% bug).
+int computeDailyScheduledPeriods({
+  required int weekday,
+  required int timetableCount,
+  required int recordedCount,
+}) {
+  if (weekday == DateTime.sunday) {
+    if (timetableCount > 0) return timetableCount;
+    if (recordedCount > 0) return recordedCount;
+    return 0;
+  }
+  return timetableCount > 0 ? timetableCount : (recordedCount > 0 ? recordedCount : 7);
+}
+
 class StudentAttendanceReportScreen extends StatefulWidget {
   final bool showAppBar;
   final String? initialDate;
@@ -1111,11 +1127,8 @@ class _StudentAttendanceReportScreenState
       return d == td || (d.length >= 3 && td.startsWith(d));
     }).toList();
 
-    final int scheduledTeachingPeriods = dt.weekday == DateTime.sunday
-        ? 0
-        : (dayTimetable.isNotEmpty ? dayTimetable.length : 7);
-
-    // Build period status map deduplicated by periodNumber
+    // Build period status map deduplicated by periodNumber first so Sundays/holidays
+    // with conducted classes still compute accurate totals instead of 1/0 attended.
     final Map<int, String> periodStatusMap = {};
     if (activeDaily != null) {
       for (final p in activeDaily.periods) {
@@ -1131,6 +1144,12 @@ class _StudentAttendanceReportScreenState
         }
       }
     }
+
+    final int scheduledTeachingPeriods = computeDailyScheduledPeriods(
+      weekday: dt.weekday,
+      timetableCount: dayTimetable.length,
+      recordedCount: periodStatusMap.length,
+    );
 
     final int dayPresent =
         periodStatusMap.values.where((s) => s == 'PRESENT').length;
