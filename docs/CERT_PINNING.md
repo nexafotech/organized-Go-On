@@ -132,7 +132,7 @@ Because `AppUpdateService` also enforces SPKI pinning when connecting to `goonap
   - `scripts/build_signed_ios_ipa.sh` and `codemagic.yaml` (`flutter-ios-workflow` and `ios-native-workflow`) invoke `scripts/validate_spki_pins.sh` + `scripts/check_pins_live.sh` and pass `--dart-define=GOON_ENV` and `--dart-define=GOON_SPKI_PINS` into `flutter build ipa --release` / `flutter build ios --release`.
 
 ### What Is NOT Covered / NOT Verified (Pilot Is Android-Only)
-- **No macOS / Xcode / Apple signing environment:** Verification in this Windows workspace tested `scripts/validate_spki_pins.sh` and `.pbxproj` / CI wiring only. Compiling `.ipa`, running `xcodebuild`, and testing live TLS handshakes on physical iOS hardware remain **NOT VERIFIED**.
-- **ATS & iOS Firebase plist remain unfinished for production iOS:**
-  - `mobile/ios/Runner/Info.plist` currently sets `NSAppTransportSecurity` -> `NSAllowsArbitraryLoads = true` (must be removed/scoped before App Store/TestFlight distribution).
-  - `mobile/ios/Runner/GoogleService-Info.plist` still holds a simulated dev placeholder key (`AIzaSyDev...`) and must be replaced from Firebase Console with bundle ID restrictions before iOS release.
+- **No macOS / Xcode / Apple signing environment:** Verification in this Windows workspace tested `scripts/validate_spki_pins.sh`, `Info.plist` (`plistlib`), and `.pbxproj` structural/CI wiring only. Compiling `.ipa`, running `xcodebuild`, the Xcode `Validate SPKI Pins` phase, the tightened ATS config, and live TLS handshakes on physical iOS hardware remain **UNVERIFIED until built on macOS**.
+- **ATS & iOS Firebase plist status:**
+  - `mobile/ios/Runner/Info.plist` enforces strict HTTPS-only ATS (`NSAllowsArbitraryLoads = false`, no host exceptions — all hosts in `ApiConfig` use `https://`).
+  - `mobile/ios/Runner/GoogleService-Info.plist` remains a **placeholder** (`AIzaSyDev...`) and must be replaced from Firebase Console with bundle ID restrictions before iOS release.

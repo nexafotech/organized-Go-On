@@ -2,6 +2,8 @@
 import base64
 import os
 import pathlib
+import plistlib
+import re
 import shutil
 import subprocess
 
@@ -11,6 +13,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 VALIDATE_SCRIPT = REPO_ROOT / "scripts" / "validate_spki_pins.sh"
 IOS_BUILD_SCRIPT = REPO_ROOT / "scripts" / "build_signed_ios_ipa.sh"
 CODEMAGIC_YAML = REPO_ROOT / "codemagic.yaml"
+INFO_PLIST = REPO_ROOT / "mobile" / "ios" / "Runner" / "Info.plist"
 PBXPROJ = REPO_ROOT / "mobile" / "ios" / "Runner.xcodeproj" / "project.pbxproj"
 
 PIN_1 = "sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
@@ -139,3 +142,31 @@ def test_ios_ci_and_pbxproj_wire_spki_pin_gates():
     assert 'validate_spki_pins.sh\\" --xcode' in pbx
     assert pbx.count("{") == pbx.count("}")
     assert pbx.count("(") == pbx.count(")")
+    assert pbx.startswith("// !$*UTF8*$!")
+    assert "rootObject = 97C146E61CF9000F007C117D" in pbx
+
+    # Structural check: every Runner buildPhase UUID has a matching definition and Validate precedes Run Script
+    m_phases = re.search(
+        r"97C146ED1CF9000F007C117D /\* Runner \*/ = \{.*?buildPhases = \((.*?)\);",
+        pbx,
+        re.S,
+    )
+    assert m_phases is not None
+    phase_ids = re.findall(r"([A-F0-9]{24})\s+/\*", m_phases.group(1))
+    assert "B1F4D2A12D00000100ABCDEF" in phase_ids
+    assert "9740EEB61CF901F6004384FC" in phase_ids
+    assert phase_ids.index("B1F4D2A12D00000100ABCDEF") < phase_ids.index("9740EEB61CF901F6004384FC")
+    for pid in phase_ids:
+        assert re.search(rf"^\s*{pid}\s+/\*.*?\*/\s*=\s*\{{", pbx, re.M), f"Missing pbxproj block for {pid}"
+
+
+def test_ios_info_plist_strict_https_ats_and_valid_syntax():
+    with INFO_PLIST.open("rb") as f:
+        plist = plistlib.load(f)
+
+    ats = plist.get("NSAppTransportSecurity")
+    assert isinstance(ats, dict)
+    assert ats.get("NSAllowsArbitraryLoads") is False
+    assert "NSAllowsLocalNetworking" not in ats
+    assert "NSExceptionDomains" not in ats
+    assert "NSAllowsArbitraryLoadsInWebContent" not in ats
