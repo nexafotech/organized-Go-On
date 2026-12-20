@@ -39,6 +39,16 @@ GO-ON mobile (`mobile/`) enforces **SubjectPublicKeyInfo (SPKI) SHA-256 public-k
 - [ ] **Confirm backup pin ownership:** Verify the second pin in `GOON_SPKI_PINS` belongs to a backup private key **that the owner actually holds** (never invent or paste an unknown placeholder hash as the backup pin).
 - [ ] **Verify certificate expiry warning:** Ensure `check_pins_live.sh` does not warn `< 30 days` to expiry right before shipping a non-rotating leaf build (or ensure the pre-staged next leaf key hash is already pinned).
 
+### Decision Tree Based on Catalyst Reply (`docs/CATALYST_CONFIRMATION.md`)
+
+1. **Key stays stable across renewals (`Q2 = YES`) OR Custom Domain + Uploaded Certificate (`Q3 = YES`):**
+   - **Action:** **PROCEED WITH LEAF PINNING.**
+   - Extract the live leaf SPKI (`check_pins_live.sh`), pair it with your owned standby backup key SPKI, record the Catalyst reply in [`docs/CATALYST_CONFIRMATION.md`](./CATALYST_CONFIRMATION.md), and build the signed release APK.
+2. **Managed key rotates on every automated renewal (`Q2 = NO`) AND you do NOT have custom certificate/key control (`Q3 = NO`) or sufficient advance notice (`Q4`):**
+   - **Action:** **DO NOT SHIP THE LEAF-PINNED APK TO PRODUCTION USERS YET.**
+   - Shipping leaf pinning against an auto-rotating managed key will brick installed clients at the next automatic certificate renewal (and in-app updates cannot recover once TLS fails).
+   - **Required fix before launch:** Move the production API behind a custom domain where you upload/control the TLS certificate & standby key (or terminate TLS in front of Catalyst where you own the leaf keypair), re-verify with `check_pins_live.sh`, and update `ApiConfig` / Catalyst confirmation before release.
+
 ---
 
 ## 3. Generating an Owned Backup Key & Extracting SPKI Hashes
