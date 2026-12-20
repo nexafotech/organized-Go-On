@@ -1568,43 +1568,8 @@ def get_hod_dashboard(
 
 
 
-    # 8. Unread department notifications
-
-
-
-    unread_notifs = (
-
-
-
-        db.query(NotificationLog)
-
-
-
-        .filter(
-
-
-
-            NotificationLog.user_id == current_user.id,
-
-
-
-            NotificationLog.is_read == False,
-
-
-
-            NotificationLog.is_deleted == False
-
-
-
-        )
-
-
-
-        .count()
-
-
-
-    )
+    # 8. Unread notifications (authoritative single counting service)
+    unread_notifs = NotificationService.get_unread_count(db, current_user.id)
 
 
 
@@ -6871,249 +6836,65 @@ def _to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
 
 
 @router.get("/notifications")
-
-
-
 def get_hod_notifications(
-
-
-
     unread_only: bool = False,
-
-
-
+    skip: int = 0,
+    limit: int = 50,
     current_user: User = Depends(require_hod_or_admin),
-
-
-
-    db: Session = Depends(get_db)
-
-
-
+    db: Session = Depends(get_db),
 ):
-
-
-
-    query = (
-
-
-
-        db.query(NotificationLog)
-
-
-
-        .filter(NotificationLog.user_id == current_user.id, NotificationLog.is_deleted == False)
-
-
-
+    safe_limit = max(1, min(limit, 100))
+    safe_skip = max(0, skip)
+    notifs = NotificationService.get_user_notification_history(
+        db=db,
+        user_id=current_user.id,
+        skip=safe_skip,
+        limit=safe_limit,
+        unread_only=unread_only,
     )
-
-
-
-    if unread_only:
-
-
-
-        query = query.filter(NotificationLog.is_read == False)
-
-
-
-
-
-
-
-    notifs = query.order_by(NotificationLog.created_at.desc()).limit(50).all()
-
-
-
-    unread_count = (
-
-
-
-        db.query(NotificationLog)
-
-
-
-        .filter(NotificationLog.user_id == current_user.id, NotificationLog.is_read == False, NotificationLog.is_deleted == False)
-
-
-
-        .count()
-
-
-
-    )
-
-
-
-
-
-
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
 
     return {
-
-
-
-        "unread_count": unread_count,
-
-
-
+        "unread_count": counts["unread_count"],
+        "total_count": counts["total_count"],
+        "read_count": counts["read_count"],
         "items": [{
-
-
-
             "id": n.id,
-
-
-
             "title": n.title,
-
-
-
             "body": n.body,
-
-
-
             "channel_id": n.channel_id,
-
-
-
-            "is_read": n.is_read,
-
-
-
+            "is_read": bool(n.is_read) if n.is_read is not None else False,
             "data_payload": n.data_payload,
             "notification_type": n.notification_type,
-            "is_pinned": getattr(n, "is_pinned", False),
+            "is_pinned": bool(getattr(n, "is_pinned", False) or False),
             "created_at": _to_utc_iso(n.created_at),
-
-
-
-        } for n in notifs]
-
-
-
+        } for n in notifs],
     }
 
 
-
-
-
-
-
-
-
-
-
 @router.post("/notifications/{notif_id}/read")
-
-
-
 def mark_hod_notification_read(
-
-
-
     notif_id: int,
-
-
-
     current_user: User = Depends(require_hod_or_admin),
-
-
-
-    db: Session = Depends(get_db)
-
-
-
+    db: Session = Depends(get_db),
 ):
-
-
-
-    n = db.query(NotificationLog).filter(NotificationLog.id == notif_id, NotificationLog.user_id == current_user.id).first()
-
-
-
-    if n:
-
-
-
-        n.is_read = True
-
-
-
-        n.read_at = datetime.now(timezone.utc)
-
-
-
-        db.commit()
-
-
-
-    return {"success": True}
-
-
-
-
-
-
-
-
-
+    success = NotificationService.mark_notification_as_read(db=db, log_id=notif_id, user_id=current_user.id)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found or access denied.")
+    sync_bus.publish(entity="notifications", action="READ", entity_id=notif_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    return {"success": True, "id": notif_id, **counts}
 
 
 @router.post("/notifications/read-all")
-
-
-
 def mark_all_hod_notifications_read(
-
-
-
     current_user: User = Depends(require_hod_or_admin),
-
-
-
-    db: Session = Depends(get_db)
-
-
-
+    db: Session = Depends(get_db),
 ):
-
-
-
-    db.query(NotificationLog).filter(
-
-
-
-        NotificationLog.user_id == current_user.id,
-
-
-
-        NotificationLog.is_read == False
-
-
-
-    ).update({
-
-
-
-        NotificationLog.is_read: True,
-
-
-
-        NotificationLog.read_at: datetime.now(timezone.utc)
-
-
-
-    })
-
-
-
-    db.commit()
-
-
-
-    return {"success": True}
+    marked_count = NotificationService.mark_all_notifications_as_read(db=db, user_id=current_user.id)
+    sync_bus.publish(entity="notifications", action="READ_ALL", user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    return {"success": True, "count": marked_count, **counts}
 
 
 @router.delete("/notifications/{notif_id}")
@@ -7133,7 +6914,7 @@ def delete_hod_notification(
         .filter(
             NotificationLog.id == notif_id,
             NotificationLog.user_id == current_user.id,
-            NotificationLog.is_deleted == False,
+            NotificationService._active_filter(),
         )
         .first()
     )
@@ -7157,9 +6938,12 @@ def delete_hod_notification(
             detail="Failed to delete notification or notification is pinned",
         )
 
+    sync_bus.publish(entity="notifications", action="DELETE", entity_id=notif_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
     return {
         "success": True,
         "id": notif_id,
+        **counts,
         "message": "Notification deleted successfully",
     }
 

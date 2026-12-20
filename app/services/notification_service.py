@@ -5,7 +5,7 @@ from datetime import datetime, date, timedelta, timezone
 from typing import Dict, Any, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, func
+from sqlalchemy import or_, and_, func, case
 
 from app.models.notification import (
     DeviceToken, NotificationLog, NotificationType, NotificationChannel,
@@ -177,13 +177,56 @@ class NotificationService:
         return updated > 0
 
     @staticmethod
+    def _active_filter():
+        """Active notifications belonging to a user (non-deleted; NULL is_deleted treated as active)."""
+        return or_(NotificationLog.is_deleted == False, NotificationLog.is_deleted.is_(None))
+
+    @staticmethod
+    def _unread_filter():
+        """Unread condition treating NULL is_read defensively as unread."""
+        return or_(NotificationLog.is_read == False, NotificationLog.is_read.is_(None))
+
+    @staticmethod
+    def get_user_notification_counts(db: Session, user_id: int) -> Dict[str, int]:
+        """Single authoritative notification counting service for all roles & endpoints.
+
+        Policy:
+        - TOTAL = active notifications owned by `user_id` (`is_deleted = False OR is_deleted IS NULL`).
+        - UNREAD = active notifications for `user_id` where `is_read = False OR is_read IS NULL`.
+        - READ = TOTAL - UNREAD (guaranteed `0 <= UNREAD <= TOTAL`).
+        """
+        row = (
+            db.query(
+                func.count(NotificationLog.id),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (NotificationService._unread_filter(), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ),
+            )
+            .filter(
+                NotificationLog.user_id == user_id,
+                NotificationService._active_filter(),
+            )
+            .one()
+        )
+        total_count = int(row[0] or 0)
+        unread_count = max(0, min(total_count, int(row[1] or 0)))
+        read_count = max(0, total_count - unread_count)
+        return {
+            "total_count": total_count,
+            "unread_count": unread_count,
+            "read_count": read_count,
+        }
+
+    @staticmethod
     def get_unread_count(db: Session, user_id: int) -> int:
-        """Returns the number of unread notifications for a user, excluding soft-deleted items."""
-        return db.query(NotificationLog).filter(
-            NotificationLog.user_id == user_id,
-            NotificationLog.is_read == False,
-            NotificationLog.is_deleted == False,
-        ).count()
+        """Returns authoritative unread count for `user_id`, treating NULL as unread and excluding deleted items."""
+        return NotificationService.get_user_notification_counts(db=db, user_id=user_id)["unread_count"]
 
     @staticmethod
     def get_user_notification_history(
@@ -201,10 +244,10 @@ class NotificationService:
         """
         query = db.query(NotificationLog).filter(
             NotificationLog.user_id == user_id,
-            NotificationLog.is_deleted == False,
+            NotificationService._active_filter(),
         )
         if unread_only:
-            query = query.filter(NotificationLog.is_read == False)
+            query = query.filter(NotificationService._unread_filter())
         return (
             query
             .order_by(
@@ -358,15 +401,15 @@ class NotificationService:
 
     @staticmethod
     def mark_notification_as_read(db: Session, log_id: int, user_id: int) -> bool:
-        """Marks a specific notification as read for the user."""
+        """Marks a specific active notification as read for the authenticated user."""
         log = db.query(NotificationLog).filter(
             NotificationLog.id == log_id,
             NotificationLog.user_id == user_id,
-            NotificationLog.is_deleted == False,
+            NotificationService._active_filter(),
         ).first()
         if not log:
             return False
-        if not log.is_read:
+        if log.is_read is not True:
             log.is_read = True
             log.read_at = datetime.now(timezone.utc)
             db.commit()
@@ -374,12 +417,12 @@ class NotificationService:
 
     @staticmethod
     def mark_all_notifications_as_read(db: Session, user_id: int) -> int:
-        """Marks all notifications as read for a user."""
+        """Marks all active unread (including NULL is_read) notifications as read for a user."""
         now = datetime.now(timezone.utc)
         updated = db.query(NotificationLog).filter(
             NotificationLog.user_id == user_id,
-            NotificationLog.is_read == False,
-            NotificationLog.is_deleted == False,
+            NotificationService._unread_filter(),
+            NotificationService._active_filter(),
         ).update({"is_read": True, "read_at": now}, synchronize_session="fetch")
         db.commit()
         return updated

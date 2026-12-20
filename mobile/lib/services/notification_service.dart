@@ -370,6 +370,20 @@ class NotificationService extends ChangeNotifier {
 
   int _unreadCount = 0;
 
+  int? _authoritativeUnreadCount;
+
+  int? _authoritativeTotalCount;
+
+  int _countRequestSeq = 0;
+
+  int _listRequestSeq = 0;
+
+  int _lastFetchLimit = 50;
+
+  int? _activeSyncUserId;
+
+  bool _crossTabSyncBound = false;
+
   List<NotificationItem> _notifications = [];
 
   bool _isLoading = false;
@@ -470,6 +484,34 @@ class NotificationService extends ChangeNotifier {
 
   int get unreadCount => _unreadCount;
 
+  int? get authoritativeUnreadCount => _authoritativeUnreadCount;
+
+  int? get authoritativeTotalCount => _authoritativeTotalCount;
+
+  static int? readAuthoritativeUnread(NotificationService? service) {
+    if (service == null) return null;
+    try {
+      return service.authoritativeUnreadCount;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static int? readAuthoritativeTotal(NotificationService? service) {
+    if (service == null) return null;
+    try {
+      return service.authoritativeTotalCount;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int get totalCount =>
+      _authoritativeTotalCount ??
+      _notifications.where((n) => !n.isDeleted).length;
+
+  int get readCount => (totalCount - _unreadCount).clamp(0, 999999);
+
   List<NotificationItem> get notifications => _notifications;
 
   bool get isLoading => _isLoading;
@@ -509,11 +551,68 @@ class NotificationService extends ChangeNotifier {
     return true;
   }
 
-  void clearUserData() {
+  void applyAuthoritativeCounts({
+    required int unreadCount,
+    int? totalCount,
+    String? broadcastEvent,
+  }) {
+    final normalizedUnread = unreadCount.clamp(0, 999999);
+    _unreadCount = normalizedUnread;
+    _authoritativeUnreadCount = normalizedUnread;
+    if (totalCount != null) {
+      _authoritativeTotalCount =
+          totalCount < normalizedUnread ? normalizedUnread : totalCount.clamp(0, 999999);
+    }
+    notifyListeners();
+    if (broadcastEvent != null && broadcastEvent.isNotEmpty) {
+      WebPushBridge.broadcastNotificationSync(broadcastEvent, _activeSyncUserId);
+    }
+  }
+
+  void initCrossTabSync(ApiClient apiClient, {int? userId}) {
+    _pollingApiClient = apiClient;
+    if (userId != null) {
+      _activeSyncUserId = userId;
+    }
+    if (_crossTabSyncBound || !kIsWeb) return;
+    _crossTabSyncBound = true;
+    WebPushBridge.registerSyncHandler((evt) {
+      final evtUserId = evt['user_id'];
+      if (_activeSyncUserId != null &&
+          evtUserId != null &&
+          evtUserId.toString() != _activeSyncUserId.toString()) {
+        return;
+      }
+      final evtType = (evt['type'] ?? '').toString();
+      if (evtType == 'logout') {
+        clearUserData();
+        return;
+      }
+      final client = _pollingApiClient ?? apiClient;
+      unawaited(refreshUnreadCount(client));
+      unawaited(fetchNotifications(client, limit: _lastFetchLimit));
+    });
+  }
+
+  void clearUserData({bool broadcastSync = false}) {
+
+    final previousUserId = _activeSyncUserId;
+
+    _countRequestSeq++;
+
+    _listRequestSeq++;
+
+    _lastFetchLimit = 50;
 
     _notifications = [];
 
     _unreadCount = 0;
+
+    _authoritativeUnreadCount = null;
+
+    _authoritativeTotalCount = null;
+
+    _activeSyncUserId = null;
 
     _deletedNotificationIds.clear();
 
@@ -546,6 +645,10 @@ class NotificationService extends ChangeNotifier {
         .catchError((_) => false);
 
     notifyListeners();
+
+    if (broadcastSync) {
+      WebPushBridge.broadcastNotificationSync('logout', previousUserId);
+    }
 
   }
 
@@ -1330,6 +1433,12 @@ class NotificationService extends ChangeNotifier {
 
   }) async {
 
+    final int reqSeq = ++_listRequestSeq;
+    final int effectiveLimit = limit.clamp(1, 200);
+    if (!unreadOnly && effectiveLimit > _lastFetchLimit) {
+      _lastFetchLimit = effectiveLimit > 100 ? 100 : effectiveLimit;
+    }
+
     _isLoading = true;
 
     _errorMessage = null;
@@ -1342,9 +1451,13 @@ class NotificationService extends ChangeNotifier {
 
       final res = await apiClient.get(
 
-        '${ApiConfig.notificationHistory}?limit=$limit&unread_only=$unreadOnly',
+        '${ApiConfig.notificationHistory}?limit=$effectiveLimit&unread_only=$unreadOnly',
 
       );
+
+      if (reqSeq != _listRequestSeq) {
+        return _notifications;
+      }
 
 
 
@@ -1394,39 +1507,28 @@ class NotificationService extends ChangeNotifier {
 
 
 
-      // Authoritative count alignment: exact active unread count
+      // Authoritative count alignment: never replace total/unread counts with a partial page length.
 
       final activeUnread = items.where((n) => !n.isRead && !n.isDeleted).length;
 
-      _unreadCount = items.isEmpty ? 0 : activeUnread;
-
-      notifyListeners();
-
-
-
-      // If items reach pagination limit, query backend count to account for unread items beyond limit
-
-      if (items.length >= limit) {
-
-        try {
-
-          final backendUnread = await refreshUnreadCount(apiClient);
-
-          if (backendUnread > _unreadCount) {
-
-            _unreadCount = backendUnread;
-
-            notifyListeners();
-
-          }
-
-        } catch (_) {}
-
+      if (!unreadOnly && items.length < effectiveLimit) {
+        _unreadCount = activeUnread;
+        _authoritativeUnreadCount = activeUnread;
+        _authoritativeTotalCount = items.length;
+        notifyListeners();
+      } else {
+        _unreadCount = _authoritativeUnreadCount ?? activeUnread;
+        notifyListeners();
+        unawaited(refreshUnreadCount(apiClient));
       }
 
       return items;
 
     } catch (e) {
+
+      if (reqSeq != _listRequestSeq) {
+        return _notifications;
+      }
 
       _isLoading = false;
 
@@ -1548,7 +1650,26 @@ class NotificationService extends ChangeNotifier {
 
     try {
 
-      await apiClient.delete(ApiConfig.notificationDelete(notificationId));
+      final res = await apiClient.delete(ApiConfig.notificationDelete(notificationId));
+
+      if (res is Map && res['unread_count'] != null) {
+        applyAuthoritativeCounts(
+          unreadCount: (res['unread_count'] as num).toInt(),
+          totalCount: (res['total_count'] as num?)?.toInt(),
+        );
+      } else {
+        if (removedItem != null && !removedItem.isRead && _authoritativeUnreadCount != null && _authoritativeUnreadCount! > 0) {
+          _authoritativeUnreadCount = _authoritativeUnreadCount! - 1;
+          _unreadCount = _authoritativeUnreadCount!;
+        }
+        if (_authoritativeTotalCount != null && _authoritativeTotalCount! > 0) {
+          _authoritativeTotalCount = _authoritativeTotalCount! - 1;
+        }
+        notifyListeners();
+        unawaited(refreshUnreadCount(apiClient));
+      }
+
+      WebPushBridge.broadcastNotificationSync('delete', _activeSyncUserId);
 
       return true;
 
@@ -1694,6 +1815,13 @@ class NotificationService extends ChangeNotifier {
 
           pinnedPreserved = res['pinned_preserved_count'] as int;
 
+        if (res['unread_count'] is num) {
+          applyAuthoritativeCounts(
+            unreadCount: (res['unread_count'] as num).toInt(),
+            totalCount: (res['total_count'] as num?)?.toInt(),
+          );
+        }
+
       }
 
 
@@ -1701,6 +1829,8 @@ class NotificationService extends ChangeNotifier {
       notifyListeners();
 
       unawaited(refreshUnreadCount(apiClient));
+
+      WebPushBridge.broadcastNotificationSync('delete_unpinned', _activeSyncUserId);
 
       return {
 
@@ -1890,23 +2020,27 @@ class NotificationService extends ChangeNotifier {
 
   Future<int> refreshUnreadCount(ApiClient apiClient) async {
 
+    final int reqSeq = ++_countRequestSeq;
+
     try {
 
       final res = await apiClient.get(ApiConfig.notificationUnreadCount);
 
+      if (reqSeq != _countRequestSeq) {
+        return _unreadCount;
+      }
+
       if (res is Map && res['unread_count'] != null) {
 
-        final verifiedCount = (res['unread_count'] as int).clamp(0, 999999);
+        final verifiedCount = (res['unread_count'] as num).toInt().clamp(0, 999999);
+        final verifiedTotal = (res['total_count'] as num?)?.toInt().clamp(0, 999999);
 
-        if (verifiedCount != _unreadCount) {
+        applyAuthoritativeCounts(
+          unreadCount: verifiedCount,
+          totalCount: verifiedTotal,
+        );
 
-          _unreadCount = verifiedCount;
-
-          notifyListeners();
-
-        }
-
-        return verifiedCount;
+        return _unreadCount;
 
       }
 
@@ -1922,7 +2056,7 @@ class NotificationService extends ChangeNotifier {
 
     try {
 
-      await apiClient.post(ApiConfig.notificationMarkRead(notificationId));
+      final res = await apiClient.post(ApiConfig.notificationMarkRead(notificationId));
 
 
 
@@ -1930,7 +2064,11 @@ class NotificationService extends ChangeNotifier {
 
       final idx = _notifications.indexWhere((n) => n.id == notificationId);
 
+      bool wasUnread = false;
+
       if (idx != -1) {
+
+        wasUnread = !_notifications[idx].isRead;
 
         _notifications[idx] =
 
@@ -1938,11 +2076,25 @@ class NotificationService extends ChangeNotifier {
 
       }
 
-      _unreadCount =
+      if (res is Map && res['unread_count'] != null) {
+        applyAuthoritativeCounts(
+          unreadCount: (res['unread_count'] as num).toInt(),
+          totalCount: (res['total_count'] as num?)?.toInt(),
+        );
+      } else if (_authoritativeUnreadCount != null) {
+        if (wasUnread && _authoritativeUnreadCount! > 0) {
+          _authoritativeUnreadCount = _authoritativeUnreadCount! - 1;
+          _unreadCount = _authoritativeUnreadCount!;
+        }
+        notifyListeners();
+        unawaited(refreshUnreadCount(apiClient));
+      } else {
+        _unreadCount =
+            _notifications.where((n) => !n.isRead && !n.isDeleted).length;
+        notifyListeners();
+      }
 
-          _notifications.where((n) => !n.isRead && !n.isDeleted).length;
-
-      notifyListeners();
+      WebPushBridge.broadcastNotificationSync('read', _activeSyncUserId);
 
       return true;
 
@@ -1968,7 +2120,7 @@ class NotificationService extends ChangeNotifier {
 
       final count = res is Map && res['count'] != null
 
-          ? res['count'] as int
+          ? (res['count'] as num).toInt()
 
           : _unreadCount;
 
@@ -1980,9 +2132,19 @@ class NotificationService extends ChangeNotifier {
 
           .toList();
 
-      _unreadCount = 0;
+      if (res is Map && res['unread_count'] != null) {
+        applyAuthoritativeCounts(
+          unreadCount: (res['unread_count'] as num).toInt(),
+          totalCount: (res['total_count'] as num?)?.toInt(),
+        );
+      } else {
+        applyAuthoritativeCounts(
+          unreadCount: 0,
+          totalCount: _authoritativeTotalCount,
+        );
+      }
 
-      notifyListeners();
+      WebPushBridge.broadcastNotificationSync('read_all', _activeSyncUserId);
 
       return count;
 
@@ -2013,6 +2175,8 @@ class NotificationService extends ChangeNotifier {
       {Duration interval = const Duration(seconds: 25)}) {
 
     _pollingApiClient = apiClient;
+
+    initCrossTabSync(apiClient);
 
     stopInAppPolling();
 
@@ -2172,7 +2336,7 @@ class NotificationService extends ChangeNotifier {
       final prevUnread = _unreadCount;
       final newCount = await refreshUnreadCount(_pollingApiClient!);
       if (newCount > 0 || newCount != prevUnread) {
-        final items = await fetchNotifications(_pollingApiClient!, limit: 20);
+        final items = await fetchNotifications(_pollingApiClient!, limit: _lastFetchLimit);
         final cutoff = DateTime.now().toUtc().subtract(const Duration(minutes: 10));
         int surfacedCount = 0;
         for (final item in items) {

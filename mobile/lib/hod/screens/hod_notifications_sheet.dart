@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../services/hod_service.dart';
 import '../../services/notification_service.dart';
-import '../../core/network/api_client.dart';
 import '../../utils/timezone_utils.dart';
 import '../../widgets/common/notification_toast.dart';
 import 'hod_support_detail_screen.dart';
@@ -28,7 +27,6 @@ class HodNotificationsSheet extends StatefulWidget {
 }
 
 class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
-  final ApiClient _apiClient = ApiClient();
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _notifications = [];
@@ -53,7 +51,12 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
 
     try {
       final items = await hodService.fetchNotifications(unreadOnly: false);
-      await notifService.refreshUnreadCount(_apiClient);
+      try {
+        notifService.applyAuthoritativeCounts(
+          unreadCount: hodService.unreadNotifications,
+          totalCount: hodService.totalNotifications,
+        );
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _notifications = items;
@@ -84,7 +87,11 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
 
     await hodService.markNotificationRead(notifId);
     try {
-      await notifService.markAsRead(_apiClient, notifId);
+      notifService.applyAuthoritativeCounts(
+        unreadCount: hodService.unreadNotifications,
+        totalCount: hodService.totalNotifications,
+        broadcastEvent: 'read',
+      );
     } catch (_) {}
   }
 
@@ -104,7 +111,11 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
 
     await hodService.markAllNotificationsRead();
     try {
-      await notifService.markAllAsRead(_apiClient);
+      notifService.applyAuthoritativeCounts(
+        unreadCount: hodService.unreadNotifications,
+        totalCount: hodService.totalNotifications,
+        broadcastEvent: 'read_all',
+      );
     } catch (_) {}
 
     if (mounted) {
@@ -257,7 +268,11 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
 
     if (success) {
       try {
-        await notifService.refreshUnreadCount(_apiClient);
+        notifService.applyAuthoritativeCounts(
+          unreadCount: hodService.unreadNotifications,
+          totalCount: hodService.totalNotifications,
+          broadcastEvent: 'delete',
+        );
       } catch (_) {}
       if (mounted) {
         NotificationToast.showSuccess(context, 'Notification deleted');
@@ -334,11 +349,25 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
 
     final localUnreadCount =
         _notifications.where((n) => n['is_read'] == false).length;
-    final unreadCount = _isLoading
-        ? (hodService.unreadNotifications > 0
+    final int? authUnread = NotificationService.readAuthoritativeUnread(notifService);
+    final int unreadCount = _isLoading
+        ? (authUnread ??
+            (hodService.unreadNotifications > 0
+                ? hodService.unreadNotifications
+                : notifService.unreadCount))
+        : (hodService.unreadNotifications > 0 || _notifications.isEmpty
             ? hodService.unreadNotifications
-            : notifService.unreadCount)
-        : localUnreadCount;
+            : localUnreadCount);
+    final int? hodTotal = HodService.readTotalNotifications(hodService);
+    final int? notifTotal = NotificationService.readAuthoritativeTotal(notifService);
+    final int resolvedTotal = (hodTotal != null && hodTotal >= _notifications.length)
+        ? hodTotal
+        : ((notifTotal != null && notifTotal >= _notifications.length)
+            ? notifTotal
+            : _notifications.length);
+    final String allTabLabel = _isLoading && _notifications.isEmpty && resolvedTotal == 0 && unreadCount > 0
+        ? 'All'
+        : 'All ($resolvedTotal)';
 
     final displayedList = _unreadOnly
         ? _notifications.where((n) => n['is_read'] == false).toList()
@@ -471,7 +500,7 @@ class _HodNotificationsSheetState extends State<HodNotificationsSheet> {
                   children: [
                     FilterChip(
                       selected: !_unreadOnly,
-                      label: Text('All (${_notifications.length})', style: const TextStyle(fontSize: 12)),
+                      label: Text(allTabLabel, style: const TextStyle(fontSize: 12)),
                       onSelected: (val) {
                         if (_unreadOnly) {
                           setState(() => _unreadOnly = false);

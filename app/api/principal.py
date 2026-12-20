@@ -275,16 +275,8 @@ def get_principal_dashboard(
         .count()
     )
 
-    # Unread notifications
-    unread_notifications = (
-        db.query(NotificationLog)
-        .filter(
-            NotificationLog.user_id == current_user.id,
-            NotificationLog.is_read == False,
-            NotificationLog.is_deleted == False,
-        )
-        .count()
-    )
+    # Unread notifications (authoritative single counting service)
+    unread_notifications = NotificationService.get_unread_count(db, current_user.id)
 
     # Important alerts: classes with attendance below policy minimum threshold (batched — avoids N+1)
     policy_engine = AttendancePolicyEngine(db)
@@ -1943,18 +1935,19 @@ def close_principal_support_ticket(
 @router.get("/notifications")
 def get_principal_notifications(
     limit: int = 50,
+    skip: int = 0,
+    unread_only: bool = False,
     current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
-    notifs = (
-        db.query(NotificationLog)
-        .filter(
-            NotificationLog.user_id == current_user.id,
-            NotificationLog.is_deleted == False
-        )
-        .order_by(NotificationLog.created_at.desc())
-        .limit(limit)
-        .all()
+    safe_limit = max(1, min(limit, 100))
+    safe_skip = max(0, skip)
+    notifs = NotificationService.get_user_notification_history(
+        db=db,
+        user_id=current_user.id,
+        skip=safe_skip,
+        limit=safe_limit,
+        unread_only=unread_only,
     )
 
     return [{
@@ -1964,8 +1957,8 @@ def get_principal_notifications(
         "channel_id": n.channel_id,
         "data_payload": n.data_payload,
         "notification_type": n.notification_type,
-        "is_pinned": getattr(n, "is_pinned", False),
-        "is_read": n.is_read,
+        "is_pinned": bool(getattr(n, "is_pinned", False) or False),
+        "is_read": bool(n.is_read) if n.is_read is not None else False,
         "created_at": serialize_utc_iso(n.created_at),
     } for n in notifs]
 
@@ -1976,18 +1969,13 @@ def mark_principal_notification_read(
     current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
-    notif = db.query(NotificationLog).filter(
-        NotificationLog.id == notif_id,
-        NotificationLog.user_id == current_user.id
-    ).first()
-    if not notif:
+    success = NotificationService.mark_notification_as_read(db=db, log_id=notif_id, user_id=current_user.id)
+    if not success:
         raise HTTPException(status_code=404, detail="Notification not found.")
 
-    notif.is_read = True
-    notif.read_at = datetime.now(timezone.utc)
-    db.commit()
-
-    return {"message": "Notification marked as read."}
+    sync_bus.publish(entity="notifications", action="READ", entity_id=notif_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    return {"success": True, "id": notif_id, **counts, "message": "Notification marked as read."}
 
 
 @router.post("/notifications/read-all")
@@ -1995,16 +1983,10 @@ def mark_all_principal_notifications_read(
     current_user: User = Depends(require_principal_or_admin),
     db: Session = Depends(get_db)
 ):
-    db.query(NotificationLog).filter(
-        NotificationLog.user_id == current_user.id,
-        NotificationLog.is_read == False
-    ).update({
-        NotificationLog.is_read: True,
-        NotificationLog.read_at: datetime.now(timezone.utc)
-    }, synchronize_session=False)
-    db.commit()
-
-    return {"message": "All notifications marked as read."}
+    marked_count = NotificationService.mark_all_notifications_as_read(db=db, user_id=current_user.id)
+    sync_bus.publish(entity="notifications", action="READ_ALL", user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    return {"success": True, "count": marked_count, **counts, "message": "All notifications marked as read."}
 
 
 @router.delete("/notifications/{notif_id}")
@@ -2024,7 +2006,7 @@ def delete_principal_notification(
         .filter(
             NotificationLog.id == notif_id,
             NotificationLog.user_id == current_user.id,
-            NotificationLog.is_deleted == False,
+            NotificationService._active_filter(),
         )
         .first()
     )
@@ -2048,9 +2030,12 @@ def delete_principal_notification(
             detail="Failed to delete notification or notification is pinned",
         )
 
+    sync_bus.publish(entity="notifications", action="DELETE", entity_id=notif_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
     return {
         "success": True,
         "id": notif_id,
+        **counts,
         "message": "Notification deleted successfully",
     }
 

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:attendance_marker_mobile/core/network/api_client.dart';
 import 'package:attendance_marker_mobile/models/notification_model.dart';
 import 'package:attendance_marker_mobile/services/notification_service.dart';
 import 'package:attendance_marker_mobile/faculty/screens/faculty_notification_history_screen.dart';
@@ -19,22 +21,27 @@ class MockNotificationService extends ChangeNotifier
   Future<bool> requestNotificationPermissions({bool userInitiated = false}) async => true;
 
   int _unreadCount = 0;
+  int? _authoritativeTotalCount;
   List<NotificationItem> _notifications = [];
   bool _isLoading = false;
   String? _errorMessage;
 
   MockNotificationService({
     int unreadCount = 0,
+    int? authoritativeTotalCount,
     List<NotificationItem>? notifications,
     bool isLoading = false,
   }) {
     _unreadCount = unreadCount;
+    _authoritativeTotalCount = authoritativeTotalCount;
     _notifications = notifications ?? [];
     _isLoading = isLoading;
   }
 
   @override
   int get unreadCount => _unreadCount;
+  @override
+  int? get authoritativeTotalCount => _authoritativeTotalCount;
   @override
   List<NotificationItem> get notifications => _notifications;
   @override
@@ -277,5 +284,141 @@ void main() {
       // All chip still displays count of 2
       expect(find.text('2'), findsOneWidget);
     });
+
+    testWidgets(
+        'Truncated loaded list (20 items) preserves backend authoritative total (75) and unread (70)',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final items = List.generate(
+        20,
+        (i) => makeNotification(
+          id: 500 + i,
+          title: 'Item $i',
+          body: 'Body $i',
+          isRead: false,
+        ),
+      );
+      final service = MockNotificationService(
+        unreadCount: 70,
+        authoritativeTotalCount: 75,
+        notifications: items,
+      );
+
+      await tester.pumpWidget(createTestWidget(service));
+      await tester.pumpAndSettle();
+
+      // AppBar unread badge + Unread filter chip show 70 (not 20); All filter chip shows 75 (not 20)
+      expect(find.text('70'), findsNWidgets(2));
+      expect(find.text('75'), findsOneWidget);
+      expect(find.text('20'), findsNothing);
+    });
+
+    test(
+        'NotificationService discards out-of-order responses and keeps authoritative counts across partial fetch + markAsRead',
+        () async {
+      final service = NotificationService();
+      service.clearUserData();
+
+      final c1 = Completer<dynamic>();
+      final c2 = Completer<dynamic>();
+      int unreadCalls = 0;
+
+      final api = _FakeWp1ApiClient(
+        onGet: (path) async {
+          if (path.contains('unread-count')) {
+            unreadCalls++;
+            if (unreadCalls == 1) return c1.future;
+            if (unreadCalls == 2) return c2.future;
+            return {'unread_count': 70, 'total_count': 75, 'read_count': 5};
+          }
+          if (path.contains('history')) {
+            final nowIso = DateTime.now().toUtc().toIso8601String();
+            return List.generate(
+              20,
+              (i) => {
+                'id': 900 + i,
+                'user_id': 5,
+                'notification_type': 'ADMIN',
+                'channel_id': 'GO_ON_ADMIN',
+                'title': 'Notice $i',
+                'body': 'Body $i',
+                'status': 'SENT',
+                'is_read': false,
+                'is_pinned': false,
+                'is_deleted': false,
+                'created_at': nowIso,
+              },
+            );
+          }
+          return null;
+        },
+        onPost: (path) async {
+          if (path.contains('/read')) {
+            return {'unread_count': 69, 'total_count': 75, 'read_count': 6};
+          }
+          return {};
+        },
+      );
+
+      // Start two concurrent unread-count requests; finish newer (c2) first, then stale (c1)
+      final f1 = service.refreshUnreadCount(api);
+      final f2 = service.refreshUnreadCount(api);
+      c2.complete({'unread_count': 70, 'total_count': 75, 'read_count': 5});
+      await f2;
+      c1.complete({'unread_count': 12, 'total_count': 12, 'read_count': 0});
+      await f1;
+
+      expect(service.unreadCount, equals(70));
+      expect(service.authoritativeTotalCount, equals(75));
+
+      // Partial history fetch (limit: 20 returns 20 items) must NOT shrink 70->20 or 75->20
+      await service.fetchNotifications(api, limit: 20);
+      expect(service.notifications.length, equals(20));
+      expect(service.unreadCount, equals(70));
+      expect(service.authoritativeTotalCount, equals(75));
+
+      // markAsRead must update count using backend response (69, total 75), NOT 19
+      final ok = await service.markAsRead(api, 900);
+      expect(ok, isTrue);
+      expect(service.unreadCount, equals(69));
+      expect(service.authoritativeTotalCount, equals(75));
+
+      // Logout clears authoritative counts cleanly
+      service.clearUserData();
+      expect(service.unreadCount, equals(0));
+      expect(service.authoritativeUnreadCount, isNull);
+      expect(service.authoritativeTotalCount, isNull);
+    });
   });
+}
+
+class _FakeWp1ApiClient implements ApiClient {
+  final Future<dynamic> Function(String path) onGet;
+  final Future<dynamic> Function(String path) onPost;
+
+  _FakeWp1ApiClient({required this.onGet, required this.onPost});
+
+  @override
+  Future<dynamic> get(String path,
+      {Map<String, String>? queryParams,
+      bool includeAuth = true,
+      bool retryOnTimeout = true,
+      Duration timeout = const Duration(seconds: 15)}) {
+    return onGet(path);
+  }
+
+  @override
+  Future<dynamic> post(String path,
+      {dynamic body,
+      bool includeAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) {
+    return onPost(path);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

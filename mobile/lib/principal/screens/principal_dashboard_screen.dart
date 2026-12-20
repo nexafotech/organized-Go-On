@@ -343,13 +343,17 @@ class _PrincipalDashboardScreenState extends State<PrincipalDashboardScreen> wit
           // Notifications Action with unread badge (Module 8)
           Builder(
             builder: (context) {
+              int? authNotifUnread;
               int liveNotifUnread = 0;
               try {
-                liveNotifUnread = Provider.of<NotificationService>(context).unreadCount;
+                final ns = Provider.of<NotificationService>(context);
+                authNotifUnread = NotificationService.readAuthoritativeUnread(ns);
+                liveNotifUnread = ns.unreadCount;
               } catch (_) {}
-              final combinedUnread = liveNotifUnread > principalService.unreadNotifications
-                  ? liveNotifUnread
-                  : principalService.unreadNotifications;
+              final combinedUnread = authNotifUnread ??
+                  (principalService.unreadNotifications > 0
+                      ? principalService.unreadNotifications
+                      : liveNotifUnread);
               return IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: Badge(

@@ -132,6 +132,7 @@ class AuthService extends ChangeNotifier {
     }
     NotificationService()
         .registerTokenWithBackend(_apiClient, user: _currentUser);
+    NotificationService().initCrossTabSync(_apiClient, userId: _currentUser?.id);
     NotificationService().startInAppPolling(_apiClient);
   }
 
@@ -726,7 +727,7 @@ class AuthService extends ChangeNotifier {
     try {
       await AppPreferencesService().clearCachedUser();
     } catch (_) {}
-    NotificationService().clearUserData();
+    NotificationService().clearUserData(broadcastSync: true);
     _currentUser = null;
     _sessionExpired = false;
     _errorMessage = null;

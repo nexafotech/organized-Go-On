@@ -419,9 +419,10 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
       notifService = Provider.of<NotificationService>(context);
     } catch (_) {}
 
-    final notifUnread = notifService?.unreadCount ?? 0;
-    final hodUnread = hodService.unreadNotifications;
-    final unreadNotifs = notifUnread > hodUnread ? notifUnread : hodUnread;
+    final int? authNotifUnread = NotificationService.readAuthoritativeUnread(notifService);
+    final int notifUnread = notifService?.unreadCount ?? 0;
+    final int hodUnread = hodService.unreadNotifications;
+    final int unreadNotifs = authNotifUnread ?? (hodUnread > 0 ? hodUnread : notifUnread);
 
     final user = authService.currentUser;
 

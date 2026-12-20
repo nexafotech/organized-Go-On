@@ -261,10 +261,9 @@ def get_my_unread_count(
     db: Session = Depends(get_db),
 ):
     """
-    Returns the total unread notification count for the current authenticated user.
+    Returns authoritative total, unread, and read counts for the current authenticated user.
     """
-    count = NotificationService.get_unread_count(db=db, user_id=current_user.id)
-    return {"unread_count": count}
+    return NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
 
 
 @router.post("/{log_id}/read", response_model=NotificationActionResponse)
@@ -283,9 +282,11 @@ def mark_notification_read(
             detail="Notification not found or access denied",
         )
     sync_bus.publish(entity="notifications", action="READ", entity_id=log_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
+        **counts,
         "message": "Notification marked as read",
     }
 
@@ -300,9 +301,11 @@ def mark_all_notifications_read(
     """
     count = NotificationService.mark_all_notifications_as_read(db=db, user_id=current_user.id)
     sync_bus.publish(entity="notifications", action="READ_ALL", user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
     return {
         "success": True,
         "count": count,
+        **counts,
         "message": f"{count} notifications marked as read",
     }
 
@@ -320,6 +323,8 @@ def delete_all_unpinned_notifications(
     """
     res = NotificationService.delete_all_unpinned_notifications(db=db, user_id=current_user.id)
     sync_bus.publish(entity="notifications", action="DELETE_UNPINNED", user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    res.update(counts)
     return res
 
 
@@ -335,6 +340,8 @@ def delete_all_read_notifications(
     """
     res = NotificationService.delete_all_read_notifications(db=db, user_id=current_user.id)
     sync_bus.publish(entity="notifications", action="DELETE_READ", user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
+    res.update(counts)
     return res
 
 
@@ -353,7 +360,7 @@ def delete_notification(
     log = db.query(NotificationLog).filter(
         NotificationLog.id == log_id,
         NotificationLog.user_id == current_user.id,
-        NotificationLog.is_deleted == False,
+        NotificationService._active_filter(),
     ).first()
     if not log:
         raise HTTPException(
@@ -373,9 +380,11 @@ def delete_notification(
             detail="Failed to delete notification or notification is pinned",
         )
     sync_bus.publish(entity="notifications", action="DELETE", entity_id=log_id, user_id=current_user.id)
+    counts = NotificationService.get_user_notification_counts(db=db, user_id=current_user.id)
     return {
         "success": True,
         "id": log_id,
+        **counts,
         "message": "Notification deleted successfully",
     }
 

@@ -40,3 +40,7 @@ Future<Map<String, dynamic>> showSystemNotificationNative({
 
 void registerNavigationHandlerNative(void Function(Map<String, dynamic> data) callback) {}
 
+void registerSyncHandlerNative(void Function(Map<String, dynamic> data) callback) {}
+
+void broadcastSyncNative(String eventType, [int? userId]) {}
+

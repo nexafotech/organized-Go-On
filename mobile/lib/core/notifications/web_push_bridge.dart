@@ -71,4 +71,16 @@ class WebPushBridge {
       bridge.registerNavigationHandlerNative(callback);
     }
   }
+
+  static void registerSyncHandler(void Function(Map<String, dynamic> data) callback) {
+    if (kIsWeb) {
+      bridge.registerSyncHandlerNative(callback);
+    }
+  }
+
+  static void broadcastNotificationSync(String eventType, [int? userId]) {
+    if (kIsWeb) {
+      bridge.broadcastSyncNative(eventType, userId);
+    }
+  }
 }

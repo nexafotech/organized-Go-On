@@ -160,6 +160,11 @@ class NotificationLogOut(BaseModel):
     deleted_at: Optional[datetime] = None
     created_at: datetime
 
+    @field_validator("is_read", "is_pinned", "is_deleted", mode="before")
+    @classmethod
+    def _coerce_null_bool(cls, v):
+        return bool(v) if v is not None else False
+
     @field_serializer("created_at", "read_at", "pinned_at", "deleted_at", when_used="always")
     def _serialize_notif_log_dates(self, v: Optional[datetime]) -> Optional[str]:
         return serialize_utc_iso(v)
@@ -170,12 +175,17 @@ class NotificationLogOut(BaseModel):
 
 class UnreadCountOut(BaseModel):
     unread_count: int
+    total_count: int = 0
+    read_count: int = 0
 
 
 class NotificationActionResponse(BaseModel):
     success: bool
     id: Optional[int] = None
     count: Optional[int] = None
+    unread_count: Optional[int] = None
+    total_count: Optional[int] = None
+    read_count: Optional[int] = None
     message: str
 
 
@@ -183,6 +193,9 @@ class BulkDeleteUnpinnedResponse(BaseModel):
     success: bool
     deleted_count: int
     pinned_preserved_count: int
+    unread_count: Optional[int] = None
+    total_count: Optional[int] = None
+    read_count: Optional[int] = None
     message: str
 
 

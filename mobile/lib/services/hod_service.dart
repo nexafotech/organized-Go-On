@@ -34,6 +34,8 @@ class HodService extends ChangeNotifier {
   List<FacultySubstitutionModel> _substitutions = [];
   List<SupportTicketModel> _tickets = [];
   int _unreadNotifications = 0;
+  int? _totalNotifications;
+  int _notifRequestSeq = 0;
 
   HodService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
 
@@ -76,6 +78,16 @@ class HodService extends ChangeNotifier {
   List<FacultySubstitutionModel> get substitutions => _substitutions;
   List<SupportTicketModel> get tickets => _tickets;
   int get unreadNotifications => _unreadNotifications;
+  int? get totalNotifications => _totalNotifications;
+
+  static int? readTotalNotifications(HodService? service) {
+    if (service == null) return null;
+    try {
+      return service.totalNotifications;
+    } catch (_) {
+      return null;
+    }
+  }
   HodMyTeachingData? get myTeaching => _dashboardData?.myTeaching;
 
   void clearError() {
@@ -701,12 +713,17 @@ class HodService extends ChangeNotifier {
 
   // 8. Notifications
   Future<List<Map<String, dynamic>>> fetchNotifications({bool unreadOnly = false}) async {
+    final int reqSeq = ++_notifRequestSeq;
     try {
       final queryParams = {if (unreadOnly) 'unread_only': 'true'};
       final uri = Uri.parse('/api/v1/hod/notifications').replace(queryParameters: queryParams);
       final res = await _apiClient.get(uri.toString());
+      if (reqSeq != _notifRequestSeq) return [];
       if (res != null) {
-        _unreadNotifications = (res['unread_count'] as int?) ?? 0;
+        _unreadNotifications = (res['unread_count'] as num?)?.toInt() ?? 0;
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
         notifyListeners();
         return (res['items'] as List<dynamic>).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
@@ -718,25 +735,49 @@ class HodService extends ChangeNotifier {
 
   Future<void> markNotificationRead(int notifId) async {
     try {
-      await _apiClient.post('/api/v1/hod/notifications/$notifId/read');
-      if (_unreadNotifications > 0) _unreadNotifications--;
+      final res = await _apiClient.post('/api/v1/hod/notifications/$notifId/read');
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+      } else if (_unreadNotifications > 0) {
+        _unreadNotifications--;
+      }
       notifyListeners();
     } catch (_) {}
   }
 
   Future<void> markAllNotificationsRead() async {
     try {
-      await _apiClient.post('/api/v1/hod/notifications/read-all');
-      _unreadNotifications = 0;
+      final res = await _apiClient.post('/api/v1/hod/notifications/read-all');
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+      } else {
+        _unreadNotifications = 0;
+      }
       notifyListeners();
     } catch (_) {}
   }
 
   Future<bool> deleteNotification(int notifId, {bool wasUnread = false}) async {
     try {
-      await _apiClient.delete('/api/v1/hod/notifications/$notifId');
-      if (wasUnread && _unreadNotifications > 0) {
-        _unreadNotifications--;
+      final res = await _apiClient.delete('/api/v1/hod/notifications/$notifId');
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+      } else {
+        if (wasUnread && _unreadNotifications > 0) {
+          _unreadNotifications--;
+        }
+        if (_totalNotifications != null && _totalNotifications! > 0) {
+          _totalNotifications = _totalNotifications! - 1;
+        }
       }
       notifyListeners();
       return true;

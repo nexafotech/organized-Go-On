@@ -814,7 +814,7 @@ async function checkAdminAuth() {
     // Always verify session via server-issued HttpOnly cookie (credentials: 'include') or in-memory token
     try {
 
-        const user = await apiFetch('/api/v1/auth/me');
+        const user = await apiFetch('/api/v1/auth/me', { silentAuthCheck: true });
 
         if (user && user.role === 'ADMIN') {
 
@@ -975,7 +975,9 @@ async function apiFetch(url, options = {}) {
 
         }
 
-        console.error("API Fetch Error:", err);
+        if (!options || !options.silentAuthCheck) {
+            console.error("API Fetch Error:", err);
+        }
 
         throw err;
 
@@ -1255,6 +1257,10 @@ function initLogout() {
         } catch (e) {}
 
         document.cookie = "am_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+        window.currentAdminUser = null;
+        if (typeof resetAdminNotificationState === 'function') {
+            resetAdminNotificationState(true);
+        }
 
         showToast("Logged out successfully", "success");
 
@@ -12672,18 +12678,173 @@ function showNotificationPayloadModal(encodedPayload) {
 
 let adminInboxNotifications = [];
 let currentAdminInboxFilter = 'all';
+let adminNotificationCounts = { total_count: 0, unread_count: 0, read_count: 0 };
+let adminInboxRequestSeq = 0;
+let adminBadgeRequestSeq = 0;
+const GOON_NOTIF_SYNC_CHANNEL = 'goon_notifications_sync';
+const GOON_NOTIF_SYNC_STORAGE_KEY = 'goon_notif_sync_event';
+let _goonNotifBroadcastChannel = null;
+
+function _ensureAdminNotifSyncChannel() {
+    if (typeof BroadcastChannel === 'undefined') return null;
+    if (!_goonNotifBroadcastChannel) {
+        try {
+            _goonNotifBroadcastChannel = new BroadcastChannel(GOON_NOTIF_SYNC_CHANNEL);
+            _goonNotifBroadcastChannel.onmessage = (event) => {
+                _handleAdminNotifCrossTabEvent(event && event.data);
+            };
+        } catch (e) {
+            _goonNotifBroadcastChannel = null;
+        }
+    }
+    return _goonNotifBroadcastChannel;
+}
+
+function broadcastAdminNotificationSync(eventType, detail = {}) {
+    const payload = {
+        type: String(eventType || 'sync'),
+        user_id: window.currentAdminUser ? window.currentAdminUser.id : null,
+        ts: Date.now(),
+        ...detail,
+    };
+    try {
+        const ch = _ensureAdminNotifSyncChannel();
+        if (ch) ch.postMessage(payload);
+    } catch (e) {}
+    try {
+        localStorage.setItem(GOON_NOTIF_SYNC_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+}
+
+function _handleAdminNotifCrossTabEvent(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (!window.currentAdminUser) return;
+    if (payload.user_id && String(payload.user_id) !== String(window.currentAdminUser.id)) {
+        return;
+    }
+    if (payload.type === 'logout') {
+        resetAdminNotificationState(false);
+        return;
+    }
+    loadSupportTicketBadge();
+    const activeTab = document.querySelector('.tab-content.active');
+    if (activeTab && activeTab.id === 'tab-notifications') {
+        loadAdminNotificationCenter();
+    }
+}
+
+if (typeof window !== 'undefined') {
+    _ensureAdminNotifSyncChannel();
+    window.addEventListener('storage', (e) => {
+        if (e.key === GOON_NOTIF_SYNC_STORAGE_KEY && e.newValue) {
+            try {
+                _handleAdminNotifCrossTabEvent(JSON.parse(e.newValue));
+            } catch (err) {}
+        }
+    });
+}
+
+function applyAdminNotificationCounts(counts) {
+    if (!counts || typeof counts !== 'object') return;
+    const unread = Math.max(0, Number(counts.unread_count ?? 0) || 0);
+    const total = Math.max(unread, Number(counts.total_count ?? adminNotificationCounts.total_count ?? 0) || 0);
+    const read = Math.max(0, Number(counts.read_count ?? Math.max(0, total - unread)) || 0);
+    adminNotificationCounts = { total_count: total, unread_count: unread, read_count: read };
+
+    // Notification Center header & filter badges (authoritative SQL totals, never capped by history limit)
+    const totalBadge = document.getElementById('adminInboxCountBadge');
+    if (totalBadge) totalBadge.innerText = `${total} Messages`;
+
+    const unreadBadge = document.getElementById('adminInboxUnreadBadge');
+    if (unreadBadge) {
+        unreadBadge.innerText = `${unread} Unread`;
+        unreadBadge.style.display = unread > 0 ? 'inline-block' : 'none';
+    }
+
+    const elAll = document.getElementById('filterCountAll');
+    if (elAll) elAll.innerText = total;
+    const elUnread = document.getElementById('filterCountUnread');
+    if (elUnread) elUnread.innerText = unread;
+
+    // Sidebar Notifications badge & Header bell badge strictly track unread notifications (separate from Support Tickets)
+    const notifBadge = document.getElementById('unreadNotificationsBadge');
+    if (notifBadge) {
+        if (unread > 0) {
+            notifBadge.style.display = 'inline-block';
+            notifBadge.innerText = unread;
+        } else {
+            notifBadge.style.display = 'none';
+            notifBadge.innerText = '0';
+        }
+    }
+
+    const headerBadge = document.getElementById('headerNotifBadge');
+    if (headerBadge) {
+        if (unread > 0) {
+            headerBadge.style.display = 'flex';
+            headerBadge.innerText = unread;
+        } else {
+            headerBadge.style.display = 'none';
+            headerBadge.innerText = '0';
+        }
+    }
+
+    const dropBadge = document.getElementById('headerNotifCountBadge');
+    if (dropBadge) {
+        dropBadge.innerText = `${unread} New`;
+    }
+}
+
+function resetAdminNotificationState(shouldBroadcast = false) {
+    adminInboxRequestSeq++;
+    adminBadgeRequestSeq++;
+    adminInboxNotifications = [];
+    applyAdminNotificationCounts({ total_count: 0, unread_count: 0, read_count: 0 });
+    const ticketBadge = document.getElementById('unreadTicketsBadge');
+    if (ticketBadge) {
+        ticketBadge.style.display = 'none';
+        ticketBadge.innerText = '0';
+    }
+    const headerList = document.getElementById('headerNotifList');
+    if (headerList) {
+        headerList.innerHTML = '<div class="text-center text-muted py-3 small">No unread notifications</div>';
+    }
+    if (shouldBroadcast) {
+        broadcastAdminNotificationSync('logout');
+    }
+}
 
 async function loadAdminNotificationCenter() {
     const listEl = document.getElementById('adminInboxList');
     if (!listEl) return;
+    const seq = ++adminInboxRequestSeq;
 
     try {
-        const notifs = await apiFetch('/api/v1/notifications/history?limit=100');
-        adminInboxNotifications = Array.isArray(notifs) ? notifs : [];
+        const [countsRes, notifsRes] = await Promise.all([
+            apiFetch('/api/v1/notifications/unread-count'),
+            apiFetch('/api/v1/notifications/history?limit=100')
+        ]);
+        if (seq !== adminInboxRequestSeq) return;
 
-        // Update counts
-        const totalCount = adminInboxNotifications.length;
-        const unreadCount = adminInboxNotifications.filter(n => !n.is_read).length;
+        adminInboxNotifications = Array.isArray(notifsRes) ? notifsRes : [];
+
+        // Authoritative counts from SQL aggregate (falls back to list only if unavailable)
+        const totalCount = (countsRes && typeof countsRes.total_count === 'number')
+            ? countsRes.total_count
+            : adminInboxNotifications.length;
+        const unreadCount = (countsRes && typeof countsRes.unread_count === 'number')
+            ? countsRes.unread_count
+            : adminInboxNotifications.filter(n => !n.is_read).length;
+        const readCount = (countsRes && typeof countsRes.read_count === 'number')
+            ? countsRes.read_count
+            : Math.max(0, totalCount - unreadCount);
+
+        applyAdminNotificationCounts({
+            total_count: totalCount,
+            unread_count: unreadCount,
+            read_count: readCount,
+        });
+
         const pinnedCount = adminInboxNotifications.filter(n => n.is_pinned).length;
         const supportCount = adminInboxNotifications.filter(n => {
             const t = (n.title || '').toLowerCase();
@@ -12698,27 +12859,12 @@ async function loadAdminNotificationCenter() {
             return !t.includes('support') && !t.includes('ticket') && !b.includes('ticket') && !ch.includes('support');
         }).length;
 
-        // Update Header Badges
-        const totalBadge = document.getElementById('adminInboxCountBadge');
-        if (totalBadge) totalBadge.innerText = `${totalCount} Messages`;
-
-        const unreadBadge = document.getElementById('adminInboxUnreadBadge');
-        if (unreadBadge) {
-            unreadBadge.innerText = `${unreadCount} Unread`;
-            unreadBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
-        }
-
         const pinnedBadge = document.getElementById('adminInboxPinnedBadge');
         if (pinnedBadge) {
             pinnedBadge.innerHTML = `<i class="fa-solid fa-thumbtack mr-1"></i>${pinnedCount} Pinned`;
             pinnedBadge.style.display = pinnedCount > 0 ? 'inline-block' : 'none';
         }
 
-        // Update Filter Pills counts
-        const elAll = document.getElementById('filterCountAll');
-        if (elAll) elAll.innerText = totalCount;
-        const elUnread = document.getElementById('filterCountUnread');
-        if (elUnread) elUnread.innerText = unreadCount;
         const elPinned = document.getElementById('filterCountPinned');
         if (elPinned) elPinned.innerText = pinnedCount;
         const elSupport = document.getElementById('filterCountSupport');
@@ -12728,6 +12874,7 @@ async function loadAdminNotificationCenter() {
 
         renderAdminInbox();
     } catch (err) {
+        if (seq !== adminInboxRequestSeq) return;
         console.error('[AdminNotificationCenter] Error loading notifications:', err);
         listEl.innerHTML = `<div class="text-center py-4 text-danger"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Failed to load notifications: ${escapeHtml(err.message || 'Error')} <button class="btn btn-sm btn-outline-secondary ml-2" onclick="loadAdminNotificationCenter()"><i class="fa-solid fa-rotate-right"></i> Retry</button></div>`;
     }
@@ -12892,6 +13039,7 @@ async function pinAdminNotification(id) {
             item.pinned_at = new Date().toISOString();
         }
         await loadAdminNotificationCenter();
+        broadcastAdminNotificationSync('pin', { id });
     } catch (err) {
         console.error('Failed to pin notification:', err);
         showToast(err.message || 'Failed to pin notification', 'danger');
@@ -12909,6 +13057,7 @@ async function unpinAdminNotification(id) {
             item.pinned_at = null;
         }
         await loadAdminNotificationCenter();
+        broadcastAdminNotificationSync('unpin', { id });
     } catch (err) {
         console.error('Failed to unpin notification:', err);
         showToast(err.message || 'Failed to unpin notification', 'danger');
@@ -12918,11 +13067,15 @@ window.unpinAdminNotification = unpinAdminNotification;
 
 async function markAdminNotificationRead(id) {
     try {
-        await apiFetch(`/api/v1/notifications/${id}/read`, { method: 'POST' });
+        const res = await apiFetch(`/api/v1/notifications/${id}/read`, { method: 'POST' });
         const item = adminInboxNotifications.find(n => n.id === id);
         if (item) item.is_read = true;
+        if (res && typeof res.unread_count === 'number') {
+            applyAdminNotificationCounts(res);
+        }
         renderAdminInbox();
         loadSupportTicketBadge();
+        broadcastAdminNotificationSync('read', { id });
         showToast('Notification marked as read', 'info');
     } catch (err) {
         console.error('Failed to mark notification as read:', err);
@@ -12932,16 +13085,22 @@ async function markAdminNotificationRead(id) {
 window.markAdminNotificationRead = markAdminNotificationRead;
 
 async function markAllAdminInboxRead() {
-    const unreadCount = adminInboxNotifications.filter(n => !n.is_read).length;
+    const unreadCount = typeof adminNotificationCounts.unread_count === 'number'
+        ? adminNotificationCounts.unread_count
+        : adminInboxNotifications.filter(n => !n.is_read).length;
     if (unreadCount === 0) {
         showToast('All notifications are already marked as read', 'info');
         return;
     }
     try {
         const res = await apiFetch('/api/v1/notifications/read-all', { method: 'POST' });
+        if (res && typeof res.unread_count === 'number') {
+            applyAdminNotificationCounts(res);
+        }
         showToast(res.message || 'All unpinned notifications marked as read', 'success');
         await loadAdminNotificationCenter();
         loadSupportTicketBadge();
+        broadcastAdminNotificationSync('read_all');
     } catch (err) {
         console.error('Failed to mark all as read:', err);
         showToast(err.message || 'Failed to mark all as read', 'danger');
@@ -12961,8 +13120,12 @@ async function deleteAdminNotification(id, isPinned) {
         const res = await apiFetch(`/api/v1/notifications/${id}`, { method: 'DELETE' });
         showToast(res.message || 'Notification deleted', 'success');
         adminInboxNotifications = adminInboxNotifications.filter(n => n.id !== id);
-        renderAdminInbox();
+        if (res && typeof res.unread_count === 'number') {
+            applyAdminNotificationCounts(res);
+        }
+        await loadAdminNotificationCenter();
         loadSupportTicketBadge();
+        broadcastAdminNotificationSync('delete', { id });
     } catch (err) {
         console.error('Failed to delete notification:', err);
         showToast(err.message || 'Failed to delete notification', 'danger');
@@ -12973,8 +13136,9 @@ window.deleteAdminNotification = deleteAdminNotification;
 async function confirmDeleteReadAdminInbox() {
     const readUnpinned = adminInboxNotifications.filter(n => n.is_read && !n.is_pinned);
     const readPinned = adminInboxNotifications.filter(n => n.is_read && n.is_pinned);
+    const serverReadCount = Number(adminNotificationCounts.read_count ?? 0);
 
-    if (readUnpinned.length === 0) {
+    if (readUnpinned.length === 0 && serverReadCount === 0) {
         if (readPinned.length > 0) {
             showToast('Only pinned notifications are read, and they are protected from deletion.', 'info');
         } else {
@@ -12983,16 +13147,21 @@ async function confirmDeleteReadAdminInbox() {
         return;
     }
 
-    const confirmMsg = `Are you sure you want to permanently delete ${readUnpinned.length} read notification(s)?${readPinned.length > 0 ? ` (${readPinned.length} pinned item(s) will be strictly preserved.)` : ''}`;
+    const targetCount = readUnpinned.length > 0 ? readUnpinned.length : serverReadCount;
+    const confirmMsg = `Are you sure you want to permanently delete ${targetCount} read notification(s)?${readPinned.length > 0 ? ` (${readPinned.length} pinned item(s) will be strictly preserved.)` : ''}`;
     if (!confirm(confirmMsg)) {
         return;
     }
 
     try {
         const res = await apiFetch('/api/v1/notifications/read', { method: 'DELETE' });
-        showToast(res.message || `Deleted ${readUnpinned.length} read notifications`, 'success');
+        if (res && typeof res.unread_count === 'number') {
+            applyAdminNotificationCounts(res);
+        }
+        showToast(res.message || `Deleted ${res.deleted_count ?? targetCount} read notifications`, 'success');
         await loadAdminNotificationCenter();
         loadSupportTicketBadge();
+        broadcastAdminNotificationSync('delete_read');
     } catch (err) {
         console.error('Failed to delete read notifications:', err);
         showToast(err.message || 'Failed to delete read notifications', 'danger');
@@ -17413,14 +17582,21 @@ function reloadOpenTicketModalIfMatches(ticketId) {
 }
 
 async function loadSupportTicketBadge() {
+    if (!window.currentAdminUser) return;
+    const seq = ++adminBadgeRequestSeq;
     try {
-        const [ticketsRes, notifsRes] = await Promise.allSettled([
+        const [ticketsRes, countsRes, notifsRes] = await Promise.allSettled([
             apiFetch('/api/v1/admin/support-tickets'),
-            apiFetch('/api/v1/notifications/history?limit=30')
+            apiFetch('/api/v1/notifications/unread-count'),
+            apiFetch('/api/v1/notifications/history?limit=15')
         ]);
+        if (seq !== adminBadgeRequestSeq) return;
         
         const ticketsData = ticketsRes.status === 'fulfilled' ? ticketsRes.value : null;
         const tickets = (ticketsData && ticketsData.tickets) ? ticketsData.tickets : (ticketsData || []);
+        const countsData = (countsRes.status === 'fulfilled' && countsRes.value && typeof countsRes.value === 'object')
+            ? countsRes.value
+            : null;
         const notifs = (notifsRes.status === 'fulfilled' && Array.isArray(notifsRes.value)) ? notifsRes.value : [];
         
         let ticketUnread = 0;
@@ -17428,10 +17604,7 @@ async function loadSupportTicketBadge() {
             ticketUnread += (t.unread_messages || t.unread_hod_messages || 0);
         });
 
-        const unreadNotifs = notifs.filter(n => !n.is_read);
-        const combinedUnread = ticketUnread + unreadNotifs.length;
-
-        // 1. Sidebar support inbox badge
+        // 1. Sidebar support inbox badge (strictly support tickets)
         const badge = document.getElementById('unreadTicketsBadge');
         if (badge) {
             if (ticketUnread > 0) {
@@ -17439,35 +17612,13 @@ async function loadSupportTicketBadge() {
                 badge.innerText = ticketUnread;
             } else {
                 badge.style.display = 'none';
+                badge.innerText = '0';
             }
         }
 
-        // 2. Sidebar notification center badge
-        const notifBadge = document.getElementById('unreadNotificationsBadge');
-        if (notifBadge) {
-            if (combinedUnread > 0) {
-                notifBadge.style.display = 'inline-block';
-                notifBadge.innerText = combinedUnread;
-            } else {
-                notifBadge.style.display = 'none';
-            }
-        }
-
-        // 3. Header bell badge
-        const headerBadge = document.getElementById('headerNotifBadge');
-        if (headerBadge) {
-            if (combinedUnread > 0) {
-                headerBadge.style.display = 'flex';
-                headerBadge.innerText = combinedUnread;
-            } else {
-                headerBadge.style.display = 'none';
-            }
-        }
-
-        // 4. Header dropdown counter
-        const dropBadge = document.getElementById('headerNotifCountBadge');
-        if (dropBadge) {
-            dropBadge.innerText = `${combinedUnread} New`;
+        // 2-4. Notification badges strictly reflect authoritative SQL unread_count (never combined with ticketUnread and never capped by history?limit=...)
+        if (countsData && typeof countsData.unread_count === 'number') {
+            applyAdminNotificationCounts(countsData);
         }
 
         renderHeaderNotificationList(tickets, notifs);

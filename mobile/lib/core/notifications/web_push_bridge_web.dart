@@ -20,6 +20,12 @@ external JSPromise<JSAny> _showSystemNotificationJS(JSAny options);
 @JS('GoOnWebPush.registerNavigationHandler')
 external void _registerNavigationHandlerJS(JSFunction handler);
 
+@JS('GoOnWebPush.registerSyncHandler')
+external void _registerSyncHandlerJS(JSFunction handler);
+
+@JS('GoOnWebPush.broadcastSync')
+external void _broadcastSyncJS(JSString eventType, [JSNumber? userId]);
+
 @JS('JSON.parse')
 external JSAny _parseJS(JSString text);
 
@@ -105,5 +111,24 @@ void registerNavigationHandlerNative(void Function(Map<String, dynamic> data) ca
   } catch (e) {
     // ignore JS interop error
   }
+}
+
+void registerSyncHandlerNative(void Function(Map<String, dynamic> data) callback) {
+  try {
+    final jsFunc = ((JSString jsonStr) {
+      try {
+        final dartStr = jsonStr.toDart;
+        final map = Map<String, dynamic>.from(jsonDecode(dartStr));
+        callback(map);
+      } catch (_) {}
+    }).toJS;
+    _registerSyncHandlerJS(jsFunc);
+  } catch (_) {}
+}
+
+void broadcastSyncNative(String eventType, [int? userId]) {
+  try {
+    _broadcastSyncJS(eventType.toJS, userId?.toJS);
+  } catch (_) {}
 }
 

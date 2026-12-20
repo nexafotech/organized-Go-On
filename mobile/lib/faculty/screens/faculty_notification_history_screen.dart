@@ -1030,8 +1030,15 @@ class _FacultyNotificationHistoryScreenState
 
     final activeNotifications =
         notifService.notifications.where((n) => !n.isDeleted).toList();
-    final int allCount = activeNotifications.length;
-    final int unreadCount = activeNotifications.where((n) => !n.isRead).length;
+    final int localUnread =
+        activeNotifications.where((n) => !n.isRead).length;
+    final int unreadCount = (notifService.unreadCount > 0 || activeNotifications.isEmpty)
+        ? notifService.unreadCount
+        : localUnread;
+    final int? authTotal = NotificationService.readAuthoritativeTotal(notifService);
+    final int allCount = (authTotal != null && authTotal >= activeNotifications.length)
+        ? authTotal
+        : activeNotifications.length;
 
     final displayedNotifications = _selectedFilterIndex == 1
         ? activeNotifications.where((n) => !n.isRead).toList()

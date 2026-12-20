@@ -31,9 +31,10 @@
     return origin;
   }
 
-  function saveAuthMetaToIdb(token, backendUrl) {
+  function saveAuthMetaToIdb(_token, backendUrl) {
+    // SEC-007: Do not store raw JWT tokens in IndexedDB; purge any legacy auth entry and store non-secret backend URL only.
     try {
-      if (!('indexedDB' in window) || !token) return;
+      if (!('indexedDB' in window)) return;
       var req = indexedDB.open('goon_webpush_meta', 1);
       req.onupgradeneeded = function(e) {
         var db = e.target.result;
@@ -43,7 +44,7 @@
         try {
           var db = e.target.result;
           var tx = db.transaction('meta', 'readwrite');
-          tx.objectStore('meta').put({ token: token, backendUrl: backendUrl }, 'auth');
+          tx.objectStore('meta').put({ backendUrl: backendUrl || '' }, 'auth');
         } catch (_) {}
       };
     } catch (_) {}
@@ -156,12 +157,62 @@
   }
 
   var _navHandler = null;
+  var _syncHandler = null;
+  var _syncChannel = null;
+  var _syncStorageKey = 'goon_notif_sync_event';
+
+  function _emitSyncToDart(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof _syncHandler === 'function') {
+      try {
+        _syncHandler(JSON.stringify(payload));
+      } catch (e) {
+        console.warn('[GoOnWebPush] Error executing _syncHandler:', e);
+      }
+    }
+  }
+
+  function _ensureSyncChannel() {
+    if (typeof BroadcastChannel === 'undefined') return null;
+    if (!_syncChannel) {
+      try {
+        _syncChannel = new BroadcastChannel('goon_notifications_sync');
+        _syncChannel.onmessage = function(event) {
+          _emitSyncToDart(event && event.data);
+        };
+      } catch (_) {
+        _syncChannel = null;
+      }
+    }
+    return _syncChannel;
+  }
 
   var GoOnWebPush = {
     getBackendUrl: getBackendBaseUrl,
 
     registerNavigationHandler: function(handler) {
       _navHandler = handler;
+    },
+
+    registerSyncHandler: function(handler) {
+      _syncHandler = handler;
+      _ensureSyncChannel();
+    },
+
+    broadcastSync: function(eventType, userId) {
+      var payload = {
+        type: (eventType || 'sync').toString(),
+        user_id: userId === undefined || userId === null ? null : userId,
+        ts: Date.now()
+      };
+      try {
+        var ch = _ensureSyncChannel();
+        if (ch) ch.postMessage(payload);
+      } catch (_) {}
+      try {
+        window.localStorage.setItem(_syncStorageKey, JSON.stringify(payload));
+      } catch (_) {}
+      return payload;
     },
 
     // --------------------------------------------------------------------------
@@ -301,6 +352,7 @@
 
       var backendRes = await fetch(backendBase + '/api/v1/notifications/web-push/subscribe', {
         method: 'POST',
+        credentials: 'include',
         headers: headers,
         body: JSON.stringify(subPayload)
       });
@@ -341,6 +393,7 @@
             var backendBase = getBackendBaseUrl();
             await fetch(backendBase + '/api/v1/notifications/web-push/unsubscribe', {
               method: 'POST',
+              credentials: 'include',
               headers: headers,
               body: JSON.stringify({ endpoint: endpoint })
             });
@@ -365,6 +418,7 @@
       var backendBase = getBackendBaseUrl();
       var res = await fetch(backendBase + '/api/v1/notifications/web-push/test', {
         method: 'POST',
+        credentials: 'include',
         headers: headers,
         body: JSON.stringify({
           title: 'Go-On — Web Notification Active',
@@ -485,6 +539,35 @@
   };
 
   window.GoOnWebPush = GoOnWebPush;
+  _ensureSyncChannel();
+  window.addEventListener('storage', function(e) {
+    if (e && e.key === _syncStorageKey && e.newValue) {
+      try {
+        _emitSyncToDart(JSON.parse(e.newValue));
+      } catch (_) {}
+    }
+  });
+  // Clean up any legacy token written by older versions to IDB on load.
+  try {
+    if ('indexedDB' in window) {
+      var idbCleanupReq = indexedDB.open('goon_webpush_meta', 1);
+      idbCleanupReq.onsuccess = function(e) {
+        try {
+          var db = e.target.result;
+          if (db.objectStoreNames.contains('meta')) {
+            var tx = db.transaction('meta', 'readwrite');
+            var store = tx.objectStore('meta');
+            var getReq = store.get('auth');
+            getReq.onsuccess = function() {
+              if (getReq.result && getReq.result.token) {
+                store.put({ backendUrl: getReq.result.backendUrl || '' }, 'auth');
+              }
+            };
+          }
+        } catch (_) {}
+      };
+    }
+  } catch (_) {}
 
   // Background registration listener for notification clicks
   if ('serviceWorker' in navigator) {

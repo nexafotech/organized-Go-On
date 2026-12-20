@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/network/api_client.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../services/notification_service.dart';
 import '../../services/principal_service.dart';
@@ -37,7 +36,6 @@ class PrincipalNotificationsSheet extends StatefulWidget {
 
 class _PrincipalNotificationsSheetState
     extends State<PrincipalNotificationsSheet> {
-  final ApiClient _apiClient = ApiClient();
   bool _isLoading = true;
   String? _error;
   bool _unreadOnly = false;
@@ -68,7 +66,10 @@ class _PrincipalNotificationsSheetState
     try {
       await principalService.fetchNotifications();
       try {
-        await notifService.refreshUnreadCount(_apiClient);
+        notifService.applyAuthoritativeCounts(
+          unreadCount: principalService.unreadNotifications,
+          totalCount: principalService.totalNotifications,
+        );
       } catch (_) {}
       if (mounted) {
         setState(() {
@@ -93,7 +94,11 @@ class _PrincipalNotificationsSheetState
 
     await principalService.markNotificationRead(notifId);
     try {
-      await notifService.markAsRead(_apiClient, notifId);
+      notifService.applyAuthoritativeCounts(
+        unreadCount: principalService.unreadNotifications,
+        totalCount: principalService.totalNotifications,
+        broadcastEvent: 'read',
+      );
     } catch (_) {}
   }
 
@@ -108,7 +113,11 @@ class _PrincipalNotificationsSheetState
 
     await principalService.markAllNotificationsRead();
     try {
-      await notifService.markAllAsRead(_apiClient);
+      notifService.applyAuthoritativeCounts(
+        unreadCount: principalService.unreadNotifications,
+        totalCount: principalService.totalNotifications,
+        broadcastEvent: 'read_all',
+      );
     } catch (_) {}
 
     if (mounted) {
@@ -257,7 +266,11 @@ class _PrincipalNotificationsSheetState
 
     if (success) {
       try {
-        await notifService.refreshUnreadCount(_apiClient);
+        notifService.applyAuthoritativeCounts(
+          unreadCount: principalService.unreadNotifications,
+          totalCount: principalService.totalNotifications,
+          broadcastEvent: 'delete',
+        );
       } catch (_) {}
       if (mounted) {
         NotificationToast.showSuccess(context, 'Notification deleted');
@@ -546,9 +559,29 @@ class _PrincipalNotificationsSheetState
     final colors = context.colors;
     final isDark = colors.isDark;
     final principalService = Provider.of<PrincipalService>(context);
+    final notifService = Provider.of<NotificationService>(context);
     final allNotifications = principalService.notifications;
-    final unreadCount =
+    final localUnread =
         allNotifications.where((n) => n['is_read'] == false).length;
+    final int? authUnread = NotificationService.readAuthoritativeUnread(notifService);
+    final int unreadCount = _isLoading
+        ? (authUnread ??
+            (principalService.unreadNotifications > 0
+                ? principalService.unreadNotifications
+                : notifService.unreadCount))
+        : (principalService.unreadNotifications > 0 || allNotifications.isEmpty
+            ? principalService.unreadNotifications
+            : localUnread);
+    final int? prinTotal = PrincipalService.readTotalNotifications(principalService);
+    final int? notifTotal = NotificationService.readAuthoritativeTotal(notifService);
+    final int allCount = (prinTotal != null && prinTotal >= allNotifications.length)
+        ? prinTotal
+        : ((notifTotal != null && notifTotal >= allNotifications.length)
+            ? notifTotal
+            : allNotifications.length);
+    final String allTabLabel = _isLoading && allNotifications.isEmpty && allCount == 0 && unreadCount > 0
+        ? 'All'
+        : 'All ($allCount)';
 
     final displayedList = _unreadOnly
         ? allNotifications.where((n) => n['is_read'] == false).toList()
@@ -706,7 +739,7 @@ class _PrincipalNotificationsSheetState
                   children: [
                     FilterChip(
                       selected: !_unreadOnly,
-                      label: Text('All (${allNotifications.length})',
+                      label: Text(allTabLabel,
                           style: const TextStyle(fontSize: 12)),
                       onSelected: (_) {
                         if (_unreadOnly) {

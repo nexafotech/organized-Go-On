@@ -21,6 +21,8 @@ class PrincipalService extends ChangeNotifier {
   PrincipalPreferenceModel? _preferences;
 
   int _unreadNotifications = 0;
+  int? _totalNotifications;
+  int _notifRequestSeq = 0;
   int _openTicketsCount = 0;
 
   PrincipalService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
@@ -37,6 +39,16 @@ class PrincipalService extends ChangeNotifier {
   PrincipalPreferenceModel? get preferences => _preferences;
 
   int get unreadNotifications => _unreadNotifications;
+  int? get totalNotifications => _totalNotifications;
+
+  static int? readTotalNotifications(PrincipalService? service) {
+    if (service == null) return null;
+    try {
+      return service.totalNotifications;
+    } catch (_) {
+      return null;
+    }
+  }
   int get openTicketsCount => _openTicketsCount;
 
   void clearError() {
@@ -528,13 +540,30 @@ class PrincipalService extends ChangeNotifier {
 
   // 8. Notifications
   Future<List<Map<String, dynamic>>> fetchNotifications() async {
+    final int reqSeq = ++_notifRequestSeq;
     try {
-      final res = await _apiClient.get('/api/v1/principal/notifications');
+      final results = await Future.wait<dynamic>([
+        _apiClient.get('/api/v1/principal/notifications'),
+        _apiClient.get('/api/v1/notifications/unread-count').catchError((_) => null),
+      ]);
+      if (reqSeq != _notifRequestSeq) return _notifications;
+      final res = results[0];
+      final countsRes = results[1];
       if (res != null) {
         _notifications = (res as List<dynamic>)
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
+      }
+      if (countsRes is Map && countsRes['unread_count'] is num) {
+        _unreadNotifications = (countsRes['unread_count'] as num).toInt();
+        if (countsRes['total_count'] is num) {
+          _totalNotifications = (countsRes['total_count'] as num).toInt();
+        }
+      } else {
         _unreadNotifications = _notifications.where((n) => n['is_read'] == false).length;
+        if (_notifications.length < 50) {
+          _totalNotifications = _notifications.length;
+        }
       }
       notifyListeners();
       return _notifications;
@@ -553,7 +582,14 @@ class PrincipalService extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      await _apiClient.post('/api/v1/principal/notifications/$notifId/read');
+      final res = await _apiClient.post('/api/v1/principal/notifications/$notifId/read');
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+        notifyListeners();
+      }
       return true;
     } catch (e) {
       if (wasUnread && idx != -1) {
@@ -574,7 +610,14 @@ class PrincipalService extends ChangeNotifier {
     _unreadNotifications = 0;
     notifyListeners();
     try {
-      await _apiClient.post('/api/v1/principal/notifications/read-all');
+      final res = await _apiClient.post('/api/v1/principal/notifications/read-all');
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+        notifyListeners();
+      }
       return true;
     } catch (e) {
       for (int i = 0; i < _notifications.length && i < prevReadStates.length; i++) {
@@ -588,10 +631,20 @@ class PrincipalService extends ChangeNotifier {
 
   Future<bool> deleteNotification(int notifId) async {
     try {
-      await _apiClient.delete('/api/v1/principal/notifications/$notifId');
+      final res = await _apiClient.delete('/api/v1/principal/notifications/$notifId');
       _notifications.removeWhere((n) => n['id'] == notifId);
-      _unreadNotifications =
-          _notifications.where((n) => n['is_read'] == false).length;
+      if (res is Map && res['unread_count'] is num) {
+        _unreadNotifications = (res['unread_count'] as num).toInt();
+        if (res['total_count'] is num) {
+          _totalNotifications = (res['total_count'] as num).toInt();
+        }
+      } else {
+        _unreadNotifications =
+            _notifications.where((n) => n['is_read'] == false).length;
+        if (_totalNotifications != null && _totalNotifications! > 0) {
+          _totalNotifications = _totalNotifications! - 1;
+        }
+      }
       notifyListeners();
       return true;
     } catch (e) {
