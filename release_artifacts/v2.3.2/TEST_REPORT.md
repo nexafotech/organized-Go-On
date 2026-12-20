@@ -1,8 +1,8 @@
 # GO-ON `v2.3.2` (`2.3.2+44`) Test Report
 
 - **Branch:** `release/v2.3.5-readiness`
-- **Tested Commit:** `d9e8cab` (`docs(ops): rehearse local SQLite-to-Postgres cutover and fix verify_prod_readiness.py`, carrying all `v2.3.2+44` readiness scripts and fixes)
-- **Date (UTC / Local IST):** `2026-12-20T17:38:15Z` / `2026-12-20 23:08:15 IST`
+- **Tested Commit:** `235a93b` (`test(security): verify pre-reset bearer token returns 401 after force_password_reset`, carrying all `v2.3.2+44` readiness scripts, preflight fixes, scale timing tolerance, and password-reset 401 test)
+- **Date (UTC / Local IST):** `2026-12-20T18:02:00Z` / `2026-12-20 23:32:00 IST`
 - **Failures across all suites:** **`0` failures**
 
 ---
@@ -11,11 +11,11 @@
 
 | Suite | Exact Command | Passed | Failed | Skipped | Deselected / XFail / XPass | Duration | Raw Log |
 |---|---|---:|---:|---:|---|---|---|
-| **Flutter Static Analysis** | `flutter analyze --no-pub` (in `mobile/`) | `0 issues` | `0` | `0` | `-` | `28.6s` | *(verified after `d9e8cab`; initial log `logs/flutter_analyze.log`)* |
-| **Flutter Unit & Widget Tests** | `flutter test --no-pub` (in `mobile/`) | `637` | `0` | `0` | `-` | `65s` | *(verified after `d9e8cab`; initial log `logs/flutter_test.log`)* |
-| **Backend Suite (SQLite)** | `GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional"` | `581` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests | `255.57s` | *(verified after `d9e8cab`; initial log `logs/pytest_sqlite.log`)* |
-| **Backend Suite (PostgreSQL 16.2)** | `GOON_PYTEST_RESET_PG=1 GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional"` (ephemeral `pgserver` 16.2 DB `goon_test`) | `581` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests | `268.28s` | *(verified after `d9e8cab`; initial log `logs/pytest_postgres.log`)* |
-| **Release & Ops Script Tests (`v2.3.4-final` base + `v2.3.5-readiness` additions)** | Initial `pytest_scripts.log` (`24` passed) plus `test_release_preflight.py` (`10` passed), `test_phone_update_script.py` (`2` passed), `test_force_password_reset.py` (`1` passed), and `test_face_engine_visibility.py` (`4` passed) | `38` *(all covered in full `pytest -m "not institutional"` above)* | `0` | `0` | `-` | `-` | [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) |
+| **Flutter Static Analysis** | `flutter analyze --no-pub` (in `mobile/`) | `0 issues` | `0` | `0` | `-` | `11.4s` | *(verified @ `235a93b`; initial log `logs/flutter_analyze.log`)* |
+| **Flutter Unit & Widget Tests** | `flutter test --no-pub` (in `mobile/`) | `637` | `0` | `0` | `-` | `68s` | *(verified @ `235a93b`; initial log `logs/flutter_test.log`)* |
+| **Backend Suite (SQLite)** | `GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional"` | `582` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests | `254.08s` | *(verified @ `235a93b`; initial log `logs/pytest_sqlite.log`)* |
+| **Backend Suite (PostgreSQL 16.2)** | `GOON_PYTEST_RESET_PG=1 GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional"` (ephemeral `pgserver` 16.2 DB `goon_test`) | `582` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests | `262.90s` | *(verified @ `235a93b`; initial log `logs/pytest_postgres.log`)* |
+| **Release & Ops Script Tests (`v2.3.4-final` base + `v2.3.5-readiness` additions)** | Initial `pytest_scripts.log` (`24` passed) plus `test_release_preflight.py` (`10` passed), `test_phone_update_script.py` (`2` passed), `test_force_password_reset.py` (`2` passed), and `test_face_engine_visibility.py` (`4` passed) | `39` *(all covered in full `pytest -m "not institutional"` above)* | `0` | `0` | `-` | `-` | [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) |
 
 **Script coverage included in `pytest_scripts.log` (`24 passed`):**
 - **SPKI Live Pin Check:** `tests/test_check_pins_live.py` (`3 passed`)
