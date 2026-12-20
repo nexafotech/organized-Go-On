@@ -4,91 +4,119 @@ GO-ON mobile (`mobile/`) enforces **SubjectPublicKeyInfo (SPKI) SHA-256 public-k
 
 - **Pinned scope:** Non-web release builds (`kReleaseMode && !kIsWeb && GOON_ENV == 'production'`) connecting to `goonapi.catalystappsail.in`.
 - **Unpinned scope:** Debug builds, profile builds, Flutter Web builds, and `--dart-define=GOON_ENV=development` builds never enforce SPKI pinning so local debugging and development proxies work uninterrupted.
-- **No fallback:** If a pin check fails during the TLS handshake (before any HTTP request data is transmitted), the connection is terminated immediately with `"Secure connection failed"` (`ApiException(0, 'Secure connection failed', reasonCode: 'CERT_PIN_MISMATCH')`) and **never** retries or falls back to an unpinned connection.
+- **No fallback / no remote kill-switch:** If a pin check fails during the TLS handshake (before any HTTP request data is transmitted), the connection terminates immediately with `"Secure connection failed"` (`ApiException(0, 'Secure connection failed', reasonCode: 'CERT_PIN_MISMATCH')`) and **never** retries or falls back to an unpinned connection.
 - **Fail-loud release gate:** Production release builds ship with placeholder defaults and fail loudly—both in Gradle (`assembleRelease`/`bundleRelease`) and at runtime (`CertificatePinningConfig.assertReleasePinsValid`)—unless at least **two distinct, valid** SHA-256 SPKI pins (primary + backup) are supplied at build time via `--dart-define=GOON_SPKI_PINS=...`.
 
 ---
 
-## 1. Extracting SPKI SHA-256 Hashes with `openssl`
+## 1. Investigation Finding: `dart:io` Leaf-Only Visibility vs Chain Pinning
 
-### A. From the live production TLS endpoint
-Run against `goonapi.catalystappsail.in` to extract the active leaf certificate (and any intermediate CA backup key if pinning at CA/rotation level):
+**Question:** Can `dart:io` (`SecureSocket` / `HttpClient`) on Android/Dart inspect the intermediate CA certificate key in a multi-certificate TLS chain, or does it expose only the leaf certificate?
+
+**Finding:** **Not possible in pure `dart:io` — `dart:io` exposes ONLY the leaf certificate.** Leaf SPKI pinning is therefore kept in `http_client_factory_io.dart` and `certificate_pinning.dart`.
+
+### Evidence Observed (Dart SDK 3.13.5 / Flutter 3.47.7)
+1. **SDK API inspection (`E:/flutter/bin/cache/dart-sdk/lib/io/secure_socket.dart`):**
+   - `SecureSocket` and `RawSecureSocket` provide only `X509Certificate? get peerCertificate` (single object, no `peerCertificateChain` or intermediate CA getter).
+   - `X509Certificate` exposes only `.der`, `.pem`, `.sha1`, `.subject`, `.issuer`, `.startValidity`, and `.endValidity` for that single certificate.
+2. **Empirical test against a 3-certificate chain (`TestRootCA` -> `TestInterCA` -> `/CN=localhost` leaf served over TLS):**
+   - With `TestRootCA` trusted via `SecurityContext.setTrustedCertificates`, `sock.peerCertificate` returned only `subject=/CN=localhost` (`issuer=/CN=TestInterCA`), and `onBadCertificate` was not invoked (`trusted_badCertsSeen=[]`).
+   - With an empty `SecurityContext(withTrustedRoots: false)` forcing untrusted-chain callbacks, `onBadCertificate` was still called **once** with `[/CN=localhost | issuer=/CN=TestInterCA]` — neither `TestInterCA` nor `TestRootCA` was passed to Dart.
+
+*(Note: Intermediate CA / chain pinning would require moving TLS pinning below `dart:io` into Android native `network_security_config.xml` `<pin-set>` or a custom `X509TrustManagerExtensions` platform channel, which is out of scope of pure `dart:io` `HttpClient` pinning.)*
+
+**Operational consequence:** Because `dart:io` inspects **only the leaf SPKI**, at least one pin in `GOON_SPKI_PINS` **must match the live leaf SPKI** served by `goonapi.catalystappsail.in`. `scripts/check_pins_live.sh` enforces this strictly before building a release APK.
+
+---
+
+## 2. Pre-Release Checklist (Mandatory Before Building Release APK)
+
+- [ ] **Ask the hosting provider (Zoho Catalyst AppSail) in writing** how TLS certificates and leaf public keys rotate on `*.catalystappsail.in` (rotation schedule, advance notice window, and whether an ACME/managed cert generates a fresh keypair on every renewal).
+- [ ] **Verify live leaf SPKI matches one supplied pin** using `./scripts/check_pins_live.sh` (automatically executed by `./scripts/build_release_apk.sh`):
+  ```bash
+  ./scripts/check_pins_live.sh goonapi.catalystappsail.in "$GOON_SPKI_PINS"
+  ```
+- [ ] **Confirm backup pin ownership:** Verify the second pin in `GOON_SPKI_PINS` belongs to a backup private key **that the owner actually holds** (never invent or paste an unknown placeholder hash as the backup pin).
+- [ ] **Verify certificate expiry warning:** Ensure `check_pins_live.sh` does not warn `< 30 days` to expiry right before shipping a non-rotating leaf build (or ensure the pre-staged next leaf key hash is already pinned).
+
+---
+
+## 3. Generating an Owned Backup Key & Extracting SPKI Hashes
+
+### Rule: Your Backup Pin MUST Be a Key You Hold
+Because an invented or forgotten hash cannot be served during an emergency, generate and safely back up a standby keypair + CSR offline (stored alongside your release secrets in a password manager / encrypted offline vault, **never in Git**):
 
 ```bash
+# 1. Generate a standby EC P-256 (or RSA 2048) backup private key outside the repo
+mkdir -p "$HOME/.goon-tls-backup" && chmod 700 "$HOME/.goon-tls-backup"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+  -out "$HOME/.goon-tls-backup/backup_leaf.key"
+chmod 600 "$HOME/.goon-tls-backup/backup_leaf.key"
+
+# 2. Generate a matching CSR ready for immediate CA issuance if a rotation is needed
+openssl req -new \
+  -key "$HOME/.goon-tls-backup/backup_leaf.key" \
+  -subj "/CN=goonapi.catalystappsail.in/O=GO-ON" \
+  -out "$HOME/.goon-tls-backup/backup_leaf.csr"
+
+# 3. Extract its exact Base64 SPKI SHA-256 pin
+echo -n "sha256/"
+openssl pkey -in "$HOME/.goon-tls-backup/backup_leaf.key" -pubout -outform der \
+  | openssl dgst -sha256 -binary \
+  | openssl base64
+```
+
+*(Note: If Zoho Catalyst AppSail uses platform-managed TLS certificates where custom leaf private keys cannot be uploaded directly, pair Catalyst rotation notices with a pre-announced custom domain / CDN frontend you control so your standby keypair can actually be deployed during rotation.)*
+
+### Extracting Live Host SPKI Hashes with `openssl`
+
+```bash
+# Leaf pin:
+echo -n "sha256/"
 openssl s_client -servername goonapi.catalystappsail.in -connect goonapi.catalystappsail.in:443 </dev/null 2>/dev/null \
   | openssl x509 -pubkey -noout \
   | openssl pkey -pubin -outform der \
   | openssl dgst -sha256 -binary \
   | openssl base64
-```
 
-Prefix the Base64 output with `sha256/`, e.g.:
-```text
-sha256/47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=
-```
-
-### B. From a backup CSR / pre-generated keypair or PEM certificate
-Always pin a **backup key** (either a pre-generated standby private key CSR kept offline or your pinned CA intermediate) before enabling pinning in production:
-
-```bash
-# From an offline backup public key / certificate PEM
-openssl x509 -in backup_cert.pem -pubkey -noout \
-  | openssl pkey -pubin -outform der \
-  | openssl dgst -sha256 -binary \
-  | openssl base64
-
-# Or directly from an offline backup private key
-openssl pkey -in backup_private_key.pem -pubout -outform der \
-  | openssl dgst -sha256 -binary \
-  | openssl base64
-```
-
-To inspect every certificate in the server chain (`[0]` = leaf, `[1]` = intermediate CA):
-```bash
-openssl s_client -showcerts -servername goonapi.catalystappsail.in -connect goonapi.catalystappsail.in:443 </dev/null 2>/dev/null \
-  | awk '/BEGIN CERTIFICATE/,/END CERTIFICATE/{ if(/BEGIN CERTIFICATE/){a++}; out="/tmp/chain_"a".pem"; print >out }'
-for f in /tmp/chain_*.pem; do
-  echo -n "$f: sha256/"
-  openssl x509 -in "$f" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64
-done
+# Automated leaf + intermediate chain check & expiry guard:
+./scripts/check_pins_live.sh goonapi.catalystappsail.in "sha256/<PRIMARY>,sha256/<BACKUP>"
 ```
 
 ---
 
-## 2. Passing Pins at Build Time
+## 4. Building with Pins & Planned Key Rotation
 
 Supply at least two hashes (`<PRIMARY_PIN>,<BACKUP_PIN>`) via `--dart-define`:
 
 ```bash
-flutter build apk --release \
-  --dart-define=GOON_ENV=production \
-  --dart-define=GOON_SPKI_PINS=sha256/<PRIMARY_BASE64>,sha256/<BACKUP_BASE64>
+export GOON_SPKI_PINS="sha256/<PRIMARY_BASE64>,sha256/<BACKUP_BASE64>"
+./scripts/build_release_apk.sh
 ```
 
-Never hard-code live production hashes into source control (`certificate_pinning.dart` must keep placeholders). Store the active and backup pins in your CI/CD secret store or local release environment variables (see `scripts/build_release_apk.sh`).
+Never hard-code live production hashes into source control (`certificate_pinning.dart` must keep placeholders).
+
+**Safe rotation sequence:**
+1. Publish an app update whose `GOON_SPKI_PINS` includes **both** the current active leaf SPKI and the next leaf SPKI (`[currentLeafPin, nextOwnedLeafPin]`), allowing enough lead time for clients to upgrade.
+2. Rotate the server certificate to `nextOwnedLeafPin`. Existing clients continue connecting without interruption.
+3. Generate a fresh standby backup keypair offline and ship `[nextOwnedLeafPin, freshBackupPin]` in the next release.
 
 ---
 
-## 3. Safe Key Rotation Procedure
+## 5. Manual Out-of-Band Recovery Procedure (When Pins Break)
 
-1. **Before rotating TLS certificates on Catalyst / CDN:** Verify the new certificate's public key SPKI hash is ALREADY included as `<BACKUP_PIN>` in the currently deployed APK (or publish a mandatory update containing `[currentPin, nextPin]` first and wait until users upgrade).
-2. Switch the server TLS certificate to the new keypair. Existing clients continue validating seamlessly against `<BACKUP_PIN>`.
-3. Prepare a new backup keypair offline, then build the next APK release with `[newCurrentPin, newBackupPin]`.
+GO-ON intentionally has **no remote kill-switch** and **no unpinned fallback**: allowing any remote flag or fallback over HTTP/unpinned HTTPS would let an active attacker disable pinning and perform a downgrade MITM attack.
 
----
+Because `AppUpdateService` also enforces SPKI pinning when connecting to `goonapi.catalystappsail.in`, **if an unannounced server certificate change breaks pins in the field, deployed mobile apps cannot fetch an in-app update from that pinned host.** Recover manually out-of-band as follows:
 
-## 4. Emergency Kill-Switch & Recovery Design
-
-If an emergency unannounced certificate rotation happens on the host and pins break for deployed APKs:
-
-1. **Immediate server-side mitigation (zero client change if backup CA pin was used):** Re-issue/serve a certificate signed by an already-pinned backup key or intermediate CA included in `GOON_SPKI_PINS` (this restores connectivity instantly without shipping an APK).
-2. **In-app emergency APK replacement / distribution:**
-   - Note that when pins fail on `goonapi.catalystappsail.in`, `AppUpdateService` uses the same pinned HTTP client, so existing pinned clients **cannot** download a bypass policy from a broken pinned origin—that is intentional (an attacker cannot deliver a kill-switch over an unpinned/compromised channel).
-   - Build an emergency patched APK immediately with the new `[activeHostPin, newBackupPin]` (or, as a last resort during an outage before new pins are finalized, build with a temporary verified CA intermediate + leaf pair):
-     ```bash
-     flutter build apk --release \
-       --dart-define=GOON_ENV=production \
-       --dart-define=GOON_SPKI_PINS=sha256/<NEW_ACTIVE_PIN>,sha256/<NEW_BACKUP_PIN>
-     ```
-   - Distribute the signed APK via the Super Admin Web Console (`App Updates`, marking it **Mandatory** with bumped `versionCode`) and institutional channels (notice board / Play Store / MDM) so affected mobile users install the hotfix build.
-   - **Never ship an unpinned fallback kill-switch endpoint over HTTP or unpinned HTTPS:** allowing remote pin disabling would defeat certificate pinning against active MITM attackers.
+1. **Build the emergency hotfix APK cleanly** with the new live leaf SPKI + an owned backup SPKI (after bumping `versionCode` in `mobile/pubspec.yaml` and verifying `check_pins_live.sh` passes):
+   ```bash
+   export GOON_SPKI_PINS="sha256/<NEW_LIVE_LEAF_PIN>,sha256/<OWNED_BACKUP_PIN>"
+   ./scripts/build_release_apk.sh
+   ```
+2. **Sign with the exact same release keystore** (`mobile/android/key.properties`) and record its SHA-256 (`sha256sum`) and `apksigner verify --print-certs` output so Android installs it cleanly **in place** without losing app state or requiring uninstall.
+3. **Host and distribute out-of-band** (never disabling TLS verification):
+   - **Direct HTTPS link** on an institutional web server / college portal or cloud storage URL (distinct from the bricked pinned API host) **alongside the APK SHA-256 checksum**.
+   - **MDM / Campus IT:** Push the signed `app-release.apk` to managed college devices via MDM.
+   - **Staff / Student channels (WhatsApp / official college email / notice board):** Send faculty, HODs, and students the direct download link (or verified APK + instructions to tap to install over the existing app) plus the expected SHA-256 checksum.
+4. **Post-recovery:** Once users are on the fixed APK, also upload the same signed APK to Super Admin Console (`/admin` → **App Updates**) for stragglers whose old version was not yet pinned or for tracking release history.

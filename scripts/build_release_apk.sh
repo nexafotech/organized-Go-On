@@ -29,6 +29,10 @@ if (( PIN_COUNT < 2 )); then
   exit 1
 fi
 
+PIN_CHECK_HOST="${GOON_PIN_HOST:-goonapi.catalystappsail.in}"
+echo "[0/4] Verifying live SPKI pins against ${PIN_CHECK_HOST}..."
+"${SCRIPT_DIR}/check_pins_live.sh" "$PIN_CHECK_HOST" "$GOON_SPKI_PINS"
+
 KEY_PROPS="${MOBILE_DIR}/android/key.properties"
 if [[ ! -f "$KEY_PROPS" && -z "${GOON_KEYSTORE_PATH:-}" ]]; then
   echo "ERROR: Release signing config missing. Create mobile/android/key.properties or set GOON_KEYSTORE_*." >&2
