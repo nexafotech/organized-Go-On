@@ -1,0 +1,1328 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
+rootdir: E:\originalam_hardening_wt
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, platformdirs-4.16.0
+collected 977 items / 588 deselected / 389 selected
+
+tests\legacy\test_milestone1.py s                                        [  0%]
+tests\legacy\test_seed_import.py ..........                              [  2%]
+tests\test_account_inventory_workbook.py sssss                           [  4%]
+tests\test_admin_account_management.py .................                 [  8%]
+tests\test_admin_app_updates.py ................                         [ 12%]
+tests\test_admin_class_advisor_dialog_api.py F.                          [ 13%]
+tests\test_admin_faculty_mobile_column.py F                              [ 13%]
+tests\test_admin_management_console.py ..........                        [ 15%]
+tests\test_admin_student_mobile_column.py F                              [ 16%]
+tests\test_admin_timetable.py .....                                      [ 17%]
+tests\test_apk_distribution_workflow.py ...........                      [ 20%]
+tests\test_attendance_start_time_unlock.py .s.sF                         [ 21%]
+tests\test_class1_multi_faculty_assignments.py .........                 [ 23%]
+tests\test_class1_student_onboarding.py ......                           [ 25%]
+tests\test_class1_student_roster.py ...........                          [ 28%]
+tests\test_class2_account_validation_e2e.py Fs.sssF                      [ 30%]
+tests\test_class2_student_onboarding.py .....                            [ 31%]
+tests\test_class2_student_roster.py .........FFF..                       [ 34%]
+tests\test_class2_timetable.py .........                                 [ 37%]
+tests\test_credential_preservation_policy.py FFFFF                       [ 38%]
+tests\test_demo_files_validation.py ssss                                 [ 39%]
+tests\test_faculty_attendance_push_notifications.py ..FFF                [ 40%]
+tests\test_faculty_attendance_window.py FFFFFF.FFFFFEEFEEE               [ 45%]
+tests\test_faculty_attribution_and_notifications.py F.F....F             [ 47%]
+tests\test_faculty_live_validation.py ...                                [ 48%]
+tests\test_faculty_timetable_system.py .........FFF.F.F...FF....E.E...F  [ 56%]
+tests\test_hod_teaching_assignments.py FFFFF.                            [ 58%]
+tests\test_hod_timetable_redesign.py FF                                  [ 58%]
+tests\test_master_audit_verification.py ....s                            [ 59%]
+tests\test_period_timing_correction.py F.FFFFFFFF.FF                     [ 63%]
+tests\test_phase8_batch_and_retrospective.py F.FF.F....                  [ 65%]
+tests\test_principal_admin_complete.py ...............E                  [ 69%]
+tests\test_principal_attendance_audit.py FFF.F..                         [ 71%]
+tests\test_push_delivery_and_system_tray.py FFFFFF                       [ 73%]
+tests\test_release_history_and_audit_trail.py ........F..                [ 75%]
+tests\test_student_attendance_calculation_reconciliation.py FF.FFF.....  [ 78%]
+tests\test_student_face_pose_enrollment.py ............F                 [ 82%]
+tests\test_substitution_workflow_complete.py FFFFFFF                     [ 83%]
+tests\test_super_admin_account_management.py EEEEEE                      [ 85%]
+tests\test_super_admin_biometric_reset_sync.py .                         [ 85%]
+tests\test_super_admin_bulk_import_audit.py ss........                   [ 88%]
+tests\test_super_admin_bulk_import_validation.py ...........             [ 91%]
+tests\test_super_admin_faculty_accountability.py .FF...F....             [ 93%]
+tests\test_sync_and_performance.py ...F.....F                            [ 96%]
+tests\test_timetable_conflicts.py ..............                         [100%]
+
+=================================== ERRORS ====================================
+_ ERROR at setup of TestFacultyAttendanceAPIEndpoints.test_13_api_get_available_periods _
+tests\test_faculty_attendance_window.py:106: in fac04_token
+    return create_access_token(subject=str(user.id), role=user.role.value)
+                                           ^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ ERROR at setup of TestFacultyAttendanceAPIEndpoints.test_14_api_get_roster_completed_period _
+tests\test_faculty_attendance_window.py:106: in fac04_token
+    return create_access_token(subject=str(user.id), role=user.role.value)
+                                           ^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ ERROR at setup of TestFacultyAttendanceAPIEndpoints.test_16_api_submit_attendance_success _
+tests\test_faculty_attendance_window.py:106: in fac04_token
+    return create_access_token(subject=str(user.id), role=user.role.value)
+                                           ^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ ERROR at setup of TestFacultyAttendanceAPIEndpoints.test_17_api_submit_tampered_student_returns_400 _
+tests\test_faculty_attendance_window.py:106: in fac04_token
+    return create_access_token(subject=str(user.id), role=user.role.value)
+                                           ^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ ERROR at setup of TestFacultyAttendanceAPIEndpoints.test_18_api_submit_mismatched_or_future_date_returns_400 _
+tests\test_faculty_attendance_window.py:106: in fac04_token
+    return create_access_token(subject=str(user.id), role=user.role.value)
+                                           ^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ ERROR at setup of TestFacultyTimetableAPI.test_get_timetable_admin_sees_fac01 _
+tests\test_faculty_timetable_system.py:337: in admin_token
+    assert resp.status_code == 200, f"Admin login failed: {resp.text}"
+E   AssertionError: Admin login failed: {"detail":"Incorrect credentials"}
+E   assert 401 == 200
+E    +  where 401 = <Response [401 Unauthorized]>.status_code
+_ ERROR at setup of TestFacultyTimetableAPI.test_active_class_returns_current_day_tuesday _
+tests\test_faculty_timetable_system.py:337: in admin_token
+    assert resp.status_code == 200, f"Admin login failed: {resp.text}"
+E   AssertionError: Admin login failed: {"detail":"Incorrect credentials"}
+E   assert 401 == 200
+E    +  where 401 = <Response [401 Unauthorized]>.status_code
+________ ERROR at teardown of test_15_principal_preferences_and_audit _________
+tests\test_principal_admin_complete.py:46: in cleanup_after_suite
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+-------------------------- Captured stdout teardown ---------------------------
+Official classes: []
+____________ ERROR at setup of test_hod_account_lifecycle_complete ____________
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+---------------------------- Captured stdout setup ----------------------------
+Official classes: []
+_________ ERROR at setup of test_principal_account_lifecycle_complete _________
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+______ ERROR at setup of test_super_admin_self_protection_and_last_admin ______
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+_________ ERROR at setup of test_generic_user_delete_endpoint_safety __________
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+_________ ERROR at setup of test_deletion_check_diagnostics_all_roles _________
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+__________ ERROR at setup of test_verify_institutional_ground_truth ___________
+tests\test_super_admin_account_management.py:39: in clean_db_before_and_after
+    clean()
+scripts\clean_test_db_artifacts.py:23: in clean
+    assert len(official_classes) == 2, "Expected exactly 2 official classes (IDs 4 and 5)"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: Expected exactly 2 official classes (IDs 4 and 5)
+================================== FAILURES ===================================
+_______________ test_get_class_details_assigned_and_unassigned ________________
+tests\test_admin_class_advisor_dialog_api.py:23: in test_get_class_details_assigned_and_unassigned
+    assert res.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = <Response [404 Not Found]>.status_code
+____________________ test_admin_faculty_mobile_integration ____________________
+tests\test_admin_faculty_mobile_column.py:39: in test_admin_faculty_mobile_integration
+    assert "HOD_MATHU" in faculty_map
+E   AssertionError: assert 'HOD_MATHU' in {'SYN-HOD01': {'id': 1, 'user_id': 3, 'employee_id': 'SYN-HOD01', 'full_name': 'Synthetic HOD', ...}, 'SYN-FAC01': {'i...ty 1', ...}, 'SYN-FAC02': {'id': 3, 'user_id': 5, 'employee_id': 'SYN-FAC02', 'full_name': 'Synthetic Faculty 2', ...}}
+____________________ test_admin_student_mobile_integration ____________________
+tests\test_admin_student_mobile_column.py:40: in test_admin_student_mobile_integration
+    assert "721025149001" in student_map
+E   AssertionError: assert '721025149001' in {'SYN001': {'id': 1, 'roll_number': 'SYN001', 'username': 'syn001', 'login_identifier': None, ...}, 'SYN002': {'id': 2...r': None, ...}, 'SYN004': {'id': 4, 'roll_number': 'SYN004', 'username': 'syn004', 'login_identifier': None, ...}, ...}
+_ TestAttendanceStartTimeUnlock.test_05_period_5_after_lunch_unlocks_at_1340 __
+tests\test_attendance_start_time_unlock.py:235: in test_05_period_5_after_lunch_unlocks_at_1340
+    assert p5 is not None
+E   assert None is not None
+__________________ test_1_audit_all_55_class2_accounts_in_db __________________
+tests\test_class2_account_validation_e2e.py:61: in test_1_audit_all_55_class2_accounts_in_db
+    assert c2_sec is not None, "Class 2 section missing"
+E   AssertionError: Class 2 section missing
+E   assert None is not None
+____________________ test_7_database_integrity_invariants _____________________
+tests\test_class2_account_validation_e2e.py:320: in test_7_database_integrity_invariants
+    c1_count = db.query(Student).filter(Student.class_id == c1_sec.id).count()
+                                                            ^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+__________________ test_10_database_class1_count_remains_64 ___________________
+tests\test_class2_student_roster.py:95: in test_10_database_class1_count_remains_64
+    assert c1_count == 64
+E   assert 0 == 64
+__________________ test_11_database_counts_remain_unchanged ___________________
+tests\test_class2_student_roster.py:105: in test_11_database_counts_remain_unchanged
+    assert total_students == 119
+E   assert 6 == 119
+___________ test_12_no_credentials_generated_and_no_class2_accounts ___________
+tests\test_class2_student_roster.py:120: in test_12_no_credentials_generated_and_no_class2_accounts
+    assert c2_users == 55
+E   assert 0 == 55
+_______________ test_seed_script_preserves_existing_credentials _______________
+tests\test_credential_preservation_policy.py:31: in test_seed_script_preserves_existing_credentials
+    assert prin is not None
+E   assert None is not None
+______________ test_principal_profile_update_preserves_password _______________
+tests\test_credential_preservation_policy.py:66: in test_principal_profile_update_preserves_password
+    assert prin is not None
+E   assert None is not None
+_________________ test_hod_profile_update_preserves_password __________________
+tests\test_credential_preservation_policy.py:95: in test_hod_profile_update_preserves_password
+    assert mathu is not None
+E   assert None is not None
+___________ test_admin_faculty_update_preserves_executive_passwords ___________
+tests\test_credential_preservation_policy.py:132: in test_admin_faculty_update_preserves_executive_passwords
+    prin_fac = db.query(Faculty).filter(Faculty.user_id == prin_user.id).first()
+                                                           ^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+___________________ test_no_plaintext_passwords_in_database ___________________
+tests\test_credential_preservation_policy.py:174: in test_no_plaintext_passwords_in_database
+    assert len(official_users) >= 3
+E   assert 1 >= 3
+E    +  where 1 = len([<app.models.user.User object at 0x000001620F2656D0>])
+______________ test_faculty_attendance_marking_notification_flow ______________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_faculty_attendance_push_notifications.py:93: in test_faculty_attendance_marking_notification_flow
+    db_session.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('ROLL_c2ec7780', 'Push Test Student', 'push_test_c2ec7780@example.com', None, 4, 1, None, None, 12, None, 0, None, '2026-12-20 16:07:33.922438')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_________________ test_attendance_saved_even_when_push_fails __________________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_faculty_attendance_push_notifications.py:228: in test_attendance_saved_even_when_push_fails
+    db_session.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('ROLL_FAIL_219a0c5e', 'Fail Test Student', 'push_fail_219a0c5e@example.com', None, 4, 1, None, None, 13, None, 0, None, '2026-12-20 16:07:34.483698')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_______________ test_api_faculty_mark_attendance_triggers_push ________________
+tests\test_faculty_attendance_push_notifications.py:294: in test_api_faculty_mark_attendance_triggers_push
+    assert entry is not None, "Expected an active timetable entry for fac02 in class 4"
+E   AssertionError: Expected an active timetable entry for fac02 in class 4
+E   assert None is not None
+_____ TestAttendanceWindowEngine.test_01_today_completed_period_available _____
+tests\test_faculty_attendance_window.py:127: in test_01_today_completed_period_available
+    assert p2 is not None
+E   assert None is not None
+__ TestAttendanceWindowEngine.test_02_today_active_period_available_at_start __
+tests\test_faculty_attendance_window.py:139: in test_02_today_active_period_available_at_start
+    assert p6 is not None
+E   assert None is not None
+________ TestAttendanceWindowEngine.test_03_today_future_period_locked ________
+tests\test_faculty_attendance_window.py:151: in test_03_today_future_period_locked
+    assert p7 is not None
+E   assert None is not None
+_____ TestAttendanceWindowEngine.test_04_yesterday_periods_all_available ______
+tests\test_faculty_attendance_window.py:163: in test_04_yesterday_periods_all_available
+    assert len(res["yesterday_periods"]) > 0
+E   assert 0 > 0
+E    +  where 0 = len([])
+___ TestAttendanceWindowEngine.test_05_exact_start_time_boundary_transition ___
+tests\test_faculty_attendance_window.py:174: in test_05_exact_start_time_boundary_transition
+    p6_locked = next(p for p in res_locked["today_periods"] if p["period_number"] == 6)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   StopIteration
+______ TestAttendanceWindowEngine.test_06_past_dates_allowed_in_phase_8 _______
+tests\test_faculty_attendance_window.py:190: in test_06_past_dates_allowed_in_phase_8
+    res = get_faculty_attendance_roster(
+app\engines\attendance_engine.py:1224: in get_faculty_attendance_roster
+    raise HTTPException(
+E   fastapi.exceptions.HTTPException: 404: Timetable slot not found.
+______ TestAttendanceWindowEngine.test_08_unauthorized_faculty_rejected _______
+tests\test_faculty_attendance_window.py:216: in test_08_unauthorized_faculty_rejected
+    assert exc_info.value.status_code == 403
+E   AssertionError: assert 404 == 403
+E    +  where 404 = HTTPException(status_code=404, detail='Timetable slot not found.').status_code
+E    +    where HTTPException(status_code=404, detail='Timetable slot not found.') = <ExceptionInfo HTTPException(status_code=404, detail='Timetable slot not found.') tblen=2>.value
+______ TestAttendanceWindowEngine.test_09_day_of_week_mismatch_rejected _______
+tests\test_faculty_attendance_window.py:227: in test_09_day_of_week_mismatch_rejected
+    assert exc_info.value.status_code == 400
+E   AssertionError: assert 404 == 400
+E    +  where 404 = HTTPException(status_code=404, detail='Timetable slot not found.').status_code
+E    +    where HTTPException(status_code=404, detail='Timetable slot not found.') = <ExceptionInfo HTTPException(status_code=404, detail='Timetable slot not found.') tblen=2>.value
+_ TestFacultyAttendanceWorkflowAndPersistence.test_10_submit_attendance_and_preserve_class_date _
+tests\test_faculty_attendance_window.py:241: in test_10_submit_attendance_and_preserve_class_date
+    faculty_id = user.faculty_profile.id
+                 ^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'faculty_profile'
+_ TestFacultyAttendanceWorkflowAndPersistence.test_11_duplicate_session_and_record_prevention _
+tests\test_faculty_attendance_window.py:295: in test_11_duplicate_session_and_record_prevention
+    faculty_id = user.faculty_profile.id
+                 ^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'faculty_profile'
+_ TestFacultyAttendanceWorkflowAndPersistence.test_12_already_marked_state_in_available_periods _
+tests\test_faculty_attendance_window.py:358: in test_12_already_marked_state_in_available_periods
+    p1 = next(p for p in res["yesterday_periods"] if p["timetable_entry_id"] == TT_152)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   StopIteration
+_ TestFacultyAttendanceAPIEndpoints.test_15_api_get_roster_unauthorized_returns_403 _
+tests\test_faculty_attendance_window.py:397: in test_15_api_get_roster_unauthorized_returns_403
+    assert resp.status_code == 403
+E   assert 404 == 403
+E    +  where 404 = <Response [404 Not Found]>.status_code
+________________ test_two_different_faculty_marking_attendance ________________
+tests\test_faculty_attribution_and_notifications.py:67: in test_two_different_faculty_marking_attendance
+    assert user_fac2 and user_fac2.faculty_profile
+E   assert (None)
+___________ test_student_notification_and_push_payload_attribution ____________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_faculty_attribution_and_notifications.py:251: in test_student_notification_and_push_payload_attribution
+    db_session.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('ROLL_ATT_414f2c8e', 'Att Test Student', 'att_notif_414f2c8e@example.com', None, 4, 1, None, None, 14, None, 0, None, '2026-12-20 16:07:35.414259')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_________ test_notification_retries_do_not_produce_duplicate_records __________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_faculty_attribution_and_notifications.py:581: in test_notification_retries_do_not_produce_duplicate_records
+    db_session.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('ROLL_RETRY_791427d2', 'Retry Test Student', 'retry_stu_791427d2@example.com', None, 4, 1, None, None, 15, None, 0, None, '2026-12-20 16:07:36.135724')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+____________ TestGetFacultyScheduleFAC01.test_fac01_has_cc_entries ____________
+tests\test_faculty_timetable_system.py:171: in test_fac01_has_cc_entries
+    assert len(cc) >= 1, "FAC01 should have at least one CC entry"
+E   AssertionError: FAC01 should have at least one CC entry
+E   assert 0 >= 1
+E    +  where 0 = len([])
+__________ TestGetFacultyScheduleFAC01.test_fac01_twm_appears_twice ___________
+tests\test_faculty_timetable_system.py:179: in test_fac01_twm_appears_twice
+    assert len(friday_twm) == 2, (
+E   AssertionError: Expected 2 Friday TWM entries for FAC01 (one per class), got 0
+E   assert 0 == 2
+E    +  where 0 = len([])
+__________ TestGetFacultyScheduleFAC01.test_fac01_no_monday_entries ___________
+tests\test_faculty_timetable_system.py:189: in test_fac01_no_monday_entries
+    assert len(monday) == 0, f"FAC01 should have 0 Monday entries, got {len(monday)}"
+E   AssertionError: FAC01 should have 0 Monday entries, got 1
+E   assert 1 == 0
+E    +  where 1 = len([{'id': 2, 'day_of_week': 'Monday', 'period_id': 2, 'period_number': 2, ...}])
+__________ TestGetFacultyScheduleFAC01.test_fac01_total_six_entries ___________
+tests\test_faculty_timetable_system.py:198: in test_fac01_total_six_entries
+    assert len(fac01_schedule) == 6, (
+E   AssertionError: FAC01 should have 6 entries, got 5
+E   assert 5 == 6
+E    +  where 5 = len([{'id': 2, 'day_of_week': 'Monday', 'period_id': 2, 'period_number': 2, ...}, {'id': 4, 'day_of_week': 'Tuesday', 'per...'period_id': 2, 'period_number': 2, ...}, {'id': 10, 'day_of_week': 'Friday', 'period_id': 2, 'period_number': 2, ...}])
+_____ TestGetFacultyScheduleFAC01.test_all_eight_faculty_get_some_entries _____
+tests\test_faculty_timetable_system.py:218: in test_all_eight_faculty_get_some_entries
+    assert len(schedule) > 0, f"faculty_id={fac_id} has no timetable entries"
+E   AssertionError: faculty_id=4 has no timetable entries
+E   assert 0 > 0
+E    +  where 0 = len([])
+___ TestGetActiveAndUpcomingClass.test_active_class_detected_during_period ____
+tests\test_faculty_timetable_system.py:258: in test_active_class_detected_during_period
+    assert result["has_active_class"] is True
+E   assert False is True
+_ TestGetActiveAndUpcomingClass.test_upcoming_class_correct_before_first_period _
+tests\test_faculty_timetable_system.py:268: in test_upcoming_class_correct_before_first_period
+    assert result["has_active_class"] is False
+E   assert True is False
+________ TestDatabaseIntegrity.test_six_weekdays_with_14_entries_each _________
+tests\test_faculty_timetable_system.py:440: in test_six_weekdays_with_14_entries_each
+    assert actual_days == expected_days, (
+E   AssertionError: Expected days {'Saturday', 'Tuesday', 'Monday', 'Friday', 'Thursday', 'Wednesday'}, got {'Tuesday', 'Friday', 'Monday', 'Thursday', 'Wednesday'}
+E   assert {'Friday', 'M..., 'Wednesday'} == {'Friday', 'M..., 'Wednesday'}
+E     
+E     Extra items in the right set:
+E     'Saturday'
+E     Use -v to get more diff
+________ test_hod_with_teaching_assignments_dashboard_and_my_teaching _________
+tests\test_hod_teaching_assignments.py:44: in test_hod_with_teaching_assignments_dashboard_and_my_teaching
+    assert hod_user is not None
+E   assert None is not None
+______________ test_hod_without_teaching_assignment_empty_state _______________
+tests\test_hod_teaching_assignments.py:93: in test_hod_without_teaching_assignment_empty_state
+    assert hod_cse is not None
+E   assert None is not None
+__________________ test_hod_fetch_roster_for_assigned_class ___________________
+tests\test_hod_teaching_assignments.py:114: in test_hod_fetch_roster_for_assigned_class
+    token = create_access_token(str(hod_user.id), "HOD")
+                                    ^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+___________________ test_hod_cannot_mark_unauthorized_class ___________________
+tests\test_hod_teaching_assignments.py:136: in test_hod_cannot_mark_unauthorized_class
+    token = create_access_token(str(hod_user.id), "HOD")
+                                    ^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_______________ test_hod_attendance_submission_and_persistence ________________
+tests\test_hod_teaching_assignments.py:150: in test_hod_attendance_submission_and_persistence
+    token = create_access_token(str(hod_user.id), "HOD")
+                                    ^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_________________ test_hod_department_timetable_and_conflicts _________________
+tests\test_hod_timetable_redesign.py:66: in test_hod_department_timetable_and_conflicts
+    assert len(sat_entries) == 14  # 7 periods x 2 classes
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert 0 == 14
+E    +  where 0 = len([])
+______________________ test_hod_dashboard_today_classes _______________________
+tests\test_hod_timetable_redesign.py:114: in test_hod_dashboard_today_classes
+    assert data["metrics"]["total_classes"] == 2
+E   assert 1 == 2
+___________ TestPeriodTimingCorrection.test_1_period_6_timing_in_db ___________
+tests\test_period_timing_correction.py:81: in test_1_period_6_timing_in_db
+    assert p6 is not None, "Period 6 not found in DB"
+E   AssertionError: Period 6 not found in DB
+E   assert None is not None
+______ TestPeriodTimingCorrection.test_3_admin_periods_api_returns_1430 _______
+tests\test_period_timing_correction.py:101: in test_3_admin_periods_api_returns_1430
+    assert p6 is not None, "P6 missing from /admin/periods"
+E   AssertionError: P6 missing from /admin/periods
+E   assert None is not None
+_ TestPeriodTimingCorrection.test_4_faculty_timetable_returns_1430_for_period_6 _
+tests\test_period_timing_correction.py:109: in test_4_faculty_timetable_returns_1430_for_period_6
+    assert fac02 is not None
+E   assert None is not None
+_ TestPeriodTimingCorrection.test_5_student_timetable_returns_1430_for_period_6 _
+tests\test_period_timing_correction.py:126: in test_5_student_timetable_returns_1430_for_period_6
+    assert len(entries) == 6, f"Expected 6 P6 entries for Class 1, got {len(entries)}"
+E   AssertionError: Expected 6 P6 entries for Class 1, got 0
+E   assert 0 == 6
+E    +  where 0 = len([])
+________ TestPeriodTimingCorrection.test_6_session_creation_uses_1430 _________
+tests\test_period_timing_correction.py:139: in test_6_session_creation_uses_1430
+    status_info = get_active_and_upcoming_class(live_db, faculty_id=fac02.id, dt=thursday_p6)
+                                                                    ^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+_ TestPeriodTimingCorrection.test_7_period_timing_configuration_returns_1430 __
+tests\test_period_timing_correction.py:150: in test_7_period_timing_configuration_returns_1430
+    assert p6.start_time == "14:30"
+           ^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'start_time'
+___________ TestPeriodTimingCorrection.test_8_no_utc_timezone_shift ___________
+tests\test_period_timing_correction.py:157: in test_8_no_utc_timezone_shift
+    assert p6.start_time == "14:30"
+           ^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'start_time'
+___ TestPeriodTimingCorrection.test_9_other_period_timings_remain_unchanged ___
+tests\test_period_timing_correction.py:174: in test_9_other_period_timings_remain_unchanged
+    assert p.start_time == exp_start, f"P{pnum} start changed: expected {exp_start}, got {p.start_time}"
+E   AssertionError: P1 start changed: expected 09:10, got 08:00
+E   assert '08:00' == '09:10'
+E     
+E     - 09:10
+E     + 08:00
+_ TestPeriodTimingCorrection.test_10_database_contains_no_duplicate_period_definitions _
+tests\test_period_timing_correction.py:180: in test_10_database_contains_no_duplicate_period_definitions
+    assert p6_count == 1, f"Expected exactly 1 Period 6, got {p6_count}"
+E   AssertionError: Expected exactly 1 Period 6, got 0
+E   assert 0 == 1
+____ TestPeriodTimingCorrection.test_12_development_restore_preserves_1430 ____
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: UNIQUE constraint failed: faculty.user_id
+
+The above exception was the direct cause of the following exception:
+tests\test_period_timing_correction.py:195: in test_12_development_restore_preserves_1430
+    res = seed_temporary_dev_timetable(live_db, class_name="all", force_reset=False)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\services\college_importer.py:1952: in seed_temporary_dev_timetable
+    db.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: faculty.user_id
+E   [SQL: INSERT INTO faculty (user_id, employee_id, full_name, department, phone, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: (4, 'FAC01', 'Mathu Metlda', 'CSE Cyber Security', None, None, 0, None, '2026-12-20 16:07:38.064413')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_ TestPeriodTimingCorrection.test_13_application_reload_does_not_restore_1440 _
+tests\test_period_timing_correction.py:203: in test_13_application_reload_does_not_restore_1440
+    p6 = live_db.query(Period).filter(Period.period_number == 6).first()
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\query.py:2823: in first
+    return self.limit(1)._iter().first()  # type: ignore[return-value]
+           ^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\query.py:2921: in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2555: in execute
+    return self._execute_internal(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2432: in _execute_internal
+    conn = self._connection_for_bind(bind)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2255: in _connection_for_bind
+    return trans._connection_for_bind(engine, execution_options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._connection_for_bind>:2: in _connection_for_bind
+    return target(fn, self, bind, execution_options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:101: in _go
+    self._raise_for_prerequisite_state(fn.__name__, current_state)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:988: in _raise_for_prerequisite_state
+    raise sa_exc.PendingRollbackError(
+E   sqlalchemy.exc.PendingRollbackError: This Session's transaction has been rolled back due to a previous exception during flush. To begin a new transaction with this Session, first issue Session.rollback(). Original exception was: (sqlite3.IntegrityError) UNIQUE constraint failed: faculty.user_id
+E   [SQL: INSERT INTO faculty (user_id, employee_id, full_name, department, phone, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: (4, 'FAC01', 'Mathu Metlda', 'CSE Cyber Security', None, None, 0, None, '2026-12-20 16:07:38.064413')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj) (Background on this error at: https://sqlalche.me/e/21/7s2a)
+___ TestPhase8RetrospectiveAttendance.test_01_faculty_periods_for_past_date ___
+tests\test_phase8_batch_and_retrospective.py:44: in test_01_faculty_periods_for_past_date
+    assert len(res["periods"]) > 0
+E   assert 0 > 0
+E    +  where 0 = len([])
+_ TestPhase8RetrospectiveAttendance.test_03_class_advisor_periods_for_past_date _
+tests\test_phase8_batch_and_retrospective.py:61: in test_03_class_advisor_periods_for_past_date
+    assert sec is not None, "ClassSection with class_advisor_id must exist"
+E   AssertionError: ClassSection with class_advisor_id must exist
+E   assert None is not None
+_ TestPhase8RetrospectiveAttendance.test_04_class_advisor_future_date_rejected _
+tests\test_phase8_batch_and_retrospective.py:79: in test_04_class_advisor_future_date_rejected
+    advisor_id = sec.class_advisor_id
+                 ^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'class_advisor_id'
+_ TestPhase8RetrospectiveAttendance.test_06_retrospective_attendance_submission_and_upsert _
+tests\test_phase8_batch_and_retrospective.py:107: in test_06_retrospective_attendance_submission_and_upsert
+    assert entry is not None
+E   assert None is not None
+___________ test_principal_dashboard_filters_soft_deleted_students ____________
+tests\test_principal_attendance_audit.py:59: in test_principal_dashboard_filters_soft_deleted_students
+    assert cse_dept is not None
+E   assert None is not None
+_______ test_principal_dashboard_total_faculty_excludes_inactive_users ________
+tests\test_principal_attendance_audit.py:85: in test_principal_dashboard_total_faculty_excludes_inactive_users
+    assert cse_dept is not None
+E   assert None is not None
+____________ test_principal_dashboard_attendance_rate_for_saturday ____________
+tests\test_principal_attendance_audit.py:110: in test_principal_dashboard_attendance_rate_for_saturday
+    assert metrics["today_sessions_count"] == 4
+E   assert 0 == 4
+________ test_principal_departments_oversight_includes_food_technology ________
+tests\test_principal_attendance_audit.py:162: in test_principal_departments_oversight_includes_food_technology
+    assert "CSE Cyber Security" in dept_names
+E   AssertionError: assert 'CSE Cyber Security' in ['CSE', 'ECE', 'Food Technology', 'Main Campus']
+__________________ test_push_payload_and_faculty_attribution __________________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:68: in test_push_payload_and_faculty_attribution
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('ROLL_PL_6a5c762b', 'Payload Test Student', 'payload_6a5c762b@college.edu', None, 4, 1, None, None, 35, None, 0, None, '2026-12-20 16:07:40.565284')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_________________ test_truthful_delivery_status_fcm_accepted __________________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:146: in test_truthful_delivery_status_fcm_accepted
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('R_OK_30164177', 'OK Student', None, None, 4, 1, None, None, 36, None, 0, None, '2026-12-20 16:07:41.146241')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+________________ test_truthful_delivery_status_not_configured _________________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:185: in test_truthful_delivery_status_not_configured
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('R_NC_78ef1b21', 'NC Student', None, None, 4, 1, None, None, 37, None, 0, None, '2026-12-20 16:07:41.415129')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_____________ test_truthful_delivery_status_fcm_permanent_failure _____________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:221: in test_truthful_delivery_status_fcm_permanent_failure
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('R_UNREG_d1849687', 'Unreg Student', None, None, 4, 1, None, None, 38, None, 0, None, '2026-12-20 16:07:41.967499')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+____________ test_attendance_persistence_unaffected_by_push_outage ____________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:258: in test_attendance_persistence_unaffected_by_push_outage
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('R_SAFE_520e8d21', 'Safe Student', None, None, 4, 1, None, None, 39, None, 0, None, '2026-12-20 16:07:42.552956')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+________________ test_idempotent_duplicate_attendance_marking _________________
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlite3.IntegrityError: FOREIGN KEY constraint failed
+
+The above exception was the direct cause of the following exception:
+tests\test_push_delivery_and_system_tray.py:303: in test_idempotent_duplicate_attendance_marking
+    db.commit()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:2177: in commit
+    trans.commit(_to_root=True)
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit>:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1412: in commit
+    self._prepare_impl()
+<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl>:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:1386: in _prepare_impl
+    self.session.flush()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4626: in flush
+    self._flush(objects)
+<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4769: in _flush
+    with util.safe_reraise():
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\session.py:4730: in _flush
+    flush_context.execute()
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1250: in _emit_insert_statements
+    result = connection.execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1494: in execute
+    return meth(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\sql\elements.py:534: in _execute_on_connection
+    return connection._execute_clauseelement(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1714: in _execute_clauseelement
+    ret = self._execute_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1868: in _execute_context
+    return self._exec_single_context(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1996: in _exec_single_context
+    self._handle_dbapi_exception(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:2351: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\base.py:1977: in _exec_single_context
+    self.dialect.do_execute(
+C:\Users\rethi\AppData\Local\Temp\goon_harden_venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+E   sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) FOREIGN KEY constraint failed
+E   [SQL: INSERT INTO students (roll_number, full_name, email, phone, class_id, is_active, semester, department, user_id, avatar_id, is_deleted, deleted_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+E   [parameters: ('R_IDEM_78d66256', 'Idem Student', None, None, 4, 1, None, None, 40, None, 0, None, '2026-12-20 16:07:42.843911')]
+E   (Background on this error at: https://sqlalche.me/e/21/gkpj)
+_____________ test_i_history_integrity_preserved_after_mutations ______________
+tests\test_release_history_and_audit_trail.py:261: in test_i_history_integrity_preserved_after_mutations
+    assert total_in_db >= 10, "Historical test releases must be preserved"
+E   AssertionError: Historical test releases must be preserved
+E   assert 1 >= 10
+________________ test_case_1_seven_eligible_periods_max_seven _________________
+tests\test_student_attendance_calculation_reconciliation.py:53: in test_case_1_seven_eligible_periods_max_seven
+    assert len(friday_entries) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+____________ test_case_2_duplicate_timetable_joins_do_not_inflate _____________
+tests\test_student_attendance_calculation_reconciliation.py:68: in test_case_2_duplicate_timetable_joins_do_not_inflate
+    assert len(thurs_entries) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+__________ test_case_4_multiple_periods_same_subject_remain_separate __________
+tests\test_student_attendance_calculation_reconciliation.py:98: in test_case_4_multiple_periods_same_subject_remain_separate
+    fri = [d for d in date_wise if d["date"] == "2026-10-23"][0]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   IndexError: list index out of range
+_______ test_case_5_multi_period_lab_represented_according_to_schedule ________
+tests\test_student_attendance_calculation_reconciliation.py:112: in test_case_5_multi_period_lab_represented_according_to_schedule
+    fri = [d for d in date_wise if d["date"] == "2026-10-23"][0]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   IndexError: list index out of range
+______ test_case_6_attendance_counts_and_percentage_use_same_denominator ______
+tests\test_student_attendance_calculation_reconciliation.py:139: in test_case_6_attendance_counts_and_percentage_use_same_denominator
+    assert total > 0
+E   assert 0 > 0
+____________ test_13_and_14_and_15_three_step_enrollment_lifecycle ____________
+tests\test_student_face_pose_enrollment.py:306: in test_13_and_14_and_15_three_step_enrollment_lifecycle
+    student_id = student.id
+                 ^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'id'
+___________ test_1_substitution_availability_and_conflict_detection ___________
+tests\test_substitution_workflow_complete.py:62: in test_1_substitution_availability_and_conflict_detection
+    assert is_avail_4 is True
+E   assert False is True
+---------------------------- Captured stdout call -----------------------------
+[TEST 1 PASS] Santhiya conflict correctly identified: Target period not found.
+_____________ test_2_substitute_authorization_and_absent_blocking _____________
+tests\test_substitution_workflow_complete.py:77: in test_2_substitute_authorization_and_absent_blocking
+    assert entry is not None
+E   assert None is not None
+___________ test_3_substitute_and_absent_faculty_available_periods ____________
+tests\test_substitution_workflow_complete.py:106: in test_3_substitute_and_absent_faculty_available_periods
+    assert sub_faculty is not None and abs_faculty is not None
+E   assert (None is not None)
+___________ test_4_substitute_roster_access_and_attendance_marking ____________
+tests\test_substitution_workflow_complete.py:142: in test_4_substitute_roster_access_and_attendance_marking
+    assert sub_user is not None and sub_faculty is not None
+E   assert (None is not None)
+________________ test_5_student_timetable_substitution_display ________________
+tests\test_substitution_workflow_complete.py:183: in test_5_student_timetable_substitution_display
+    assert student is not None
+E   assert None is not None
+________________ test_6_super_admin_accountability_separation _________________
+tests\test_substitution_workflow_complete.py:224: in test_6_super_admin_accountability_separation
+    assert len(matching) > 0
+E   assert 0 > 0
+E    +  where 0 = len([])
+________________ test_7_admin_export_service_substitute_column ________________
+tests\test_substitution_workflow_complete.py:254: in test_7_admin_export_service_substitute_column
+    assert "Santhiya" in csv_text
+E   AssertionError: assert 'Santhiya' in '\ufeff# Class-Wise Attendance Tracking & Faculty Accountability Report\r\n# Generated At: 2026-12-20 21:37:44\r\n# Ge...lty,Assigned Substitute,Actual Marking Faculty,Status,Present,Absent,OD,Expected,Submitted At,Last Modified By\r\n\r\n'
+__________________ test_different_faculty_marking_attendance __________________
+tests\test_super_admin_faculty_accountability.py:117: in test_different_faculty_marking_attendance
+    assert u1 and u2
+E   assert (<app.models.user.User object at 0x0000016217C26FD0> and None)
+_____________________ test_substitute_faculty_distinction _____________________
+tests\test_super_admin_faculty_accountability.py:205: in test_substitute_faculty_distinction
+    assert match["is_substitute"] is True
+E   assert False is True
+____________________ test_session_detail_and_audit_history ____________________
+tests\test_super_admin_faculty_accountability.py:306: in test_session_detail_and_audit_history
+    assert len(data["roster"]) > 0
+E   assert 0 > 0
+E    +  where 0 = len([])
+________ test_super_admin_student_create_triggers_sync_and_updates_hod ________
+tests\test_sync_and_performance.py:135: in test_super_admin_student_create_triggers_sync_and_updates_hod
+    assert after_count == initial_count + 1
+E   assert 6 == (6 + 1)
+________________ test_batch_attendance_calculation_performance ________________
+tests\test_sync_and_performance.py:245: in test_batch_attendance_calculation_performance
+    assert len(students) >= 50, "Need realistic student count for performance test"
+E   AssertionError: Need realistic student count for performance test
+E   assert 1 >= 50
+E    +  where 1 = len([<app.models.student.Student object at 0x00000162179CE610>])
+=========================== short test summary info ===========================
+SKIPPED [1] tests\legacy\test_milestone1.py:203: Missing fixture: legacy M1 root prototype scripts migrated into app/
+SKIPPED [1] tests\test_account_inventory_workbook.py:22: Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx
+SKIPPED [1] tests\test_account_inventory_workbook.py:26: Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx
+SKIPPED [1] tests\test_account_inventory_workbook.py:39: Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx
+SKIPPED [1] tests\test_account_inventory_workbook.py:57: Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx
+SKIPPED [1] tests\test_account_inventory_workbook.py:70: Missing fixture: reports/go-On_Complete_Account_Inventory_and_Credential_Access.xlsx
+SKIPPED [1] tests\test_attendance_start_time_unlock.py:122: No class advisor configured for class section
+SKIPPED [1] tests\test_attendance_start_time_unlock.py:199: No class advisor configured
+SKIPPED [4] tests\test_class2_account_validation_e2e.py:27: Confidential DOCX does not exist at C:\Users\Abishek\Documents\Attendance_Marker\CLASS2_STUDENT_CREDENTIALS.docx
+SKIPPED [1] tests\test_demo_files_validation.py:83: Missing fixture: jeson demo/go_on_subjects.json
+SKIPPED [1] tests\test_demo_files_validation.py:116: Missing fixture: jeson demo/go_on_faculty_details.json
+SKIPPED [1] tests\test_demo_files_validation.py:149: Missing fixture: jeson demo/go_on_timetable.json
+SKIPPED [1] tests\test_demo_files_validation.py:192: Missing fixture: go_on_timetable_adapted_test.json
+SKIPPED [1] tests\test_master_audit_verification.py:360: Demo photo not present
+SKIPPED [1] tests\test_super_admin_bulk_import_audit.py:110: Missing fixture: go_on_timetable_import_test.json
+SKIPPED [1] tests\test_super_admin_bulk_import_audit.py:153: Missing fixture: go_on_timetable_adapted_test.json
+= 91 failed, 266 passed, 19 skipped, 588 deselected, 14 errors in 76.22s (0:01:16) =
