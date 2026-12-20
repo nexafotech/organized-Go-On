@@ -1,10 +1,14 @@
 # GO-ON `v2.3.2` (`2.3.2+44`) Release Go / No-Go Gate Checklist
 
-**Rule:** Do **NOT** publish the signed APK to users in Super Admin (`/admin` → App Updates) or promote production until every gate below is **GREEN** (`PASS`).
+**Rule:** Do **NOT** publish the signed APK to users in Super Admin (`/admin` → App Updates) or promote production until [`scripts/release_preflight.py`](../scripts/release_preflight.py) returns **`VERDICT: GO`** (`exit 0`, run with `--live`) and every gate below is **GREEN** (`PASS`).
+
+```bash
+python scripts/release_preflight.py --live
+```
 
 | # | Release Gate | Verification Method / Evidence Required | Status |
 |---|---|---|---|
-| 1 | **Automated Code & DB Tests Green** | `flutter analyze --no-pub` (`0` issues), `flutter test --no-pub` (`637` passed, `0` failed), SQLite (`567` passed, `0` failed), PostgreSQL 16.2 (`567` passed, `0` failed), and release/ops script suite (`24` passed, `0` failed). Archived in [`release_artifacts/v2.3.2/TEST_REPORT.md`](../release_artifacts/v2.3.2/TEST_REPORT.md). | `[x] PASS (code-frozen v2.3.2+44 @ 0c8c5d0)` |
+| 1 | **Automated Code & DB Tests Green** | `flutter analyze --no-pub` (`0` issues), `flutter test --no-pub` (`637` passed, `0` failed), SQLite (`581` passed, `0` failed), PostgreSQL 16.2 (`581` passed, `0` failed), plus preflight, phone-update, password-reset, and readiness unit tests (`TEST_REPORT.md` + `release_preflight.py` `Tests` gate). Archived in [`release_artifacts/v2.3.2/TEST_REPORT.md`](../release_artifacts/v2.3.2/TEST_REPORT.md). | `[x] PASS (verified @ d9e8cab)` |
 | 2 | **Live SPKI Pins Verified** | `./scripts/check_pins_live.sh goonapi.catalystappsail.in "$GOON_SPKI_PINS"` exits `0` matching the **live leaf certificate**, expiry warning `< 30 days` is clear, backup pin is an **owned** offline keypair, and Zoho Catalyst AppSail's cert/key rotation schedule is confirmed in writing (`docs/CERT_PINNING.md`). | `[ ] OWNER ACTION` |
 | 3 | **Release Keystore & APK Signature Verified** | APK built cleanly via `./scripts/build_release_apk.sh --expected-tag v2.3.2` using the permanent release keystore stored **outside** the repo and backed up in **2 independent locations** (`docs/KEYSTORE_GUIDE.md`). `apksigner verify --print-certs` confirms institutional DN (not Debug); APK SHA-256 recorded below and in `release_artifacts/v2.3.2/SUPER_ADMIN_UPDATE_ENTRY.md`. | `[ ] OWNER ACTION` |
 | 4 | **Backup SHA-256, Migration & Restore Verified** | Fresh pre-cutover snapshot taken with `./scripts/backup_db.sh` and `.sha256` verified off-host; `scripts/migrate_sqlite_to_postgres.py` reports `[PASS] 100% row-count parity verified`; staging restore drill passed via `./scripts/restore_db.sh --allow-remote-nonprod`. | `[ ] OWNER ACTION (local 200k PG16 rehearsal PASS)` |
@@ -15,7 +19,8 @@
 | 9 | **QA Phone Restored & Re-Tested** | Phone settings checklist verified in `docs/DEPLOY_RUNBOOK.md` (font scale, rotation, proxy off, screen lock on, USB debugging off, Stay awake off). | `[ ] OWNER ACTION` |
 
 ### Release Metadata Sign-Off
-- **Release Tag / Commit:** `v2.3.2` (`2.3.2+44`, branch `release/v2.3.4-final`)
+- **Release Tag / Commit:** `v2.3.2` (`2.3.2+44`, branch `release/v2.3.5-readiness` @ `d9e8cab`)
+- **Automated Gate (`python scripts/release_preflight.py --live`):** `________________ (GO / NO-GO)`
 - **Signed APK Path & SHA-256:** `________________________________________________`
 - **Backup DB File & SHA-256:** `________________________________________________`
 - **Signer Certificate SHA-256:** `________________________________________________`

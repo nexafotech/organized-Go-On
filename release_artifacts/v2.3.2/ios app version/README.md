@@ -7,7 +7,7 @@
 ## 1. Metadata Snapshot
 - **Bundle ID (`PRODUCT_BUNDLE_IDENTIFIER`):** `com.aifaceattendance.attendanceMarkerMobile` (`RunnerTests`: `com.aifaceattendance.attendanceMarkerMobile.RunnerTests`)
 - **Version & Build (`mobile/pubspec.yaml`):** `2.3.2` (Build `44` -> `2.3.2+44`, mapped via `$(FLUTTER_BUILD_NAME)` and `$(FLUTTER_BUILD_NUMBER)`)
-- **Release Code Commit Hash:** `0c8c5d0` (branch `release/v2.3.4-final`; see [`version_snapshot.json`](./version_snapshot.json))
+- **Release Code Commit Hash:** `d9e8cab` (branch `release/v2.3.5-readiness`; see [`version_snapshot.json`](./version_snapshot.json))
 - **Firebase Config Reference (path only, NOT copied):** `mobile/ios/Runner/GoogleService-Info.plist` *(still contains a placeholder key `AIzaSyDev...` — replace from Firebase Console before any real iOS build)*
 - **ExportOptions Snapshots in This Folder:** [`ExportOptions.plist`](./ExportOptions.plist), [`ExportOptions-Development.plist`](./ExportOptions-Development.plist), [`ExportOptions-AdHoc.plist`](./ExportOptions-AdHoc.plist), [`ExportOptions-AppStore.plist`](./ExportOptions-AppStore.plist)
 
