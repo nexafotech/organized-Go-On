@@ -12,7 +12,7 @@ MOBILE_DIR="$PROJECT_ROOT/mobile"
 DIST_DIR="$PROJECT_ROOT/dist"
 
 EXPORT_METHOD="${1:-development}"
-TEAM_ID="${2:-$DEVELOPMENT_TEAM}"
+TEAM_ID="${2:-${DEVELOPMENT_TEAM:-}}"
 EXPORT_PLIST="$MOBILE_DIR/ios/ExportOptions-${EXPORT_METHOD^}.plist"
 if [ ! -f "$EXPORT_PLIST" ]; then
     EXPORT_PLIST="$MOBILE_DIR/ios/ExportOptions.plist"
@@ -30,6 +30,11 @@ echo "Project Root:  $PROJECT_ROOT"
 echo "Export Method: $EXPORT_METHOD"
 echo "Export Plist:  $EXPORT_PLIST"
 echo "=========================================================="
+
+# 0. SPKI Pin Enforcement (fails loudly even before macOS check)
+echo ""
+echo "[Step 0/6] Validating production SPKI pins..."
+bash "$SCRIPT_DIR/validate_spki_pins.sh"
 
 # 1. Environment Verification
 echo ""
@@ -55,9 +60,15 @@ cd ..
 
 # 3. Build & Archive with Codesign
 echo ""
-echo "[Step 3/6] Building signed iOS IPA with Flutter..."
+echo "[Step 3/6] Verifying live server SPKI pins and building signed iOS IPA..."
+if [[ "${GOON_ENV:-production}" == "production" ]]; then
+    bash "$SCRIPT_DIR/check_pins_live.sh" "${GOON_PIN_HOST:-goonapi.catalystappsail.in}" "$GOON_SPKI_PINS"
+fi
 # Note: Do NOT use --no-codesign!
-flutter build ipa --release --export-options-plist="$EXPORT_PLIST" -v
+flutter build ipa --release \
+  --dart-define=GOON_ENV="${GOON_ENV:-production}" \
+  --dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}" \
+  --export-options-plist="$EXPORT_PLIST" -v
 
 IPA_PATH=$(find "$MOBILE_DIR/build/ios/ipa" -name "*.ipa" | head -n 1)
 if [ -z "$IPA_PATH" ] || [ ! -f "$IPA_PATH" ]; then

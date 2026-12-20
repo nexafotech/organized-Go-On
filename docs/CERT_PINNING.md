@@ -120,3 +120,19 @@ Because `AppUpdateService` also enforces SPKI pinning when connecting to `goonap
    - **MDM / Campus IT:** Push the signed `app-release.apk` to managed college devices via MDM.
    - **Staff / Student channels (WhatsApp / official college email / notice board):** Send faculty, HODs, and students the direct download link (or verified APK + instructions to tap to install over the existing app) plus the expected SHA-256 checksum.
 4. **Post-recovery:** Once users are on the fixed APK, also upload the same signed APK to Super Admin Console (`/admin` → **App Updates**) for stragglers whose old version was not yet pinned or for tracking release history.
+
+---
+
+## 6. iOS Pinning & Build Coverage Audit
+
+### What IS Covered
+- **Shared Dart TLS runtime:** Because `mobile/lib/services/http_client_factory.dart` selects `http_client_factory_io.dart` for all non-web targets (`!kIsWeb`), iOS executes the exact same `CertificatePinningConfig.fromEnvironment()` (`--dart-define=GOON_SPKI_PINS`), `HttpClient.connectionFactory` / `SecureSocket` leaf SPKI verification, `"Secure connection failed"` error path (with no unpinned fallback), and startup `CertificatePinningConfig.assertReleasePinsValid()` guard as Android.
+- **Release build gates (`scripts/validate_spki_pins.sh`):**
+  - `mobile/ios/Runner.xcodeproj/project.pbxproj` runs `Validate SPKI Pins` (`scripts/validate_spki_pins.sh --xcode`) on `Release` builds (decodes Flutter `DART_DEFINES` and aborts Xcode builds if `GOON_SPKI_PINS` is missing, has placeholders, or has fewer than 2 distinct valid pins).
+  - `scripts/build_signed_ios_ipa.sh` and `codemagic.yaml` (`flutter-ios-workflow` and `ios-native-workflow`) invoke `scripts/validate_spki_pins.sh` + `scripts/check_pins_live.sh` and pass `--dart-define=GOON_ENV` and `--dart-define=GOON_SPKI_PINS` into `flutter build ipa --release` / `flutter build ios --release`.
+
+### What Is NOT Covered / NOT Verified (Pilot Is Android-Only)
+- **No macOS / Xcode / Apple signing environment:** Verification in this Windows workspace tested `scripts/validate_spki_pins.sh` and `.pbxproj` / CI wiring only. Compiling `.ipa`, running `xcodebuild`, and testing live TLS handshakes on physical iOS hardware remain **NOT VERIFIED**.
+- **ATS & iOS Firebase plist remain unfinished for production iOS:**
+  - `mobile/ios/Runner/Info.plist` currently sets `NSAppTransportSecurity` -> `NSAllowsArbitraryLoads = true` (must be removed/scoped before App Store/TestFlight distribution).
+  - `mobile/ios/Runner/GoogleService-Info.plist` still holds a simulated dev placeholder key (`AIzaSyDev...`) and must be replaced from Firebase Console with bundle ID restrictions before iOS release.

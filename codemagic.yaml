@@ -19,6 +19,12 @@ workflows:
           include: true
           source: true
     scripts:
+      - name: Validate production SPKI pins
+        script: |
+          bash scripts/validate_spki_pins.sh
+          if [ "${GOON_ENV:-production}" = "production" ]; then
+            bash scripts/check_pins_live.sh "${GOON_PIN_HOST:-goonapi.catalystappsail.in}" "$GOON_SPKI_PINS"
+          fi
       - name: Set up code signing settings on Xcode project
         script: |
           xcode-project use-profiles 2>/dev/null || true
@@ -35,10 +41,15 @@ workflows:
           cd mobile
           if [ -f /Users/builder/export_options.plist ]; then
             echo "Using Codemagic provisioned signing profile..."
-            flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+            flutter build ipa --release \
+              --dart-define=GOON_ENV="${GOON_ENV:-production}" \
+              --dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}" \
+              --export-options-plist=/Users/builder/export_options.plist
           else
             echo "Free tier / Sideloadly workflow: Compiling native release iOS application..."
-            flutter build ios --release --no-codesign
+            flutter build ios --release --no-codesign \
+              --dart-define=GOON_ENV="${GOON_ENV:-production}" \
+              --dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}"
             mkdir -p build/ios/ipa/Payload
             cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
             cd build/ios/ipa
@@ -72,6 +83,12 @@ workflows:
           include: true
           source: true
     scripts:
+      - name: Validate production SPKI pins
+        script: |
+          bash scripts/validate_spki_pins.sh
+          if [ "${GOON_ENV:-production}" = "production" ]; then
+            bash scripts/check_pins_live.sh "${GOON_PIN_HOST:-goonapi.catalystappsail.in}" "$GOON_SPKI_PINS"
+          fi
       - name: Install CocoaPods
         script: |
           cd mobile/ios
