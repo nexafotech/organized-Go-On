@@ -191,7 +191,7 @@ def run_watch(
             "POST",
             f"{base}/api/v1/auth/login",
             timeout,
-            json={"username": username, "password": password},
+            json={"username_or_email": username, "password": password},
         )
         if login_resp is None:
             record(f"{role_name} login", "FAIL", l_ms, f"Connection error ({l_err})")
