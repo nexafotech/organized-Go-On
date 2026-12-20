@@ -7,22 +7,27 @@
 # Never prints DATABASE_URL passwords or credentials.
 #
 # Usage:
-#   ./scripts/restore_db.sh [--i-know-this-is-prod] <dump_file> <target_db_url>
+#   ./scripts/restore_db.sh [--allow-remote-nonprod] [--i-know-this-is-prod] <dump_file> <target_db_url>
 
 set -euo pipefail
 
 ALLOW_PROD=0
+ALLOW_REMOTE_NONPROD=0
 POSITIONAL=()
 
 usage() {
   cat <<'EOF'
 Usage:
-  ./scripts/restore_db.sh [--i-know-this-is-prod] <dump_file> <target_db_url>
+  ./scripts/restore_db.sh [--allow-remote-nonprod] [--i-know-this-is-prod] <dump_file> <target_db_url>
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --allow-remote-nonprod)
+      ALLOW_REMOTE_NONPROD=1
+      shift
+      ;;
     --i-know-this-is-prod)
       ALLOW_PROD=1
       shift
@@ -93,13 +98,14 @@ if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
 fi
 echo "PASS: SHA-256 verified (${ACTUAL_SHA})."
 
-# 2. Validate PostgreSQL URL and block production-looking targets unless --i-know-this-is-prod is set
-SAFE_TARGET_LABEL="$("$PY_BIN" - "$TARGET_DB_URL" "$ALLOW_PROD" <<'PY'
+# 2. Validate PostgreSQL URL and enforce local / non-prod / prod safety guards
+SAFE_TARGET_LABEL="$("$PY_BIN" - "$TARGET_DB_URL" "$ALLOW_PROD" "$ALLOW_REMOTE_NONPROD" <<'PY'
 import os, re, sys
 from urllib.parse import urlparse
 
 raw_url = sys.argv[1].strip()
 allow_prod = sys.argv[2] == "1"
+allow_remote_nonprod = sys.argv[3] == "1"
 
 if not raw_url.lower().startswith(("postgres://", "postgresql://", "postgresql+")):
     print("ERROR: target_db_url must be a PostgreSQL connection URI.", file=sys.stderr)
@@ -116,10 +122,12 @@ is_local_host = host in ("127.0.0.1", "localhost", "::1") or (
     not host and ("host=/" in query_low or "host=%2f" in query_low or "127.0.0.1" in query_low or "localhost" in query_low)
 )
 
-prod_markers = re.compile(r"(prod|production|live|catalyst|rds\.amazonaws|supabase|neon\.tech|azure|cloud|goonapi)", re.IGNORECASE)
+prod_markers = re.compile(
+    r"(?:(?:^|[^a-z])(?:prod|production|live|goonapi)(?:[^a-z]|$)|catalyst|rds\.amazonaws|supabase|neon\.tech|azure|cloud)",
+    re.IGNORECASE,
+)
 looks_prod = (
     os.getenv("ENVIRONMENT", "").strip().lower() in ("production", "prod")
-    or not is_local_host
     or bool(prod_markers.search(host))
     or bool(prod_markers.search(dbname))
     or bool(prod_markers.search(query_low))
@@ -131,8 +139,16 @@ safe_label = f"{safe_host}{safe_port}/{dbname or '<default>'}"
 
 if looks_prod and not allow_prod:
     print(
-        f"REFUSED: Target database ({safe_label}) appears to be a production or non-local environment. "
+        f"REFUSED: Target database ({safe_label}) appears to be a production environment. "
         "Re-run with --i-know-this-is-prod if restoring production is intentional.",
+        file=sys.stderr,
+    )
+    sys.exit(3)
+
+if not is_local_host and not allow_remote_nonprod and not allow_prod:
+    print(
+        f"REFUSED: Target database ({safe_label}) is a remote (non-localhost) host. "
+        "Re-run with --allow-remote-nonprod for staging/non-prod targets, or --i-know-this-is-prod for production.",
         file=sys.stderr,
     )
     sys.exit(3)

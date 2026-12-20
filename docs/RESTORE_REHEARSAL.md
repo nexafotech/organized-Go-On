@@ -7,11 +7,14 @@ Documenting end-to-end verification of `scripts/backup_db.sh` paired with [`scri
 ## 1. Restore Safeguards Implemented (`scripts/restore_db.sh`)
 
 ```bash
-./scripts/restore_db.sh [--i-know-this-is-prod] <dump_file> <target_db_url>
+./scripts/restore_db.sh [--allow-remote-nonprod] [--i-know-this-is-prod] <dump_file> <target_db_url>
 ```
 
 1. **Mandatory SHA-256 verification:** Reads `<dump_file>.sha256` and compares its recorded SHA-256 digest against `<dump_file>` before touching any database. Missing or mismatched checksums fail immediately (`exit 1`).
-2. **Production safety interlock:** Parses `<target_db_url>` without printing credentials. Any non-local host, `ENVIRONMENT=production`/`prod`, or host/database/query containing `prod`, `production`, `live`, `catalyst`, `rds.amazonaws`, `supabase`, `neon.tech`, `azure`, `cloud`, or `goonapi` is **refused (`exit 3`)** unless `--i-know-this-is-prod` is explicitly passed.
+2. **Production & remote safety interlocks:** Parses `<target_db_url>` without printing credentials.
+   - Localhost targets (`127.0.0.1`, `localhost`, `::1`, local socket) are allowed by default unless they look like production.
+   - Remote (non-localhost) staging/test targets require `--allow-remote-nonprod` (`exit 3` if omitted).
+   - Any URL or `ENVIRONMENT=production`/`prod` matching production markers (`prod`, `production`, `live`, `catalyst`, `rds.amazonaws`, `supabase`, `neon.tech`, `azure`, `cloud`, `goonapi`) is **refused (`exit 3`) even when `--allow-remote-nonprod` is passed**, unless `--i-know-this-is-prod` is explicitly specified.
 3. **Clean restore (`pg_restore`):** Executes `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error`.
 4. **Post-restore verification (`psql`):**
    - Queries exact row counts for **`users`**, **`students`**, **`attendance_records`**, and **`class_sessions`** (the codebase tables corresponding to users, students, attendance, and sessions).

@@ -212,3 +212,95 @@ def test_backup_and_restore_postgres_e2e_and_safety_guards():
                 assert dst_counts == src_counts
             finally:
                 dst_engine.dispose()
+
+
+@pytest.mark.skipif(_find_git_bash() is None, reason="bash not available")
+def test_restore_db_guard_flags_local_remote_staging_and_prod():
+    bash = _find_git_bash()
+    assert bash is not None
+
+    with tempfile.TemporaryDirectory(prefix="goon_restore_guards_") as tmp_dir:
+        tmp_path = pathlib.Path(tmp_dir)
+        dump_file = tmp_path / "sample.dump"
+        dump_file.write_bytes(b"PGDMP-SYNTHETIC")
+        import hashlib
+
+        digest = hashlib.sha256(dump_file.read_bytes()).hexdigest()
+        (tmp_path / "sample.dump.sha256").write_text(f"{digest}  sample.dump\n", encoding="utf-8")
+
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "pg_restore").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        (bin_dir / "psql").write_text(
+            "#!/usr/bin/env bash\n"
+            "sql=$(cat)\n"
+            "if echo \"$sql\" | grep -q 'orphan_'; then\n"
+            "  printf 'orphan_students_user_id|0\\norphan_attendance_student_id|0\\norphan_attendance_session_id|0\\n'\n"
+            "else\n"
+            "  printf 'users|1\\nstudents|1\\nattendance_records|1\\nclass_sessions|1\\n'\n"
+            "fi\n",
+            encoding="utf-8",
+        )
+        os.chmod(bin_dir / "pg_restore", 0o755)
+        os.chmod(bin_dir / "psql", 0o755)
+
+        env = os.environ.copy()
+        env["MSYS_NO_PATHCONV"] = "1"
+        env["ENVIRONMENT"] = "staging"
+        env["PATH"] = f"{str(bin_dir).replace(os.sep, '/')}:{env.get('PATH', '')}"
+
+        dump_unix = str(dump_file).replace("\\", "/")
+
+        def _run(*args: str, extra_env: dict[str, str] | None = None):
+            run_env = env.copy()
+            if extra_env:
+                run_env.update(extra_env)
+            return subprocess.run(
+                [bash, str(RESTORE_SCRIPT).replace("\\", "/"), *args],
+                cwd=str(REPO_ROOT),
+                env=run_env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+
+        # 1. Local target allowed by default
+        res_local = _run(dump_unix, "postgresql://u:p@127.0.0.1:5432/goon_local")
+        assert res_local.returncode == 0, res_local.stdout + res_local.stderr
+
+        # 2. Remote non-prod refused by default
+        res_remote_default = _run(dump_unix, "postgresql://u:p@staging-db.internal:5432/goon_staging")
+        assert res_remote_default.returncode == 3
+        assert "--allow-remote-nonprod" in res_remote_default.stderr
+
+        # 3. Remote non-prod allowed with --allow-remote-nonprod
+        res_remote_ok = _run("--allow-remote-nonprod", dump_unix, "postgresql://u:p@staging-db.internal:5432/goon_staging")
+        assert res_remote_ok.returncode == 0, res_remote_ok.stdout + res_remote_ok.stderr
+
+        # 4. Prod-looking URL refused even with --allow-remote-nonprod
+        for prod_url in (
+            "postgresql://u:p@prod-db.internal:5432/goon_staging",
+            "postgresql://u:p@db.internal:5432/goon_prod",
+            "postgresql://u:p@my.catalyst.internal:5432/goon_staging",
+        ):
+            res_prod_blocked = _run("--allow-remote-nonprod", dump_unix, prod_url)
+            assert res_prod_blocked.returncode == 3
+            assert "--i-know-this-is-prod" in res_prod_blocked.stderr
+
+        # 5. ENVIRONMENT=production refused even for staging URL + --allow-remote-nonprod
+        res_env_prod_blocked = _run(
+            "--allow-remote-nonprod",
+            dump_unix,
+            "postgresql://u:p@staging-db.internal:5432/goon_staging",
+            extra_env={"ENVIRONMENT": "production"},
+        )
+        assert res_env_prod_blocked.returncode == 3
+        assert "--i-know-this-is-prod" in res_env_prod_blocked.stderr
+
+        # 6. Explicit --i-know-this-is-prod allows prod target
+        res_prod_ok = _run(
+            "--i-know-this-is-prod",
+            dump_unix,
+            "postgresql://u:p@prod-db.catalyst.internal:5432/goon_prod",
+        )
+        assert res_prod_ok.returncode == 0, res_prod_ok.stdout + res_prod_ok.stderr
