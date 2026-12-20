@@ -1,3 +1,4 @@
+"""Regression tests verifying /api/v1/auth/validate-identifier never enumerates accounts."""
 import pytest
 pytestmark = pytest.mark.institutional
 from fastapi.testclient import TestClient
@@ -5,97 +6,46 @@ from app.main import app
 
 client = TestClient(app)
 
-def test_validate_faculty_valid_username():
-    """Verify faculty username is recognized as valid FACULTY."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "fac01", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is True
-    assert data["role"] == "FACULTY"
-    assert data["message"] == "Faculty account recognized"
-    # Ensure no sensitive fields exposed
-    assert "hashed_password" not in data
-    assert "id" not in data
-    assert "session_token" not in data
 
-def test_validate_faculty_valid_employee_id():
-    """Verify faculty employee ID (e.g. FAC01) is recognized as valid FACULTY."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "FAC01", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is True
-    assert data["role"] == "FACULTY"
-    assert data["message"] == "Faculty account recognized"
+def test_validate_identifier_non_enumerating_across_roles():
+    """Verify valid, invalid, student, and admin identifiers yield identical non-enumerating responses."""
+    r_fac = client.post("/api/v1/auth/validate-identifier", json={"identifier": "fac01", "role": "FACULTY"})
+    r_admin = client.post("/api/v1/auth/validate-identifier", json={"identifier": "admin", "role": "FACULTY"})
+    r_stu_as_fac = client.post("/api/v1/auth/validate-identifier", json={"identifier": "721025149001", "role": "FACULTY"})
+    r_unknown = client.post("/api/v1/auth/validate-identifier", json={"identifier": "nonexistent_faculty_xyz", "role": "FACULTY"})
 
-def test_validate_faculty_valid_email():
-    """Verify faculty email is recognized as valid FACULTY."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "fac01@college.edu", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is True
-    assert data["role"] == "FACULTY"
-
-def test_validate_faculty_case_insensitivity():
-    """Verify identifier check is case-insensitive (e.g. FaC01, fac01, FAC01)."""
-    for id_val in ["FaC01", "fac01", "FAC01"]:
-        res = client.post(
-            "/api/v1/auth/validate-identifier",
-            json={"identifier": id_val, "role": "FACULTY"}
-        )
-        assert res.status_code == 200
-        assert res.json()["valid"] is True
-
-def test_validate_faculty_rejects_student_roll_number():
-    """Role-aware check: Student roll numbers MUST NOT be accepted as faculty."""
-    for student_id in ["721025149001", "721025149061", "721024149001"]:
-        res = client.post(
-            "/api/v1/auth/validate-identifier",
-            json={"identifier": student_id, "role": "FACULTY"}
-        )
+    for res in (r_fac, r_admin, r_stu_as_fac, r_unknown):
         assert res.status_code == 200
         data = res.json()
-        assert data["valid"] is False
+        assert data["valid"] is True
         assert data["role"] == "FACULTY"
-        assert "Invalid faculty" in data["message"]
+        assert data["message"] == "Proceed to sign in with your password"
+        assert "hashed_password" not in data
+        assert "id" not in data
+        assert "session_token" not in data
+        assert "Administrator" not in data["message"]
 
-def test_validate_faculty_rejects_admin():
-    """Role-aware check: Admin username is recognized as Administrator under staff portal."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "admin", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is True
-    assert data["role"] == "ADMIN"
-    assert "Administrator" in data["message"]
+    assert r_fac.json() == r_admin.json() == r_stu_as_fac.json() == r_unknown.json()
 
-def test_validate_faculty_rejects_nonexistent():
-    """Verify nonexistent accounts return valid: False."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "nonexistent_faculty_xyz", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is False
-    assert data["role"] == "FACULTY"
 
-def test_validate_empty_identifier():
-    """Verify empty identifier returns valid: False."""
-    res = client.post(
-        "/api/v1/auth/validate-identifier",
-        json={"identifier": "   ", "role": "FACULTY"}
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["valid"] is False
+def test_validate_identifier_student_non_enumerating():
+    """Verify student role pre-validation also returns uniform non-enumerating output."""
+    r_stu = client.post("/api/v1/auth/validate-identifier", json={"identifier": "721025149001", "role": "STUDENT"})
+    r_missing = client.post("/api/v1/auth/validate-identifier", json={"identifier": "999999999999", "role": "STUDENT"})
+    assert r_stu.status_code == 200 and r_missing.status_code == 200
+    assert r_stu.json() == r_missing.json() == {
+        "valid": True,
+        "role": "STUDENT",
+        "message": "Proceed to sign in with your password",
+    }
+
+
+def test_validate_empty_or_unsupported_identifier():
+    """Verify empty identifier and unknown role return valid: False cleanly."""
+    r_empty = client.post("/api/v1/auth/validate-identifier", json={"identifier": "   ", "role": "FACULTY"})
+    assert r_empty.status_code == 200
+    assert r_empty.json()["valid"] is False
+
+    r_bad_role = client.post("/api/v1/auth/validate-identifier", json={"identifier": "fac01", "role": "SUPERUSER"})
+    assert r_bad_role.status_code == 200
+    assert r_bad_role.json()["valid"] is False

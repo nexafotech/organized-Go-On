@@ -178,14 +178,6 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if getattr(user, 'is_deleted', False) or not user.is_active:
-        verify_dummy_password(login_data.password)
-        _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Account disabled or removed", client_ip)
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is disabled or has been removed. Contact system administrator.",
-        )
-
     # 1. Enforce account lockout BEFORE verifying password (still equalize bcrypt timing)
     locked_until = normalize_utc_datetime(user.locked_until)
     if locked_until and locked_until > datetime.now(timezone.utc):
@@ -196,8 +188,22 @@ def login(
             detail="Account is temporarily locked due to multiple failed login attempts. Please try again later.",
         )
 
-    # 2. Securely verify password using bcrypt hash (strict exact match)
+    # 2. Verify password BEFORE exposing disabled/deleted status so wrong-password probes cannot enumerate disabled accounts
     valid_password = verify_password(login_data.password, user.hashed_password)
+
+    if getattr(user, 'is_deleted', False) or not user.is_active:
+        if not valid_password:
+            _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Incorrect password on disabled or removed account", client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Account disabled or removed", client_ip)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is disabled or has been removed. Contact system administrator.",
+        )
 
     if not valid_password:
         _handle_failed_login(user, db, max_attempts, lock_minutes)
@@ -331,65 +337,21 @@ def validate_identifier(
             message="Identifier cannot be empty"
         )
 
-    target_role = data.role.upper()
-    if target_role == "FACULTY":
-        user = db.query(User).outerjoin(Faculty, Faculty.user_id == User.id).filter(
-            User.role.in_([UserRole.FACULTY, UserRole.ADMIN, UserRole.HOD, UserRole.PRINCIPAL]),
-            User.is_active == True,
-            or_(
-                func.lower(User.username) == clean_id.lower(),
-                func.lower(User.email) == clean_id.lower(),
-                func.lower(Faculty.employee_id) == clean_id.lower()
-            )
-        ).first()
+    target_role = data.role.strip().upper()
+    if target_role not in ("FACULTY", "STUDENT"):
+        return ValidateIdentifierResponse(
+            valid=False,
+            role=data.role,
+            message="Unsupported role for validation"
+        )
 
-        if user:
-            role_label = (
-                "Administrator" if user.role == UserRole.ADMIN
-                else ("Principal" if user.role == UserRole.PRINCIPAL
-                else ("Head of Department (HOD)" if user.role == UserRole.HOD
-                else "Faculty"))
-            )
-            return ValidateIdentifierResponse(
-                valid=True,
-                role=user.role.value,
-                message=f"{role_label} account recognized"
-            )
-        else:
-            return ValidateIdentifierResponse(
-                valid=False,
-                role="FACULTY",
-                message="Invalid faculty or staff username"
-            )
-    elif target_role == "STUDENT":
-        user = db.query(User).outerjoin(Student, Student.user_id == User.id).filter(
-            User.role == UserRole.STUDENT,
-            User.is_active == True,
-            or_(
-                func.lower(User.username) == clean_id.lower(),
-                func.lower(User.email) == clean_id.lower(),
-                func.lower(User.login_identifier) == clean_id.lower(),
-                func.lower(Student.roll_number) == clean_id.lower()
-            )
-        ).first()
-
-        if user:
-            return ValidateIdentifierResponse(
-                valid=True,
-                role="STUDENT",
-                message="Student account recognized"
-            )
-        else:
-            return ValidateIdentifierResponse(
-                valid=False,
-                role="STUDENT",
-                message="Invalid student identifier"
-            )
-
+    # Equalize timing with dummy bcrypt check and return an identical non-enumerating
+    # response regardless of whether the identifier exists or what internal role it holds.
+    verify_dummy_password(clean_id)
     return ValidateIdentifierResponse(
-        valid=False,
-        role=data.role,
-        message="Unsupported role for validation"
+        valid=True,
+        role=target_role,
+        message="Proceed to sign in with your password"
     )
 
 
@@ -464,14 +426,6 @@ def login_student(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not user.is_active or getattr(user, 'is_deleted', False):
-        verify_dummy_password(login_data.password)
-        _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Student account disabled or deleted", client_ip)
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is disabled. Contact administrator.",
-        )
-
     # 1. Enforce account lockout BEFORE verifying password (still equalize bcrypt timing)
     locked_until = normalize_utc_datetime(user.locked_until)
     if locked_until and locked_until > datetime.now(timezone.utc):
@@ -482,8 +436,22 @@ def login_student(
             detail="Account is temporarily locked due to multiple failed login attempts. Please try again later.",
         )
 
-    # 2. Securely verify password (strict exact match)
+    # 2. Securely verify password BEFORE exposing disabled/deleted status
     valid_password = verify_password(login_data.password, user.hashed_password)
+
+    if not user.is_active or getattr(user, 'is_deleted', False):
+        if not valid_password:
+            _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Student incorrect password on disabled or deleted account", client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Student account disabled or deleted", client_ip)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is disabled. Contact administrator.",
+        )
 
     if not valid_password:
         _handle_failed_login(user, db, max_attempts, lock_minutes)
