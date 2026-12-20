@@ -181,3 +181,20 @@ def test_check_pins_live_unreachable_port_fails():
         f'scripts/check_pins_live.sh "127.0.0.1:{closed_port}" "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="',
     )
     assert res.returncode != 0
+
+
+@pytest.mark.skipif(_find_git_bash() is None, reason="bash not available")
+def test_check_pins_live_handles_slash_prefixed_base64_digest():
+    """Ensure sha256//<43chars>= (digest legitimately starting with '/') keeps its leading '/'."""
+    bash = _find_git_bash()
+    assert bash is not None
+    cmd = (
+        'source <(sed -n "/^normalize_pin()/,/^}/p" scripts/check_pins_live.sh); '
+        'echo "SINGLE=$(normalize_pin \'sha256//DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84=\')"; '
+        'echo "DOUBLE=$(normalize_pin \'sha256///DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84=\')"'
+    )
+    res = _run_bash(bash, cmd)
+    assert res.returncode == 0, res.stderr
+    lines = dict(l.split("=", 1) for l in res.stdout.strip().splitlines() if "=" in l)
+    assert lines["SINGLE"] == "/DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84="
+    assert lines["DOUBLE"] == "/DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84="

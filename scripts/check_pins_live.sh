@@ -35,10 +35,15 @@ normalize_pin() {
   local p="$1"
   p="${p#"${p%%[![:space:]]*}"}"
   p="${p%"${p##*[![:space:]]}"}"
-  p="${p#sha256//}"
-  p="${p#sha256/}"
-  p="${p#SHA256//}"
-  p="${p#SHA256/}"
+  if [[ "$p" == sha256/* || "$p" == SHA256/* ]]; then
+    p="${p#sha256/}"
+    p="${p#SHA256/}"
+    # Only strip an extra '/' if caller wrote sha256//<44-char-base64> (length 45 with leading /),
+    # never when the 44-char Base64 SHA-256 hash itself begins with '/'.
+    if (( ${#p} == 45 )) && [[ "$p" == /* ]]; then
+      p="${p#/}"
+    fi
+  fi
   printf '%s' "$p"
 }
 

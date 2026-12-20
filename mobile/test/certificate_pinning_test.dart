@@ -79,11 +79,21 @@ void main() {
 
     test('matches primary and backup SPKI hashes regardless of prefix style',
         () {
+      // Base64 SHA-256 whose first character is legitimately '/'
+      const slashLeadingPin =
+          'sha256//DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84=';
+      expect(
+        normalizeSpkiPin(slashLeadingPin),
+        equals('/DVrurASQJVeyUynbrUA2j6tbugUjM9Q1RCBUuo9H84='),
+      );
+      expect(isPlaceholderOrInvalidSpkiPin(slashLeadingPin), isFalse);
+
       final config = CertificatePinningConfig(
         pinnedHost: 'goonapi.catalystappsail.in',
         pins: [
           primaryPin,
           backupPin.replaceFirst('sha256/', 'sha256//'),
+          slashLeadingPin,
         ],
         isReleaseMode: true,
         isWeb: false,
@@ -97,6 +107,7 @@ void main() {
       expect(config.matchesCertificateDer(rogueCertV3), isFalse);
       expect(config.matchesSpkiHash(primaryPin), isTrue);
       expect(config.matchesSpkiHash(backupPin), isTrue);
+      expect(config.matchesSpkiHash(slashLeadingPin), isTrue);
       expect(config.matchesSpkiHash(_expectedPinForSpki(rogueSpkiBody)), isFalse);
     });
 

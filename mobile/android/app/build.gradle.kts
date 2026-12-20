@@ -124,7 +124,12 @@ gradle.taskGraph.whenReady {
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .filter { pin ->
-                    val norm = pin.removePrefix("sha256//").removePrefix("sha256/")
+                    val afterPrefix = pin.removePrefix("sha256/").removePrefix("SHA256/")
+                    val norm = if (afterPrefix.startsWith("/") && afterPrefix.length == 45) {
+                        afterPrefix.substring(1)
+                    } else {
+                        afterPrefix
+                    }
                     val upper = norm.uppercase()
                     val hasPlaceholder = upper.contains("PLACEHOLDER") ||
                         upper.contains("REPLACE") ||

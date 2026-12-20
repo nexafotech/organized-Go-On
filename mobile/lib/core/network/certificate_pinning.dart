@@ -134,13 +134,15 @@ String computeSpkiSha256Pin(Uint8List certDer) {
   return 'sha256/${base64.encode(digest.bytes)}';
 }
 
-/// Strips optional `sha256/` or `sha256//` prefixes and whitespace.
+/// Strips optional `sha256/` (or double-slash `sha256//<44-char-b64>`) prefix without
+/// corrupting a 44-character SHA-256 Base64 digest whose first character is `'/'`.
 String normalizeSpkiPin(String rawPin) {
   String s = rawPin.trim();
-  if (s.toLowerCase().startsWith('sha256//')) {
-    s = s.substring(8);
-  } else if (s.toLowerCase().startsWith('sha256/')) {
+  if (s.toLowerCase().startsWith('sha256/')) {
     s = s.substring(7);
+    if (s.startsWith('/') && s.length == 45) {
+      s = s.substring(1);
+    }
   }
   return s.trim();
 }
