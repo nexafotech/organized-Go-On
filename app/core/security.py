@@ -4,12 +4,29 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Union, Any
 from app.core.config import settings
 
+_DUMMY_PASSWORD_HASHES: dict[int, str] = {}
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
         return bcrypt.checkpw(
             plain_password.encode('utf-8'),
             hashed_password.encode('utf-8')
         )
+    except Exception:
+        return False
+
+
+def verify_dummy_password(plain_password: str) -> bool:
+    """Run dummy bcrypt verification using the active gensalt cost to equalize login timing."""
+    try:
+        salt = bcrypt.gensalt()
+        rounds = int(salt.split(b"$")[2])
+        dummy_hash = _DUMMY_PASSWORD_HASHES.get(rounds)
+        if dummy_hash is None:
+            dummy_hash = bcrypt.hashpw(b"__goon_dummy_timing_equalization__", salt).decode("utf-8")
+            _DUMMY_PASSWORD_HASHES[rounds] = dummy_hash
+        return verify_password(plain_password, dummy_hash)
     except Exception:
         return False
 

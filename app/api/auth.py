@@ -6,7 +6,7 @@ from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import verify_password, create_access_token, get_password_hash
+from app.core.security import verify_password, verify_dummy_password, create_access_token, get_password_hash
 from app.core.datetime_utils import normalize_utc_datetime
 from app.core.config import settings
 from app.core.rate_limiter import enforce_rate_limit, get_client_ip
@@ -170,6 +170,7 @@ def login(
             ).first()
 
     if not user:
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, None, "LOGIN_FAILED", identifier, "User not found", client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -178,15 +179,17 @@ def login(
         )
 
     if getattr(user, 'is_deleted', False) or not user.is_active:
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Account disabled or removed", client_ip)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is disabled or has been removed. Contact system administrator.",
         )
 
-    # 1. Enforce account lockout BEFORE verifying password
+    # 1. Enforce account lockout BEFORE verifying password (still equalize bcrypt timing)
     locked_until = normalize_utc_datetime(user.locked_until)
     if locked_until and locked_until > datetime.now(timezone.utc):
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, user.id, "LOGIN_BLOCKED_LOCKED", user.username, "Attempted login on locked account", client_ip)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -453,6 +456,7 @@ def login_student(
         ).first()
 
     if not user:
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, None, "LOGIN_FAILED", clean_id, "Student user not found", client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -461,15 +465,17 @@ def login_student(
         )
 
     if not user.is_active or getattr(user, 'is_deleted', False):
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, user.id, "LOGIN_FAILED", user.username, "Student account disabled or deleted", client_ip)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is disabled. Contact administrator.",
         )
 
-    # 1. Enforce account lockout BEFORE verifying password
+    # 1. Enforce account lockout BEFORE verifying password (still equalize bcrypt timing)
     locked_until = normalize_utc_datetime(user.locked_until)
     if locked_until and locked_until > datetime.now(timezone.utc):
+        verify_dummy_password(login_data.password)
         _log_security_audit(db, user.id, "LOGIN_BLOCKED_LOCKED", user.username, "Student login attempt on locked account", client_ip)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
