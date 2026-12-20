@@ -81,6 +81,19 @@ Executed against `tests/conftest.py`'s isolated 6-student synthetic DB (`SYN-CSE
 | `tests/test_super_admin_faculty_accountability.py` | `3F` | Test-environment issue | Queries `"fac03"`, synthetic `fac_sub == tt_entry` owner, & existing records |
 | `tests/test_sync_and_performance.py` | `2F` | Test-environment issue | Queries `"mathu"`/`"CSE Cyber Security"` and asserts `len(students) >= 50` |
 
+### 3.1 Run Against Disconnected Copy of Local Snapshot DB (`GOON_PYTEST_KEEP_LIVE_DB=1`)
+
+Executed `pytest -m institutional --tb=short -rs` against a disposable copy (`%TEMP%\inst_copy.sqlite`, deleted after run; original database never touched and no raw log committed to avoid storing PII):
+
+- **Result:** **`357 passed, 13 failed, 17 skipped, 602 deselected, 2 errors` (`91.13s`)**
+- **Real application bugs found:** **`0`** (assertions left untouched and unweakened).
+- **Root-cause breakdown of the `13` failures & `2` errors (all historical snapshot/ID drift in DB copy):**
+  - `tests/test_faculty_timetable_system.py` (`6F`, `2E`): `TestGetFacultyScheduleFAC01` & `TestGetActiveAndUpcomingClass` query `faculty_id=3`, which is soft-deleted (`is_deleted=1`, `0` entries) in the current DB snapshot; `TestFacultyTimetableAPI` `admin_token` fixture uses outdated `"admin123"` (`401 Incorrect credentials`).
+  - `tests/test_class2_student_roster.py` (`2F`: `65 == 64`, `120 == 119`) & `tests/test_super_admin_account_management.py` (`1F`: `120 == 119`): DB snapshot now holds `120` student rows (`118` active) instead of `119`.
+  - `tests/test_class2_account_validation_e2e.py` (`2F`): `force_password_change` is now `False` after account password reset, and DB integrity invariant expects `64` vs `65`.
+  - `tests/test_hod_teaching_assignments.py` (`1F`): HOD class roster assertion expects `63`, DB copy returns `67`.
+  - `tests/test_admin_faculty_mobile_column.py` (`1F`): Faculty mobile assertion expects older phone string value in DB.
+
 ---
 
 ## 4. Known Out-of-Scope / Environment Exclusions
