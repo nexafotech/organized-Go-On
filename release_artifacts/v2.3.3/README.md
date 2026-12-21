@@ -8,9 +8,9 @@
 ---
 
 ## Package Contents
-- [`TEST_REPORT.md`](./TEST_REPORT.md) — Exact suite commands, `0` non-institutional failures (`639` Flutter, `589` SQLite, `589` PostgreSQL 16.2, `66` script tests), institutional DB-copy drill classification, and SHA-256 log checksums.
+- [`TEST_REPORT.md`](./TEST_REPORT.md) — Exact suite commands, `0` non-institutional failures (`639` Flutter, `591` SQLite, `591` PostgreSQL 16.2, `67` script tests), SQLite + PostgreSQL 16 institutional DB-copy comparison, and SHA-256 log checksums.
 - [`logs/`](./logs/) — Captured raw outputs from `flutter analyze`, `flutter test`, SQLite, PostgreSQL 16.2, script modules, and synthetic institutional suites.
-- [`MANIFEST.json`](./MANIFEST.json) & [`WEB_SHA256SUMS.txt`](./WEB_SHA256SUMS.txt) — Web bundle build metadata (`2.3.3+45`, `b026886`) and SHA-256 checksums across `mobile/build/web/` and `client/`.
+- [`MANIFEST.json`](./MANIFEST.json) & [`WEB_SHA256SUMS.txt`](./WEB_SHA256SUMS.txt) — Web bundle build metadata (`2.3.3+45`, `30f674b`) and SHA-256 checksums across `mobile/build/web/` and `client/`.
 - [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — End-user facing summary for `v2.3.3`.
 - [`SUPER_ADMIN_UPDATE_ENTRY.md`](./SUPER_ADMIN_UPDATE_ENTRY.md) — Exact `/admin` → App Updates Stage 1 / Stage 2 / Stage 3 field entries (`file_size_bytes`, `sha256_checksum`, `download_url` left as `FILL_AFTER_APK_BUILD`).
 - [`ios app version/`](./ios%20app%20version/) — iOS `2.3.3+45` metadata snapshot & Codemagic build instructions (**pending Codemagic**).

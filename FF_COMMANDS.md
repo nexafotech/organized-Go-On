@@ -2,7 +2,7 @@
 
 > **Status:**
 > - `main` remains untouched at **`082d7ca`** (local tag **`v2.3.1-release`**; pre-merge backup tag **`backup-before-v2.3.1-merge`** at **`f9e1508`**).
-> - Release candidate branch **`release/v2.3.3-final`** carries WP1–WP4 (`fix/web-notifications-bulkimport-ui` @ `d3295a5`), the `2.3.3+45` version bump (`b026886`), the CDN-free rebuilt `client/` bundle (`95/95` SHA-256 matched), and the complete [`release_artifacts/v2.3.3/`](./release_artifacts/v2.3.3/) release package (`82ad965`).
+> - Release candidate branch **`release/v2.3.3-final`** carries WP1–WP4 (`fix/web-notifications-bulkimport-ui` @ `d3295a5`), the `2.3.3+45` version bump & CDN-free rebuilt `client/` bundle (`95/95` SHA-256 matched), the PostgreSQL INT4 login guard & institutional snapshot verification (`4b8d39d`), the hardened runtime tracked-file Secrets preflight scan (`30f674b`), and the aligned [`release_artifacts/v2.3.3/`](./release_artifacts/v2.3.3/) release package.
 > - Nothing has been pushed, deployed, published, rotated, or rewritten in Git history.
 
 ---
