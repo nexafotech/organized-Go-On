@@ -2,7 +2,7 @@ import os
 import shutil
 import json
 
-base_dir = r"e:\originalam"
+base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 web_build = os.path.join(base_dir, "mobile", "build", "web")
 client_dir = os.path.join(base_dir, "client")
 

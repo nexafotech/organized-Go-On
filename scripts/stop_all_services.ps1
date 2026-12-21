@@ -6,7 +6,7 @@
     without terminating unrelated user processes.
 #>
 
-$ProjectRoot = "E:\originalam"
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Write-Host "Stopping go-On localhost services..." -ForegroundColor Cyan
 
 $Ports = @(3000, 8000, 8080)

@@ -1,5 +1,9 @@
+import os
 import sqlite3
 from datetime import datetime, timezone
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IPA_PATH = os.path.join(REPO_ROOT, 'dist', 'go-on-v2.2.2.ipa')
 
 conn = sqlite3.connect('attendance_system.db')
 c = conn.cursor()
@@ -20,7 +24,7 @@ else:
         ) VALUES (
             'ios', 'com.aifaceattendance.attendanceMarkerMobile', '2.2.2', 22,
             1, 'Go-On v2.2.2 iOS Release with real-time biometric synchronization', 0, 1,
-            'E:\\originalam\\dist\\go-on-v2.2.2.ipa', 'go-on-v2.2.2.ipa', 9770594, 'f33a49664824706c51488e9ced2bf619ad1a6fa58b177465ae92f6f11578c8e4',
+            IPA_PATH, 'go-on-v2.2.2.ipa', 9770594, 'f33a49664824706c51488e9ced2bf619ad1a6fa58b177465ae92f6f11578c8e4',
             0, ?, ?, 'NOT_SENT', 0, 0, 0, 0, 0
         )
     """, (now, now))

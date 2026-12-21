@@ -21,7 +21,7 @@ from reportlab.platypus import (
 )
 from reportlab.pdfgen import canvas
 
-PROJECT_ROOT = r"E:\originalam"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOBILE_DIR = os.path.join(PROJECT_ROOT, "mobile")
 REPORTS_DIR = os.path.join(PROJECT_ROOT, "reports")
 QUARANTINE_DIR = os.path.join(PROJECT_ROOT, ".quarantine")
@@ -160,7 +160,7 @@ def main():
     }
     for qpath in quarantine_subdirs.values():
         os.makedirs(qpath, exist_ok=True)
-    print("  [OK] Quarantine directory initialized at E:\\originalam\\.quarantine")
+    print(f"  [OK] Quarantine directory initialized at {QUARANTINE_DIR}")
 
     # 3. CANDIDATES REGISTRATION & CLASSIFICATION
     candidates = [
@@ -1080,11 +1080,11 @@ def build_pdf_report(output_path, summary, records):
     # Metadata Block (width = 532 pt: 266, 266)
     meta_data = [
         [
-            Paragraph("<b>Project Root:</b> E:\\originalam", table_cell_style),
+            Paragraph(f"<b>Project Root:</b> {PROJECT_ROOT}", table_cell_style),
             Paragraph("<b>Target Stack:</b> Flutter 3.29 | FastAPI | Zoho Catalyst", table_cell_style)
         ],
         [
-            Paragraph("<b>Quarantine Store:</b> E:\\originalam\\.quarantine\\", table_cell_style),
+            Paragraph(f"<b>Quarantine Store:</b> {QUARANTINE_DIR}", table_cell_style),
             Paragraph("<b>Audit Date:</b> October 19, 2026 (Report Timestamp 2026-10-18)", table_cell_style)
         ],
         [
@@ -1108,11 +1108,11 @@ def build_pdf_report(output_path, summary, records):
     # Executive Summary
     story.append(Paragraph("1. Executive Summary & Audit Methodology", h1_style))
     story.append(Paragraph(
-        "A rigorous, multi-layer repository audit and safe cleanup was conducted across <b>E:\\originalam</b>. Over past development sprints, the repository accumulated loose scratch frames, ephemeral device test screenshots, temporary WebP/GIF compression tests, empty log files, and unbundled raw design sources. Furthermore, <code>mobile/assets/images</code> contained duplicate splash screens already canonically housed in <code>mobile/assets/branding</code>, inflating the Flutter asset bundle unnecessarily.",
+        f"A rigorous, multi-layer repository audit and safe cleanup was conducted across <b>{PROJECT_ROOT}</b>. Over past development sprints, the repository accumulated loose scratch frames, ephemeral device test screenshots, temporary WebP/GIF compression tests, empty log files, and unbundled raw design sources. Furthermore, <code>mobile/assets/images</code> contained duplicate splash screens already canonically housed in <code>mobile/assets/branding</code>, inflating the Flutter asset bundle unnecessarily.",
         body_style
     ))
     story.append(Paragraph(
-        "<b>Zero-Risk Quarantine Protocol:</b> Rather than executing destructive deletions, all confirmed obsolete files were moved into a non-deployed, git-ignored quarantine structure at <code>E:\\originalam\\.quarantine\\</code>. Protected assets (active attendance SQLite databases, Firebase/FCM configurations, Android native configs, Zoho Catalyst deployment libraries, and historical audit reports) were rigorously shielded.",
+        f"<b>Zero-Risk Quarantine Protocol:</b> Rather than executing destructive deletions, all confirmed obsolete files were moved into a non-deployed, git-ignored quarantine structure at <code>{QUARANTINE_DIR}</code>. Protected assets (active attendance SQLite databases, Firebase/FCM configurations, Android native configs, Zoho Catalyst deployment libraries, and historical audit reports) were rigorously shielded.",
         body_style
     ))
     story.append(Spacer(1, 4))

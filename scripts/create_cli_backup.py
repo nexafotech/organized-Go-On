@@ -2,8 +2,9 @@ import sqlite3
 import os
 import json
 
-src_db = 'E:/originalam/attendance_system.db'
-dst_db = 'E:/originalam/backups/attendance_system_backup_cli_20261113.db'
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+src_db = os.path.join(REPO_ROOT, 'attendance_system.db')
+dst_db = os.path.join(REPO_ROOT, 'backups', 'attendance_system_backup_cli_20261113.db')
 if os.path.exists(dst_db):
     os.remove(dst_db)
 
@@ -34,6 +35,6 @@ meta = {
     "backup_timestamp": "2026-11-13T11:09:00+05:30",
     "records": counts
 }
-with open('E:/originalam/backups/catalyst_env_config_backup_20261113.json', 'w') as f:
+with open(os.path.join(REPO_ROOT, 'backups', 'catalyst_env_config_backup_20261113.json'), 'w') as f:
     json.dump(meta, f, indent=2)
 print("Environment configuration metadata backup created.")

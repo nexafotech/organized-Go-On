@@ -2,7 +2,7 @@ import os
 import shutil
 import glob
 
-BASE_DIR = 'E:/originalam'
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 deleted_items = []
 freed_bytes = 0
 

@@ -6,7 +6,7 @@ import json
 import subprocess
 from datetime import datetime
 
-PROJECT_ROOT = r"E:\originalam"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOBILE_DIR = os.path.join(PROJECT_ROOT, "mobile")
 REPORTS_DIR = os.path.join(PROJECT_ROOT, "reports")
 QUARANTINE_DIR = os.path.join(PROJECT_ROOT, ".quarantine")

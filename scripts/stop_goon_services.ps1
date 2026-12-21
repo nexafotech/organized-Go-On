@@ -17,9 +17,12 @@ foreach ($port in @(8000, 3000)) {
     }
 }
 
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$ProjectPattern = [regex]::Escape($ProjectRoot)
+
 # Kill go-On specific cloudflared if running
 Get-CimInstance Win32_Process -Filter "Name = 'cloudflared.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
-    if ($_.CommandLine -match "3000" -or $_.CommandLine -match "8000" -or $_.ExecutablePath -match "originalam") {
+    if ($_.CommandLine -match "3000" -or $_.CommandLine -match "8000" -or $_.ExecutablePath -match $ProjectPattern) {
         Write-Host "  Stopping go-On cloudflared process (PID $($_.ProcessId))..." -ForegroundColor Gray
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }

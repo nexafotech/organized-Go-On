@@ -17,7 +17,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ProjectRoot = "E:\originalam"
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location -Path $ProjectRoot
 
 Write-Host "=======================================================================" -ForegroundColor Cyan

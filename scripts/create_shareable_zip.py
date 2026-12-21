@@ -3,11 +3,14 @@ import zipfile
 import shutil
 
 def make_zip():
-    source_dir = r"C:\Users\Abishek\Desktop\am-oss"
-    desktop_onedrive = r"C:\Users\Abishek\OneDrive\Desktop"
-    desktop_local = r"C:\Users\Abishek\Desktop"
-    
-    zip_filename = "originalam.zip"
+    source_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    repo_name = os.path.basename(source_dir) or "go-on-project"
+    desktop_onedrive = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop")
+    desktop_local = os.path.join(os.path.expanduser("~"), "Desktop")
+    if not os.path.isdir(desktop_onedrive):
+        desktop_onedrive = desktop_local
+
+    zip_filename = f"{repo_name}.zip"
     dest_zip_onedrive = os.path.join(desktop_onedrive, zip_filename)
     dest_zip_local = os.path.join(desktop_local, zip_filename)
 
@@ -33,7 +36,7 @@ def make_zip():
     release_apk_full = os.path.join(source_dir, release_apk_rel)
     include_release_apk = os.path.exists(release_apk_full)
 
-    temp_zip_path = os.path.join(desktop_onedrive, "originalam_temp.zip")
+    temp_zip_path = os.path.join(desktop_onedrive, f"{repo_name}_temp.zip")
     if os.path.exists(temp_zip_path):
         os.remove(temp_zip_path)
 
@@ -68,8 +71,8 @@ def make_zip():
                 if rel_path.startswith(r"mobile\build") or rel_path.startswith("mobile/build"):
                     continue
 
-                # Top-level folder inside zip: 'originalam'
-                arcname = os.path.join("originalam", rel_path)
+                # Top-level folder inside zip: repo_name
+                arcname = os.path.join(repo_name, rel_path)
 
                 zipf.write(full_path, arcname)
                 total_files += 1
@@ -78,7 +81,7 @@ def make_zip():
         # Include the pre-built release APK if available
         if include_release_apk:
             print(f"Adding pre-built release APK: {release_apk_rel}")
-            arcname = os.path.join("originalam", release_apk_rel)
+            arcname = os.path.join(repo_name, release_apk_rel)
             zipf.write(release_apk_full, arcname)
             total_files += 1
             total_uncompressed_bytes += os.path.getsize(release_apk_full)
