@@ -31,9 +31,10 @@
     return origin;
   }
 
-  function saveAuthMetaToIdb(token, backendUrl) {
+  function saveAuthMetaToIdb(_token, backendUrl) {
+    // SEC-007: Do not store raw JWT tokens in IndexedDB; purge any legacy auth entry and store non-secret backend URL only.
     try {
-      if (!('indexedDB' in window) || !token) return;
+      if (!('indexedDB' in window)) return;
       var req = indexedDB.open('goon_webpush_meta', 1);
       req.onupgradeneeded = function(e) {
         var db = e.target.result;
@@ -43,7 +44,7 @@
         try {
           var db = e.target.result;
           var tx = db.transaction('meta', 'readwrite');
-          tx.objectStore('meta').put({ token: token, backendUrl: backendUrl }, 'auth');
+          tx.objectStore('meta').put({ backendUrl: backendUrl || '' }, 'auth');
         } catch (_) {}
       };
     } catch (_) {}
@@ -129,30 +130,18 @@
       return explicitToken.trim().replace(/^"|"$/g, '');
     }
     try {
-      var candidateKeys = [
-        'flutter.pref_backup_auth_token',
-        'flutter.auth_access_token',
-        'flutter.pref_auth_token',
-        'auth_access_token',
-        'pref_backup_auth_token',
-        'auth_token',
-        'access_token'
+      // SEC-007 / Pass 8: Never read plaintext JWTs from localStorage/sessionStorage; purge legacy keys instead.
+      var legacyKeys = [
+        'pref_backup_auth_token', 'pref_auth_token', 'auth_access_token',
+        'auth_token', 'access_token', 'token', 'jwt_token', 'backup_auth_token'
       ];
-      for (var k = 0; k < candidateKeys.length; k++) {
-        var val = localStorage.getItem(candidateKeys[k]);
-        if (val && typeof val === 'string' && val.trim().length > 10) {
-          return val.replace(/^"|"$/g, '').trim();
+      [window.localStorage, window.sessionStorage].forEach(function(store) {
+        if (!store) return;
+        for (var k = 0; k < legacyKeys.length; k++) {
+          store.removeItem(legacyKeys[k]);
+          store.removeItem('flutter.' + legacyKeys[k]);
         }
-      }
-      for (var i = 0; i < localStorage.length; i++) {
-        var key = localStorage.key(i);
-        if (key && (key.indexOf('token') !== -1 || key.indexOf('auth') !== -1)) {
-          var item = localStorage.getItem(key);
-          if (item && typeof item === 'string' && item.length > 20 && item.indexOf('ey') !== -1) {
-            return item.replace(/^"|"$/g, '').trim();
-          }
-        }
-      }
+      });
       var cookies = document.cookie.split(';');
       for (var j = 0; j < cookies.length; j++) {
         var c = cookies[j].trim();
@@ -168,12 +157,62 @@
   }
 
   var _navHandler = null;
+  var _syncHandler = null;
+  var _syncChannel = null;
+  var _syncStorageKey = 'goon_notif_sync_event';
+
+  function _emitSyncToDart(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof _syncHandler === 'function') {
+      try {
+        _syncHandler(JSON.stringify(payload));
+      } catch (e) {
+        console.warn('[GoOnWebPush] Error executing _syncHandler:', e);
+      }
+    }
+  }
+
+  function _ensureSyncChannel() {
+    if (typeof BroadcastChannel === 'undefined') return null;
+    if (!_syncChannel) {
+      try {
+        _syncChannel = new BroadcastChannel('goon_notifications_sync');
+        _syncChannel.onmessage = function(event) {
+          _emitSyncToDart(event && event.data);
+        };
+      } catch (_) {
+        _syncChannel = null;
+      }
+    }
+    return _syncChannel;
+  }
 
   var GoOnWebPush = {
     getBackendUrl: getBackendBaseUrl,
 
     registerNavigationHandler: function(handler) {
       _navHandler = handler;
+    },
+
+    registerSyncHandler: function(handler) {
+      _syncHandler = handler;
+      _ensureSyncChannel();
+    },
+
+    broadcastSync: function(eventType, userId) {
+      var payload = {
+        type: (eventType || 'sync').toString(),
+        user_id: userId === undefined || userId === null ? null : userId,
+        ts: Date.now()
+      };
+      try {
+        var ch = _ensureSyncChannel();
+        if (ch) ch.postMessage(payload);
+      } catch (_) {}
+      try {
+        window.localStorage.setItem(_syncStorageKey, JSON.stringify(payload));
+      } catch (_) {}
+      return payload;
     },
 
     // --------------------------------------------------------------------------
@@ -313,6 +352,7 @@
 
       var backendRes = await fetch(backendBase + '/api/v1/notifications/web-push/subscribe', {
         method: 'POST',
+        credentials: 'include',
         headers: headers,
         body: JSON.stringify(subPayload)
       });
@@ -353,6 +393,7 @@
             var backendBase = getBackendBaseUrl();
             await fetch(backendBase + '/api/v1/notifications/web-push/unsubscribe', {
               method: 'POST',
+              credentials: 'include',
               headers: headers,
               body: JSON.stringify({ endpoint: endpoint })
             });
@@ -377,6 +418,7 @@
       var backendBase = getBackendBaseUrl();
       var res = await fetch(backendBase + '/api/v1/notifications/web-push/test', {
         method: 'POST',
+        credentials: 'include',
         headers: headers,
         body: JSON.stringify({
           title: 'Go-On — Web Notification Active',
@@ -497,22 +539,54 @@
   };
 
   window.GoOnWebPush = GoOnWebPush;
+  _ensureSyncChannel();
+  window.addEventListener('storage', function(e) {
+    if (e && e.key === _syncStorageKey && e.newValue) {
+      try {
+        _emitSyncToDart(JSON.parse(e.newValue));
+      } catch (_) {}
+    }
+  });
+  // Clean up any legacy token written by older versions to IDB on load.
+  try {
+    if ('indexedDB' in window) {
+      var idbCleanupReq = indexedDB.open('goon_webpush_meta', 1);
+      idbCleanupReq.onsuccess = function(e) {
+        try {
+          var db = e.target.result;
+          if (db.objectStoreNames.contains('meta')) {
+            var tx = db.transaction('meta', 'readwrite');
+            var store = tx.objectStore('meta');
+            var getReq = store.get('auth');
+            getReq.onsuccess = function() {
+              if (getReq.result && getReq.result.token) {
+                store.put({ backendUrl: getReq.result.backendUrl || '' }, 'auth');
+              }
+            };
+          }
+        } catch (_) {}
+      };
+    }
+  } catch (_) {}
 
   // Background registration listener for notification clicks
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function(event) {
-      if (event.data && event.data.type === 'GO_ON_PUSH_SHOWN' && event.data.tag) {
-        try {
-          var shownKey = 'goon_shown_notif_tags_v1';
-          var rawCache = sessionStorage.getItem(shownKey) || '[]';
-          var tagList = JSON.parse(rawCache);
-          if (!Array.isArray(tagList)) tagList = [];
-          if (tagList.indexOf(event.data.tag) === -1) {
-            tagList.push(event.data.tag);
-            if (tagList.length > 80) tagList = tagList.slice(-80);
-            sessionStorage.setItem(shownKey, JSON.stringify(tagList));
-          }
-        } catch (_) {}
+      if (event.data && event.data.type === 'GO_ON_PUSH_SHOWN') {
+        if (event.data.tag) {
+          try {
+            var shownKey = 'goon_shown_notif_tags_v1';
+            var rawCache = sessionStorage.getItem(shownKey) || '[]';
+            var tagList = JSON.parse(rawCache);
+            if (!Array.isArray(tagList)) tagList = [];
+            if (tagList.indexOf(event.data.tag) === -1) {
+              tagList.push(event.data.tag);
+              if (tagList.length > 80) tagList = tagList.slice(-80);
+              sessionStorage.setItem(shownKey, JSON.stringify(tagList));
+            }
+          } catch (_) {}
+        }
+        _emitSyncToDart({ type: 'push_received', ts: Date.now() });
       }
       if (event.data && event.data.type === 'GO_ON_NAVIGATE') {
         var route = event.data.route || '/';
@@ -534,6 +608,17 @@
 
     window.addEventListener('DOMContentLoaded', function() {
       try {
+        // Retire any legacy Firebase SW so goon-webpush-sw.js owns 100% of Web Push events.
+        if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(reg) {
+              var scriptUrl = (reg.active && reg.active.scriptURL) || (reg.installing && reg.installing.scriptURL) || (reg.waiting && reg.waiting.scriptURL) || '';
+              if (scriptUrl.indexOf('firebase-messaging-sw.js') !== -1) {
+                reg.unregister().catch(function() {});
+              }
+            });
+          }).catch(function() {});
+        }
         if (!isIOS() || isStandalone()) {
           var swUrl = getServiceWorkerUrl();
           var swScope = getServiceWorkerScope();

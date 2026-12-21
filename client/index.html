@@ -40,6 +40,20 @@
   <script>
     (function() {
       try {
+        // SEC-007 / Pass 8: Purge legacy plaintext token keys from Web storage before any app code runs.
+        var legacyKeys = [
+          'pref_backup_auth_token', 'pref_auth_token', 'auth_access_token',
+          'auth_token', 'access_token', 'token', 'jwt_token', 'backup_auth_token'
+        ];
+        [window.localStorage, window.sessionStorage].forEach(function(store) {
+          if (!store) return;
+          legacyKeys.forEach(function(k) {
+            store.removeItem(k);
+            store.removeItem('flutter.' + k);
+          });
+        });
+      } catch (e) {}
+      try {
         var mode = localStorage.getItem('flutter.pref_theme_mode');
         if (mode === '"dark"' || mode === 'dark') {
           var style = document.createElement('style');
