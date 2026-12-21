@@ -14242,7 +14242,7 @@ ahp:function ahp(){},
 ahq:function ahq(){},
 ahr:function ahr(){},
 AI(){var s=$.br_
-if(!(s>0))s=44
+if(!(s>0))s=45
 return s},
 rT(a){var s=0,r=A.v(t.Kn),q,p,o
 var $async$rT=A.q(function(b,c){if(b===1)return A.r(c,r)
@@ -16169,7 +16169,7 @@ return A.j(o.F5(),$async$AF)
 case 6:n=a4
 m=A.AI()
 i=$.pq
-if(!(i.length!==0))i="2.3.2"
+if(!(i.length!==0))i="2.3.3"
 l=i
 s=n!=null&&n<m?7:9
 break
@@ -16242,7 +16242,7 @@ case 5:s=2
 break
 case 8:case 4:k=A.AI()
 j=$.pq
-if(!(j.length!==0))j="2.3.2"
+if(!(j.length!==0))j="2.3.3"
 i=b.b
 h=b.c
 g=A.aih(h,i,k,j)
@@ -16269,7 +16269,7 @@ ai8(a){var s=0,r=A.v(t.H),q,p,o
 var $async$ai8=A.q(function(b,c){if(b===1)return A.r(c,r)
 for(;;)switch(s){case 0:o=$.pq
 if(o.length!==0)q=o
-else q="2.3.2"
+else q="2.3.3"
 p=t.M1.a(A.a1(a).c.h(0,A.d7(t.Ak)))
 if(p==null)p=B.mt
 s=2
@@ -91630,7 +91630,7 @@ case 7:m=a0
 if(n.c==null){s=1
 break}l=m!=null&&m.a
 if(l){h=$.pq
-if(!(h.length!==0))h="2.3.2"
+if(!(h.length!==0))h="2.3.3"
 g=A.AI()
 f=m.b
 e=A.aih(m.c,f,g,h)}else e=!1
@@ -91703,7 +91703,7 @@ r=s.a.R()
 q=l.d
 p=!1
 if(q!=null)if(q.a){o=$.pq
-if(!(o.length!==0))o="2.3.2"
+if(!(o.length!==0))o="2.3.3"
 n=A.AI()
 m=q.b
 o=A.aih(q.c,m,n,o)
@@ -91917,7 +91917,7 @@ j=A.l(k,A.z(B.Cp,b?a.z:B.dw,k,k,34),B.h,k,k,new A.k(j,k,h,i,g,k,k,B.k),k,68,k,k,
 i=a.z
 h=A.b("New Update Available!",k,k,k,k,k,A.d(k,k,i,k,k,k,k,k,k,k,k,19,k,k,B.i,k,k,!0,k,k,k,k,k,k,k,k),k,k,k)
 g=$.pq
-if(!(g.length!==0))g="2.3.2"
+if(!(g.length!==0))g="2.3.3"
 s=a.d
 r=a.Q
 g=l.arB(s,"v"+g,r)
@@ -92075,7 +92075,7 @@ s=e.d
 if(s.length!==0&&s!=="com.aifaceattendance.mobile_app")return B.aI
 r=A.AI()
 q=$.pq
-if(!(q.length!==0))q="2.3.2"
+if(!(q.length!==0))q="2.3.3"
 s=e.b
 if(!A.aih(e.c,s,r,q))return B.aI
 p=A.ak(a)
@@ -163047,8 +163047,8 @@ $.aEQ=null
 $.AH=!1
 $.aic=null
 $.aid=null
-$.pq="2.3.2"
-$.br_=44
+$.pq="2.3.3"
+$.br_=45
 $.bvY=!1
 $.bvZ=null
 $.br0=null
@@ -163284,7 +163284,7 @@ s($,"bWr","mJ",()=>A.bt4(null))
 s($,"bWq","mI",()=>A.bt4(null))
 s($,"bYM","bFA",()=>A.bAR(B.fc))
 s($,"c0G","bqD",()=>A.bLw(null,t.uK))
-s($,"bWn","bux",()=>A.bt4("Go-On v2.3.2"))
+s($,"bWn","bux",()=>A.bt4("Go-On v2.3.3"))
 s($,"bYn","jV",()=>{var q=t.S,p=t.CG,o=t.N
 return new A.y5(B.ahM,$.bEK(),A.a([],t.qw),A.b5(q),A.J(q,p),A.b5(q),A.b5(q),A.J(o,p),A.J(o,p),$.ar())})
 s($,"bZ5","Av",()=>new A.DW(A.ew(),$.ar()))

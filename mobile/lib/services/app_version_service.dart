@@ -15,8 +15,8 @@ class AppVersionService with WidgetsBindingObserver {
   static const MethodChannel _nativeUpdateChannel =
       MethodChannel('com.aifaceattendance.mobile_app/app_update');
 
-  static const String fallbackVersionName = '2.3.2';
-  static const int fallbackVersionCode = 44;
+  static const String fallbackVersionName = '2.3.3';
+  static const int fallbackVersionCode = 45;
   static const String fallbackPackageName = 'com.aifaceattendance.mobile_app';
   static const String fallbackAppName = 'Go-On';
 

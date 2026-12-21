@@ -10,7 +10,7 @@ from typing import List
 
 class Settings:
     PROJECT_NAME: str = "Go-On Attendance System"
-    VERSION: str = "2.3.2"
+    VERSION: str = "2.3.3"
     API_V1_STR: str = "/api/v1"
 
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development").lower()
