@@ -21,25 +21,35 @@
 
 ---
 
-## 2. Check Whether the Repo Was Pushed to Any Remote
+## 2. Confirm Remote Exposure Before Scrubbing (Do Not Assume — Verify)
 
-Run read-only checks against configured remotes (`origin` -> `github.com/nexafotech/go-on-app.git` and `organized-go-on` -> `github.com/nexafotech/organized-Go-On.git`):
+> **CRITICAL:** If `main` or any `v2.3.1*` / `audit-complete-v2.3.1` tag has **ever** been pushed or shared outside this local machine (to GitHub, a fork, CI, a zip/bundle, or a collaborator clone), a local `git filter-repo` rewrite **cannot** erase the exposure on external copies. Rotation (Section 3, Step 1) is mandatory either way, and any externally pushed ref also requires force-pushing rewritten refs, purging GitHub PR/cache refs, and collaborator re-cloning.
+
+**Baseline verified locally on `2026-12-21` (read-only `git ls-remote` + `git merge-base --is-ancestor` + reflogs):**
+- `origin` (`https://github.com/nexafotech/go-on-app.git`): `refs/heads/main` @ `449cff3` (`10/20/2026`), **0 tags**.
+- `organized-go-on` (`https://github.com/nexafotech/organized-Go-On.git`): `refs/heads/main` @ `f9e1508` (`10/24/2026`), `refs/heads/fix/ios-ipa-signing` @ `51b7550`, and only 2 tags (`v2.2.2-ios`, `v2.2.6`).
+- **Confirmed NOT pushed to `origin` or `organized-go-on`:** local `main` (`082d7ca`), commits `99a051a` and `c153f07`, `scripts/publish_release_live.py`, and all `audit-complete-v2.3.1`, `v2.3.1-rc1..rc4`, `v2.3.1..v2.3.1-final7`, and `v2.3.1-release` tags. *(Commits `6778995` and `7c2e16b` in Section 1 were pushed earlier to `449cff3` / `f9e1508`.)*
+
+Before running `git filter-repo`, re-run these read-only checks and confirm with the owner/team that **no one** has pushed `main` or these tags to any other remote, mirror, archive, or CI cache:
 
 ```bash
-# List configured remotes and remote-tracking refs
+# 1. List configured remotes and query live remote refs directly (read-only)
 git remote -v
 git ls-remote origin
 git ls-remote organized-go-on
 
-# Refresh remote-tracking metadata without altering local branches
+# 2. Refresh remote-tracking metadata without altering local branches
 git fetch --all --prune
 
-# Check which remote branches/tags contain each historical commit
-for sha in 6778995 7c2e16b 99a051a bc6499d bcc6a59 c153f07; do
+# 3. Check which remote branches/tags contain each historical commit (expect empty for 99a051a, c153f07, 082d7ca)
+for sha in 6778995 7c2e16b 99a051a bc6499d bcc6a59 c153f07 082d7ca; do
   echo "=== $sha ==="
   git branch -r --contains "$sha"
   git tag --contains "$sha"
 done
+
+# 4. Inspect every local ref (including non-standard refs like refs/codex/* or refs/original/*)
+git show-ref
 ```
 
 Also inspect GitHub **Settings -> Webhooks / Forks / Deploy Keys / GitHub Actions artifacts** if commits reached a remote, because forks or cached CI artifacts survive history rewrites.
@@ -96,15 +106,28 @@ git filter-repo --invert-paths --paths-from-file /tmp/paths-to-purge.txt --force
 #   rm -f /tmp/replace-secrets.txt
 # (Or add scripts/publish_release_live.py to paths-to-purge.txt and re-commit the clean HEAD version.)
 
-# 5. Verify none of the purged paths appear anywhere in remaining history (expect empty output)
+# 5. Verify tags after rewrite (CRITICAL for v2.3.1-rc1..rc4, audit-complete-v2.3.1, v2.3.1..v2.3.1-final7, v2.3.1-release)
+# - `v2.3.1-rc1`..`v2.3.1-rc4`, `audit-complete-v2.3.1`, `v2.3.1`, `v2.3.1-final`..`v2.3.1-final6`,
+#   and `v2.3.1-release` are annotated tag objects; `v2.3.1-final7` is a lightweight tag.
+# - Running `git filter-repo` across the full mirror clone (WITHOUT restricting `--refs` to branches)
+#   automatically rewrites tag targets to the new commit SHAs (and strips GPG signatures if signed).
+# - If `--refs` was restricted or any tag still resolves to an old pre-scrub commit SHA, that tag
+#   keeps the unrewritten history alive! Verify every tag against `filter-repo/commit-map` and
+#   re-create any unmapped/dangling tag onto its rewritten commit SHA before running `git gc`:
+git for-each-ref --format='%(refname:short) | type=%(objecttype) | target=%(*objectname) | obj=%(objectname)' refs/tags
+# Confirm NO tag (and NO branch/custom ref such as refs/codex/*) still contains the purged paths/secrets:
 git log --all --name-only --pretty=format: \
   -- ATTENDANCE_MARKER_ALL_ACCOUNT_CREDENTIALS.xlsx \
      GO_ON_MASTER_CREDENTIALS_2026.csv \
      GO_ON_MASTER_CREDENTIALS_2026.xlsx \
      secrets/go-on-f0b90-firebase-adminsdk-fbsvc-8efb36e857.json \
      secrets/vapid_public_key.txt | sort -u
+# If any tag still points to an old pre-scrub commit <old_sha> mapped to <new_sha> in .git/filter-repo/commit-map:
+#   Annotated tag:   git tag -fa <tag_name> <new_sha> -m "<preserve original tag message>"
+#   Lightweight tag: git tag -f <tag_name> <new_sha>
+# Also verify `git rev-parse --verify main` and `git show --no-patch v2.3.1-release` point to rewritten SHAs.
 
-# 6. Run aggressive garbage collection locally
+# 6. Run aggressive garbage collection locally (only after verifying zero tags/refs point to pre-scrub SHAs)
 git reflog expire --expire=now --all
 git gc --prune=now --aggressive
 ```
