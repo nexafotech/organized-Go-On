@@ -1,0 +1,30 @@
+{
+  "platform": "ios",
+  "bundle_id": "com.aifaceattendance.attendanceMarkerMobile",
+  "runner_tests_bundle_id": "com.aifaceattendance.attendanceMarkerMobile.RunnerTests",
+  "version_name": "2.3.3",
+  "build_number": 45,
+  "pubspec_version": "2.3.3+45",
+  "code_commit_sha": "b026886",
+  "branch": "release/v2.3.3-final",
+  "ats_policy": {
+    "NSAllowsArbitraryLoads": false,
+    "exception_domains": []
+  },
+  "spki_pinning": {
+    "uses_shared_dart_pinning": true,
+    "implementation": "mobile/lib/core/network/certificate_pinning.dart",
+    "io_adapter": "mobile/lib/services/http_client_factory_io.dart",
+    "define_env": "GOON_SPKI_PINS",
+    "build_gates": [
+      "scripts/validate_spki_pins.sh",
+      "mobile/ios/Runner.xcodeproj/project.pbxproj (Validate SPKI Pins phase)",
+      "scripts/build_signed_ios_ipa.sh",
+      "codemagic.yaml"
+    ]
+  },
+  "google_service_info_plist_path": "mobile/ios/Runner/GoogleService-Info.plist",
+  "google_service_info_copied": false,
+  "ipa_built_on_windows": false,
+  "ipa_status": "PENDING_CODEMAGIC_NO_MACOS_TOOLCHAIN_OR_APPLE_CERT"
+}

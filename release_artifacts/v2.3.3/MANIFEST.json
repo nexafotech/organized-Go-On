@@ -1,0 +1,75 @@
+{
+  "version": "2.3.3",
+  "build_number": 45,
+  "pubspec_version": "2.3.3+45",
+  "commit_sha": "b026886",
+  "branch": "release/v2.3.3-final",
+  "build_time_utc": "2026-12-21T07:24:08Z",
+  "artifacts": {
+    "web": {
+      "status": "BUILT_AND_SYNCED",
+      "flags": [
+        "flutter build web",
+        "--release",
+        "--no-web-resources-cdn",
+        "--dart-define=GOON_ENV=production"
+      ],
+      "no_loopback_override": true,
+      "active_production_api": "https://goonapi.catalystappsail.in",
+      "file_count": 95,
+      "client_parity_matched": 95,
+      "key_files": {
+        "index.html": {
+          "path": "index.html",
+          "bytes": 5868,
+          "sha256": "c94d47b542c9d057da8145f247634ca45ac45b7ee7c0918cbc32c6f16262c4ee"
+        },
+        "main.dart.js": {
+          "path": "main.dart.js",
+          "bytes": 4714605,
+          "sha256": "48dcef38a87e818fa2071af5e1048aa135a46671d12b22332e0d19922750bc7f"
+        },
+        "version.json": {
+          "path": "version.json",
+          "bytes": 119,
+          "sha256": "d90fa6b83dad6d62043c63da4b0f9cdbaa49cf1590c5e3eea1454004d72e6895"
+        },
+        "goon-webpush.js": {
+          "path": "goon-webpush.js",
+          "bytes": 23465,
+          "sha256": "af8abed52e59a42cdbfcc1df22a659781f1c8b314456fcbbeb700fe7f038eedb"
+        },
+        "goon-webpush-sw.js": {
+          "path": "goon-webpush-sw.js",
+          "bytes": 8458,
+          "sha256": "d8bfc0cd8b31c320cc0715315ed1df432152cf98dad2a8c252416c4e1099036a"
+        },
+        "firebase-messaging-sw.js": {
+          "path": "firebase-messaging-sw.js",
+          "bytes": 300,
+          "sha256": "da0b331dc2b438996dd4413e3b344c2277ef8aeca763a6da18ce80365eb7f299"
+        },
+        "flutter_bootstrap.js": {
+          "path": "flutter_bootstrap.js",
+          "bytes": 12957,
+          "sha256": "f7fc086b54b6a8e5307198cc8e6baf5de9ea7e0dd80aa4c5847f24c8fd2deaba"
+        }
+      }
+    },
+    "android_apk": {
+      "status": "BLOCKED_AT_GRADLE_SPKI_PIN_GATE",
+      "flags": [
+        "flutter build apk",
+        "--release",
+        "--dart-define=GOON_ENV=production"
+      ],
+      "no_loopback_override": true,
+      "signing_key_created_or_used": false,
+      "reason": "RELEASE BUILD BLOCKED: Production release builds require at least 2 valid non-placeholder SHA-256 SPKI pins (GOON_SPKI_PINS) and outside-repo release keystore before signing."
+    },
+    "ios_ipa": {
+      "status": "pending Codemagic",
+      "built_on_windows": false
+    }
+  }
+}
