@@ -33,6 +33,19 @@ ALLOWED_SECRET_DOCS = {
     "app/assets/firebase/readme.md",
 }
 
+# Intentionally-tracked public Firebase client configurations. Their `AIza...`
+# keys are public client identifiers (not private server credentials) and must
+# be restricted by app/referrer in Google Cloud Console (never removed).
+# Private keys and service-account JSONs remain disallowed even in these paths.
+ALLOWED_PUBLIC_FIREBASE_CLIENT_CONFIGS = {
+    "mobile/android/app/google-services.json",
+    "mobile/ios/Runner/GoogleService-Info.plist",
+    "client/firebase-messaging-sw.js",
+}
+_ALLOWED_PUBLIC_FIREBASE_CLIENT_CONFIGS_LOWER = {
+    p.lower() for p in ALLOWED_PUBLIC_FIREBASE_CLIENT_CONFIGS
+}
+
 SENSITIVE_BASENAME_EXACT = {
     ".env",
     "key.properties",
@@ -392,10 +405,11 @@ def _scan_tracked_files_for_secrets(repo_root: Path) -> tuple[Optional[str], Lis
         if SERVICE_ACCOUNT_REGEX.search(text) or SERVICE_ACCOUNT_PK_REGEX.search(text):
             violations.append(f"{rel} [service-account-json]")
             continue
-        for m in AIZA_REGEX.finditer(text):
-            if not AIZA_SAFE_MARKER.search(m.group(0)):
-                violations.append(f"{rel} [google-api-key]")
-                break
+        if low not in _ALLOWED_PUBLIC_FIREBASE_CLIENT_CONFIGS_LOWER:
+            for m in AIZA_REGEX.finditer(text):
+                if not AIZA_SAFE_MARKER.search(m.group(0)):
+                    violations.append(f"{rel} [google-api-key]")
+                    break
 
     return None, violations
 

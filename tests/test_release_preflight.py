@@ -427,6 +427,53 @@ def test_preflight_secrets_scans_content_even_without_hook(tmp_path: Path):
     assert "app/planted_secret.py [google-api-key]" in res.stdout
 
 
+def test_preflight_public_firebase_allowlist_and_non_allowlisted_secret_fail(tmp_path: Path):
+    pass_root = tmp_path / "allowlist_pass"
+    pass_root.mkdir()
+    fix_ok = _init_fixture_repo(pass_root)
+    # Allowlisted public Firebase client configs with AIza... keys pass the Secrets gate.
+    allowlisted_files = {
+        "mobile/android/app/google-services.json": '{"api_key": [{"current_key": "AIzaSyPublicAndroidClientTestKey123456789"}]}\n',
+        "mobile/ios/Runner/GoogleService-Info.plist": "<string>AIzaSyPublicIosClientTestKey123456789012</string>\n",
+        "client/firebase-messaging-sw.js": 'const firebaseConfig = { apiKey: "AIzaSyPublicWebClientTestKey123456789012" };\n',
+    }
+    for rel, content in allowlisted_files.items():
+        target = fix_ok["repo"] / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        _git(fix_ok["repo"], "add", rel)
+    _git(fix_ok["repo"], "commit", "--no-verify", "-m", "add allowlisted public firebase configs")
+    _finalize_repo_with_report(fix_ok, failures=0)
+
+    res_ok = _run_preflight_cli(fix_ok)
+    assert res_ok.returncode == 0, res_ok.stdout
+    assert "[PASS] Secrets:" in res_ok.stdout
+
+    # Any non-allowlisted file containing a secret pattern must still fail even when allowlisted files exist.
+    fail_root = tmp_path / "non_allowlist_fail"
+    fail_root.mkdir()
+    fix_fail = _init_fixture_repo(fail_root)
+    for rel, content in allowlisted_files.items():
+        target = fix_fail["repo"] / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        _git(fix_fail["repo"], "add", rel)
+    non_allowlisted = fix_fail["repo"] / "app" / "unlisted_firebase.json"
+    non_allowlisted.parent.mkdir(parents=True, exist_ok=True)
+    non_allowlisted.write_text(
+        '{"api_key": "AIzaSyUnlistedNonAllowlistedKey1234567890"}\n',
+        encoding="utf-8",
+    )
+    _git(fix_fail["repo"], "add", "app/unlisted_firebase.json")
+    _git(fix_fail["repo"], "commit", "--no-verify", "-m", "add allowlisted configs plus unlisted key")
+    _finalize_repo_with_report(fix_fail, failures=0)
+
+    res_fail = _run_preflight_cli(fix_fail)
+    assert res_fail.returncode != 0
+    assert "[FAIL] Secrets:" in res_fail.stdout
+    assert "app/unlisted_firebase.json [google-api-key]" in res_fail.stdout
+
+
 def test_preflight_db_sha256_mismatch_fails(tmp_path: Path):
     fix = _init_fixture_repo(tmp_path)
     _finalize_repo_with_report(fix, failures=0)
