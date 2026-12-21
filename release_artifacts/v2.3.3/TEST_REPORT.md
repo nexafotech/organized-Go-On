@@ -1,8 +1,8 @@
 # GO-ON `v2.3.3` (`2.3.3+45`) Test Report
 
 - **Branch:** `release/v2.3.3-final`
-- **Tested Code Commit:** `30f674b` (`fix(preflight): always run tracked-file secret scan regardless of hook status`, building on `4b8d39d` INT4 numeric login guard) *(unchanged across docs/metadata alignment commit `81598cb`)*
-- **Date (UTC / Local IST):** `2026-12-21T08:50:36Z` / `2026-12-21 14:20:36 IST`
+- **Tested Code Commit:** `fa531b1` (`fix(preflight): allowlist tracked public Firebase client configs in Secrets gate`, building on `4b8d39d` INT4 numeric login guard and `30f674b` Secrets scan hardening)
+- **Date (UTC / Local IST):** `2026-12-21T11:06:34Z` / `2026-12-21 16:36:34 IST`
 - **Failures across all suites:** **`0` failures**
 
 ---
@@ -11,13 +11,13 @@
 
 | Suite | Exact Command | Passed | Failed | Skipped | Deselected / XFail / XPass | Duration | Raw Log |
 |---|---|---:|---:|---:|---|---|---|
-| **Flutter Static Analysis** | `flutter analyze --no-pub` (in `mobile/`) | `0 issues` | `0` | `0` | `-` | `10.1s` | [`logs/flutter_analyze.log`](./logs/flutter_analyze.log) |
-| **Flutter Unit & Widget Tests** | `flutter test --no-pub` (in `mobile/`) | `639` | `0` | `0` | `-` | `62s` | [`logs/flutter_test.log`](./logs/flutter_test.log) |
-| **Backend Suite (SQLite)** | `GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional" -q --tb=short` | `591` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests passed | `268.07s` | [`logs/pytest_sqlite.log`](./logs/pytest_sqlite.log) |
-| **Backend Suite (PostgreSQL 16.2)** | `GOON_PYTEST_RESET_PG=1 GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional" -q --tb=short` (ephemeral `pgserver` 16.2 DB `goon_test_pg`) | `591` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests passed | `375.07s` | [`logs/pytest_postgres.log`](./logs/pytest_postgres.log) |
-| **Release, Ops, Pilot & Notification Script Suite (`20` Modules)** | `GOON_TEST_FAST_BCRYPT=1 pytest tests/test_backup_sqlite.py ... tests/test_web_push_wp2.py -v --tb=short` | `67` *(also covered in full `pytest -m "not institutional"` above)* | `0` | `0` | `-` | `183.89s` | [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) |
+| **Flutter Static Analysis** | `flutter analyze --no-pub` (in `mobile/`) | `0 issues` | `0` | `0` | `-` | `111.9s` | [`logs/flutter_analyze.log`](./logs/flutter_analyze.log) |
+| **Flutter Unit & Widget Tests** | `flutter test --no-pub` (in `mobile/`) | `639` | `0` | `0` | `-` | `75s` | [`logs/flutter_test.log`](./logs/flutter_test.log) |
+| **Backend Suite (SQLite)** | `GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional" -q --tb=short` | `592` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests passed | `320.34s` | [`logs/pytest_sqlite.log`](./logs/pytest_sqlite.log) |
+| **Backend Suite (PostgreSQL 16.2)** | `GOON_PYTEST_RESET_PG=1 GOON_TEST_FAST_BCRYPT=1 pytest -m "not institutional" -q --tb=short` (ephemeral `pgserver` 16.2 DB `goon_test_pg`) | `592` | `0` | `3` | `389` deselected, `16` xfailed, `2` xpassed, `53` subtests passed | `448.88s` | [`logs/pytest_postgres.log`](./logs/pytest_postgres.log) |
+| **Release, Ops, Pilot & Notification Script Suite (`20` Modules)** | `GOON_TEST_FAST_BCRYPT=1 pytest tests/test_backup_sqlite.py ... tests/test_web_push_wp2.py -v --tb=short` | `68` *(also covered in full `pytest -m "not institutional"` above)* | `0` | `0` | `-` | `227.51s` | [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) |
 
-**Script & Notification modules included in `pytest_scripts.log` (`67 passed`):**
+**Script & Notification modules included in `pytest_scripts.log` (`68 passed`):**
 - `test_backup_sqlite.py`, `test_build_release_apk.py`, `test_catalyst_packaging.py`, `test_check_pins_live.py`, `test_face_engine_visibility.py`, `test_force_password_reset.py`, `test_ios_pinning_guard.py`, `test_launch_status.py`, `test_login_timing_and_enumeration.py`, `test_notification_count_sync_wp1.py`, `test_phone_update_script.py`, `test_pilot_daily_report.py`, `test_pilot_photo_eval.py`, `test_post_launch_watch.py`, `test_pre_commit_secrets_hook.py`, `test_preflight_local.py`, `test_release_preflight.py`, `test_restore_db.py`, `test_timing_and_enumeration_audit.py`, `test_web_push_wp2.py`.
 
 ---
@@ -26,11 +26,11 @@
 
 | Log File | Size (Bytes) | SHA-256 |
 |---|---:|---|
-| [`logs/flutter_analyze.log`](./logs/flutter_analyze.log) | `102` | `911ae76df6df8da87f2b03b0ed8196f2eecbd0202eb7d1b824c8a65ae5738433` |
-| [`logs/flutter_test.log`](./logs/flutter_test.log) | `141635` | `881b132aa3d087872fb578a956c39f9a80ad28978b5a4027af04529d9e723de3` |
-| [`logs/pytest_sqlite.log`](./logs/pytest_sqlite.log) | `849` | `0727e7f470b71aff6757efcdff95079b4c87fed58f0ea53586bc603abd8f7a39` |
-| [`logs/pytest_postgres.log`](./logs/pytest_postgres.log) | `849` | `08cded1b603421b02fb169b0858a2ed6565c06148bb6fa8985164fb46cc558fd` |
-| [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) | `7279` | `d43b4945ff0c857113990eefbe1e5e8064008c2c38206ea073d2161a10eeee85` |
+| [`logs/flutter_analyze.log`](./logs/flutter_analyze.log) | `658` | `e0bef2d05d9bc704ae34fcf5577dc36e62e353d036e5ee66025dd00b65ec24aa` |
+| [`logs/flutter_test.log`](./logs/flutter_test.log) | `141276` | `c85a9c4734dc6a93d956ffdef94942dec87c0ad78f4a22f3c1af17992ebba6f7` |
+| [`logs/pytest_sqlite.log`](./logs/pytest_sqlite.log) | `849` | `e4928deeae1c82d68cd818456fdb9605b0422883431adc9d0b37a47f0ead9af3` |
+| [`logs/pytest_postgres.log`](./logs/pytest_postgres.log) | `849` | `96484eece8c5aff4919c88e82745dd2b542842e71f6485024af64305b8f6e293` |
+| [`logs/pytest_scripts.log`](./logs/pytest_scripts.log) | `7399` | `f8f4bd67e06af0af963aeb925e7789cd36d12f89208102d4cd42fad89ac82e35` |
 | [`logs/pytest_institutional_sqlite.log`](./logs/pytest_institutional_sqlite.log) | `96833` | `91aa31887bd7b95aba998ec9296dea5de60c0f2967a6b8f57c08e893120906f1` |
 | [`logs/pytest_institutional_postgres.log`](./logs/pytest_institutional_postgres.log) | `394961` | `3e9828d6e6b8b210fe9ca2d3b02a0718c85c72bc89e7c4c12a1284b408b11a9a` |
 
@@ -63,7 +63,7 @@ Executed `pytest -m institutional -q --tb=short` against disposable SQLite and `
 
 ---
 
-## 4. Artifact Build & Security Verification Summary (`30f674b`)
+## 4. Artifact Build & Security Verification Summary (`fa531b1`)
 - **Web Bundle (`mobile/build/web/` synced 100% into `client/`):** Built with `flutter build web --release --no-web-resources-cdn --dart-define=GOON_ENV=production` (`0` errors, `95/95` files SHA-256 matched against `client/`; see [`MANIFEST.json`](./MANIFEST.json) & [`WEB_SHA256SUMS.txt`](./WEB_SHA256SUMS.txt)). Scan confirms `https://goonapi.catalystappsail.in` is the active production API (`0` occurrences of `10.0.2.2`; `localhost` / `127.0.0.1` appear solely in hostname detection guards, never as a default API target).
 - **Android APK (`flutter build apk --release --dart-define=GOON_ENV=production`):** **BLOCKED at Gradle pin gate (`exit 1`)** — `RELEASE BUILD BLOCKED: Production release builds require at least 2 valid non-placeholder SHA-256 SPKI pins` (`GOON_SPKI_PINS` and outside-repo release keystore not supplied in this environment).
 - **iOS `.ipa`:** **Pending Codemagic** (no macOS/Xcode toolchain on Windows).

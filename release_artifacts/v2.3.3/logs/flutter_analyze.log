@@ -1,2 +1,8 @@
-﻿Analyzing mobile...                                             
-No issues found! (ran in 10.1s)
+﻿
+┌─────────────────────────────────────────────────────────┐
+│ A new version of Flutter is available!                  │
+│                                                         │
+│ To update to the latest version, run "flutter upgrade". │
+└─────────────────────────────────────────────────────────┘
+Analyzing mobile...                                             
+No issues found! (ran in 111.9s)
