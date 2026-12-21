@@ -160,8 +160,16 @@ def _reset_postgres_synthetic_database() -> None:
     _eng.dispose()
     table_names = [t.name for t in _Base.metadata.sorted_tables]
     if table_names:
+        with _eng.connect().execution_options(isolation_level="AUTOCOMMIT") as admin_conn:
+            admin_conn.execute(
+                _text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                )
+            )
         quoted = ", ".join(f'"{name}"' for name in table_names)
         with _eng.begin() as conn:
+            conn.execute(_text("SET LOCAL lock_timeout = '5s'"))
             conn.execute(_text(f"TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE"))
     _seed_synthetic_database()
 
