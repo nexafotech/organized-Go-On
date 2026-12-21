@@ -10,7 +10,7 @@ from app.models.audit import AuditLog
 from app.models.policy import AttendancePolicy, SystemSetting
 from app.models.notification import (
     DeviceToken, NotificationLog, NotificationType, NotificationChannel, NotificationDeliveryStatus,
-    ScheduledNotification, WebPushSubscription
+    ScheduledNotification, WebPushSubscription, PushDeliveryJob
 )
 from app.models.app_release import AppRelease
 from app.models.hod import (
@@ -37,7 +37,7 @@ __all__ = [
     "AuditLog",
     "AttendancePolicy", "SystemSetting",
     "DeviceToken", "NotificationLog", "NotificationType", "NotificationChannel", "NotificationDeliveryStatus",
-    "ScheduledNotification", "WebPushSubscription",
+    "ScheduledNotification", "WebPushSubscription", "PushDeliveryJob",
     "AppRelease",
     "FacultySubstitution", "SubstitutionStatus",
     "SupportTicket", "TicketCategory", "TicketPriority", "TicketStatus", "TicketMessage",

@@ -2815,7 +2815,7 @@ class NotificationService extends ChangeNotifier {
 
       refreshUnreadCount(_pollingApiClient!);
 
-      fetchNotifications(_pollingApiClient!, limit: 20);
+      fetchNotifications(_pollingApiClient!, limit: _lastFetchLimit);
 
     }
 

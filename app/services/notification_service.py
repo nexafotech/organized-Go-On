@@ -1238,6 +1238,58 @@ class NotificationService:
         }
 
     @staticmethod
+    def _resolve_department_recipient_users(
+        db: Session,
+        audience: str,
+        target_id: Optional[str],
+    ) -> List[User]:
+        if not target_id or not str(target_id).strip():
+            raise ValueError("Target department identifier required for DEPARTMENT target type")
+        dept_clean = str(target_id).strip().lower()
+        user_ids: Set[int] = set()
+
+        if audience in ("STUDENT", "ALL"):
+            stu_rows = (
+                db.query(Student.user_id)
+                .join(User, Student.user_id == User.id)
+                .filter(
+                    Student.is_deleted == False,
+                    Student.is_active == True,
+                    User.is_active == True,
+                    User.is_deleted == False,
+                    func.lower(Student.department) == dept_clean,
+                )
+                .all()
+            )
+            user_ids.update(r[0] for r in stu_rows if r[0])
+
+        if audience in ("FACULTY", "HOD", "ALL"):
+            fac_q = (
+                db.query(Faculty.user_id)
+                .join(User, Faculty.user_id == User.id)
+                .filter(
+                    Faculty.is_deleted == False,
+                    User.is_active == True,
+                    User.is_deleted == False,
+                    func.lower(Faculty.department) == dept_clean,
+                )
+            )
+            if audience == "FACULTY":
+                fac_q = fac_q.filter(User.role == UserRole.FACULTY)
+            elif audience == "HOD":
+                fac_q = fac_q.filter(User.role == UserRole.HOD)
+            user_ids.update(r[0] for r in fac_q.all() if r[0])
+
+        if not user_ids:
+            raise ValueError(f"No active {audience.lower()} recipients found in department '{target_id}'")
+
+        return (
+            db.query(User)
+            .filter(User.id.in_(list(user_ids)), User.is_active == True, User.is_deleted == False)
+            .all()
+        )
+
+    @staticmethod
     def _dispatch_notification_to_recipients(
         db: Session,
         admin_user: Optional[User],
@@ -1251,10 +1303,11 @@ class NotificationService:
         route: Optional[str] = None,
         template_vars: Optional[Dict[str, str]] = None,
         extra_data: Optional[Dict[str, Any]] = None,
+        defer_web_push: bool = False,
     ) -> Dict[str, Any]:
         """
         Internal dispatcher resolving recipients, performing template substitution,
-        sending FCM pushes, and saving notification logs.
+        creating persistent in-app logs + idempotent Web Push outbox jobs, and dispatching pushes.
         """
         raw_aud = audience.strip().upper()
         if raw_aud in ("STUDENT", "STUDENTS"):
@@ -1277,15 +1330,22 @@ class NotificationService:
         safe_route = route.strip() if route else "profile"
 
         allowed_routes = {
-            "student_timetable", "faculty_timetable", "faculty_attendance",
-            "reports", "profile", "admin_biometrics", "announcements", "dashboard"
+            "student_timetable", "student_attendance", "faculty_timetable", "faculty_attendance",
+            "reports", "profile", "admin_biometrics", "announcements", "dashboard",
+            "notifications", "support_tickets",
         }
         if safe_route not in allowed_routes:
             safe_route = "profile"
 
         recipient_users: List[User] = []
 
-        if audience == "STUDENT":
+        if target_type == "DEPARTMENT":
+            if audience in ("PRINCIPAL", "ADMIN"):
+                raise ValueError(f"DEPARTMENT targeting is not applicable for audience '{audience}'")
+            recipient_users = NotificationService._resolve_department_recipient_users(
+                db=db, audience=audience, target_id=target_id
+            )
+        elif audience == "STUDENT":
             if target_type == "ALL":
                 recipient_users = (
                     db.query(User)
@@ -1617,7 +1677,7 @@ class NotificationService:
         is_simulated = False
         is_not_configured = False
 
-        # Pre-fetch all active device tokens for the recipient group in a single query
+        # Pre-fetch active native FCM device tokens AND Web Push subscriptions in bulk
         user_ids = [u.id for u in recipient_users]
         active_tokens = (
             db.query(DeviceToken)
@@ -1627,6 +1687,30 @@ class NotificationService:
         tokens_by_user: Dict[int, List[DeviceToken]] = {}
         for dev in active_tokens:
             tokens_by_user.setdefault(dev.user_id, []).append(dev)
+
+        from app.models.notification import WebPushSubscription
+        from app.services.push_outbox_service import PushOutboxService
+
+        active_web_subs = (
+            db.query(WebPushSubscription)
+            .filter(WebPushSubscription.user_id.in_(user_ids), WebPushSubscription.is_active == True)
+            .all()
+        )
+        web_subs_by_user: Dict[int, List[WebPushSubscription]] = {}
+        for sub in active_web_subs:
+            web_subs_by_user.setdefault(sub.user_id, []).append(sub)
+
+        fcm_tokens_found_count = len({dev.token for dev in active_tokens if dev.token})
+        web_subs_found_count = len(active_web_subs)
+        fcm_attempted_count = 0
+        fcm_accepted_count_raw = 0
+        fcm_failed_count = 0
+        web_push_attempted = 0
+        web_push_accepted = 0
+        web_push_failed = 0
+        web_push_queued = 0
+        outbox_batch_id: Optional[str] = None
+        outbox_entries: List[Dict[str, Any]] = []
 
         # Check if personalized template substitution is needed
         has_per_user_vars = any(tag in title or tag in body for tag in ["{{name}}", "{{class_name}}", "{{roll_number}}", "{{employee_id}}"])
@@ -1690,6 +1774,28 @@ class NotificationService:
                     created_broadcast_logs.append(log)
             db.commit()
 
+            for log in created_broadcast_logs:
+                db.flush()
+                try:
+                    p_obj = json.loads(log.data_payload or "{}")
+                except Exception:
+                    p_obj = dict(data_payload)
+                p_obj["id"] = str(log.id)
+                p_obj["notification_id"] = str(log.id)
+                log.data_payload = json.dumps(p_obj)
+                for sub in web_subs_by_user.get(log.user_id, []):
+                    outbox_entries.append(
+                        {
+                            "notification_log_id": log.id,
+                            "user_id": log.user_id,
+                            "subscription_id": sub.id,
+                            "title": resolved_title,
+                            "body": resolved_body,
+                            "data": p_obj,
+                            "tag": f"goon-{log.id}",
+                        }
+                    )
+
             multicast_res = {
                 "total_tokens": 0,
                 "sent_count": 0,
@@ -1708,46 +1814,45 @@ class NotificationService:
                     high_importance=is_high,
                 )
 
-            # Cross-platform Web Push broadcast
-            web_push_sent_uids: Set[int] = set()
-            web_push_subs_found = 0
-            web_push_sent_count = 0
-            try:
-                from app.services.web_push_service import WebPushService
-                recip_ids = [u.id for u in recipient_users]
-                if recip_ids:
-                    wp_res = WebPushService.send_to_users(
-                        db=db,
-                        user_ids=recip_ids,
-                        title=resolved_title,
-                        body=resolved_body,
-                        data=data_payload,
-                        tag=f"goon-{single_user_log.id}" if single_user_log is not None else channel,
-                    )
-                    web_push_sent_uids = set(wp_res.get("sent_user_ids", []))
-                    web_push_subs_found = wp_res.get("subscriptions_found", 0)
-                    web_push_sent_count = wp_res.get("sent", 0)
-            except Exception as web_err:
-                logger.warning("[NotificationService] Web push broadcast error: %s", web_err)
-
-            devices_targeted_count = multicast_res.get("total_tokens", 0) + web_push_subs_found
-            devices_sent_count = multicast_res.get("sent_count", 0) + web_push_sent_count
-            devices_failed_count = multicast_res.get("failed_count", 0)
+            fcm_attempted_count = multicast_res.get("total_tokens", 0)
+            fcm_accepted_count_raw = multicast_res.get("sent_count", 0)
+            fcm_failed_count = multicast_res.get("failed_count", 0)
             deactivated_tokens_count = multicast_res.get("deactivated_tokens", 0)
             is_simulated = bool(multicast_res.get("simulated", False))
-            if multicast_res.get("status") == "NOT_CONFIGURED" and web_push_sent_count == 0:
+            if multicast_res.get("status") == "NOT_CONFIGURED":
                 is_not_configured = True
 
-            # Record final delivery status for each recipient log row
+            # Enqueue Web Push jobs into persistent outbox
+            if outbox_entries:
+                enq = PushOutboxService.enqueue_web_push_jobs(db=db, entries=outbox_entries)
+                outbox_batch_id = enq.get("batch_id")
+                if defer_web_push:
+                    web_push_queued = enq.get("enqueued", 0)
+                else:
+                    drain = PushOutboxService.process_pending_jobs(
+                        db=db,
+                        batch_size=max(len(outbox_entries) + 10, 50),
+                        batch_id=outbox_batch_id,
+                    )
+                    web_push_attempted = drain.get("attempted", 0)
+                    web_push_accepted = drain.get("accepted", 0)
+                    web_push_failed = drain.get("failed", 0) + drain.get("expired", 0)
+                    deactivated_tokens_count += drain.get("expired", 0)
+
             for log in created_broadcast_logs:
                 user_tokens = [dev.token for dev in tokens_by_user.get(log.user_id, []) if dev.token]
                 del_status, err_note = NotificationService._classify_multicast_for_user(
                     user_tokens=user_tokens,
                     multicast_res=multicast_res,
-                    web_push_sent=(log.user_id in web_push_sent_uids),
+                    web_push_sent=False,
                 )
-                log.status = del_status
-                log.error_message = err_note
+                if log.status == NotificationDeliveryStatus.STORED.value:
+                    log.status = del_status
+                    log.error_message = err_note
+
+            devices_targeted_count = fcm_tokens_found_count + web_subs_found_count
+            devices_sent_count = fcm_accepted_count_raw + web_push_accepted
+            devices_failed_count = fcm_failed_count + web_push_failed
         else:
             # Personalized per-user messages
             base_data_payload = {
@@ -1795,6 +1900,7 @@ class NotificationService:
                 push_results = []
                 for dev in user_devices:
                     devices_targeted_count += 1
+                    fcm_attempted_count += 1
                     res = FCMService.send_push_to_token(
                         db=db,
                         token=dev.token,
@@ -1807,58 +1913,77 @@ class NotificationService:
                     push_results.append(res)
                     if res.get("success"):
                         devices_sent_count += 1
+                        fcm_accepted_count_raw += 1
                     elif res.get("status") == "NOT_CONFIGURED":
                         is_not_configured = True
                     else:
                         devices_failed_count += 1
+                        fcm_failed_count += 1
                     if res.get("simulated", False):
                         is_simulated = True
                     if res.get("deactivated"):
                         deactivated_tokens_count += 1
 
-                # Cross-platform Web Push for personalized user message
-                try:
-                    from app.services.web_push_service import WebPushService
-                    wp_res = WebPushService.send_to_user(
-                        db=db,
-                        user_id=user.id,
-                        title=resolved_title,
-                        body=resolved_body,
-                        data=user_data,
-                        tag=f"goon-{log.id}",
+                for sub in web_subs_by_user.get(user.id, []):
+                    devices_targeted_count += 1
+                    outbox_entries.append(
+                        {
+                            "notification_log_id": log.id,
+                            "user_id": user.id,
+                            "subscription_id": sub.id,
+                            "title": resolved_title,
+                            "body": resolved_body,
+                            "data": user_data,
+                            "tag": f"goon-{log.id}",
+                        }
                     )
-                    wp_found = wp_res.get("subscriptions_found", 0)
-                    wp_sent = wp_res.get("sent", 0)
-                    wp_failed = wp_res.get("failed", 0)
-                    devices_targeted_count += wp_found
-                    devices_sent_count += wp_sent
-                    devices_failed_count += wp_failed
-                    if wp_sent > 0:
-                        push_results.append({"platform": "web_push", "success": True, "status": "SENT", "sent_count": wp_sent})
-                    elif wp_found > 0:
-                        push_results.append({"platform": "web_push", "success": False, "status": "FAILED", "error": "Web push failed"})
-                except Exception as web_err:
-                    logger.warning("[NotificationService] Personalized web push error (user %s): %s", user.id, web_err)
 
                 delivery_status, error_msg = NotificationService._evaluate_user_push_results(push_results)
                 log.status = delivery_status
                 log.error_message = error_msg
 
+            if outbox_entries:
+                enq = PushOutboxService.enqueue_web_push_jobs(db=db, entries=outbox_entries)
+                outbox_batch_id = enq.get("batch_id")
+                if defer_web_push:
+                    web_push_queued = enq.get("enqueued", 0)
+                else:
+                    drain = PushOutboxService.process_pending_jobs(
+                        db=db,
+                        batch_size=max(len(outbox_entries) + 10, 50),
+                        batch_id=outbox_batch_id,
+                    )
+                    web_push_attempted = drain.get("attempted", 0)
+                    web_push_accepted = drain.get("accepted", 0)
+                    web_push_failed = drain.get("failed", 0) + drain.get("expired", 0)
+                    devices_sent_count += web_push_accepted
+                    devices_failed_count += web_push_failed
+                    deactivated_tokens_count += drain.get("expired", 0)
+
         if logs_to_add:
             db.add_all(logs_to_add)
-            db.commit()
+        db.commit()
 
-        covered_user_ids = {u.id for u in recipient_users if tokens_by_user.get(u.id)}
-        if not has_per_user_vars:
-            covered_user_ids |= web_push_sent_uids
+        covered_user_ids = {u.id for u in recipient_users if tokens_by_user.get(u.id) or web_subs_by_user.get(u.id)}
         recipients_without_tokens_count = sum(1 for u in recipient_users if u.id not in covered_user_ids)
+        active_subscriptions_found_total = fcm_tokens_found_count + web_subs_found_count
+        total_push_attempted = fcm_attempted_count + web_push_attempted
+        total_push_accepted = fcm_accepted_count_raw + web_push_accepted
+        total_push_failed = fcm_failed_count + web_push_failed
 
-        # Truthful aggregate status determination
-        if devices_targeted_count == 0:
+        # Truthful aggregate status determination (distinguishes inbox creation vs active subscriptions vs queue vs accepted)
+        if active_subscriptions_found_total == 0:
             overall_status = NotificationDeliveryStatus.NO_TOKEN.value
-            overall_message = f"Stored in in-app inbox for {recipients_count} recipient(s). No active push device tokens registered."
+            overall_message = f"Created {recipients_count} in-app notification(s). No active push subscriptions or device tokens registered."
             fcm_accepted_count = 0
-        elif is_not_configured and devices_sent_count == 0:
+        elif web_push_queued > 0:
+            overall_status = "QUEUED"
+            overall_message = (
+                f"Created {recipients_count} in-app notification(s). Queued {web_push_queued} Web Push job(s) "
+                f"({active_subscriptions_found_total} active subscription(s), {recipients_without_tokens_count} recipient(s) without subscriptions)."
+            )
+            fcm_accepted_count = fcm_accepted_count_raw
+        elif is_not_configured and web_subs_found_count == 0 and total_push_accepted == 0:
             overall_status = "NOT_CONFIGURED"
             overall_message = (
                 f"Stored in in-app inbox for {recipients_count} recipient(s), "
@@ -1867,19 +1992,26 @@ class NotificationService:
             fcm_accepted_count = 0
         elif is_simulated:
             overall_status = NotificationDeliveryStatus.SIMULATED.value
-            overall_message = f"Simulated push dispatch executed for {recipients_count} recipient(s) across {devices_targeted_count} device token(s) (Firebase credentials not configured)."
+            overall_message = f"Simulated push dispatch executed for {recipients_count} recipient(s) across {active_subscriptions_found_total} target(s) (Firebase credentials not configured)."
             fcm_accepted_count = 0
-        elif devices_sent_count > 0 and (devices_failed_count > 0 or recipients_without_tokens_count > 0):
+        elif total_push_accepted > 0 and (total_push_failed > 0 or recipients_without_tokens_count > 0):
             overall_status = NotificationDeliveryStatus.PARTIAL_FAILURE.value
-            overall_message = f"Partial delivery: push accepted for {devices_sent_count} device(s), {devices_failed_count} failed, {recipients_without_tokens_count} recipient(s) without active tokens."
-            fcm_accepted_count = devices_sent_count
-        elif devices_sent_count > 0 and devices_failed_count == 0:
-            overall_status = NotificationDeliveryStatus.FCM_ACCEPTED.value
-            overall_message = f"Push delivery accepted by FCM for {devices_sent_count} device(s) across {recipients_count} recipient(s)."
-            fcm_accepted_count = devices_sent_count
-        elif devices_failed_count > 0 and devices_sent_count == 0:
+            overall_message = (
+                f"Partial delivery: created {recipients_count} inbox notification(s); push accepted for {total_push_accepted}/{active_subscriptions_found_total} "
+                f"subscription(s), {total_push_failed} failed, {recipients_without_tokens_count} recipient(s) without active subscriptions."
+            )
+            fcm_accepted_count = fcm_accepted_count_raw
+        elif total_push_accepted > 0 and total_push_failed == 0:
+            overall_status = (
+                NotificationDeliveryStatus.PROVIDER_ACCEPTED.value
+                if web_push_accepted > 0 and fcm_accepted_count_raw == 0
+                else NotificationDeliveryStatus.FCM_ACCEPTED.value
+            )
+            overall_message = f"Created {recipients_count} inbox notification(s); push delivery accepted for {total_push_accepted} active subscription(s)."
+            fcm_accepted_count = fcm_accepted_count_raw
+        elif total_push_failed > 0 and total_push_accepted == 0:
             overall_status = NotificationDeliveryStatus.FAILED.value
-            overall_message = f"Push delivery failed for all {devices_failed_count} targeted device(s) across {recipients_count} recipient(s)."
+            overall_message = f"Created {recipients_count} inbox notification(s), but push delivery failed for all {total_push_failed} active subscription(s)."
             fcm_accepted_count = 0
         else:
             overall_status = NotificationDeliveryStatus.RECORDED.value
@@ -1887,15 +2019,16 @@ class NotificationService:
             fcm_accepted_count = 0
 
         admin_id = admin_user.id if admin_user else None
-        mode_str = "SIMULATED" if is_simulated else "REAL_FCM"
+        mode_str = "SIMULATED" if is_simulated else ("OUTBOX_QUEUED" if web_push_queued > 0 else "REAL_PUSH")
         audit = AuditLog(
             user_id=admin_id,
             action="SEND_ADMIN_NOTIFICATION",
             details=(
                 f"Audience: {audience} | Target: {target_type} ({target_id or 'all'}) | "
                 f"Mode: {mode_str} | Status: {overall_status} | "
-                f"Recipients: {recipients_count} ({recipients_without_tokens_count} without tokens) | "
-                f"Devices: {devices_targeted_count} targeted, {devices_sent_count} sent, {devices_failed_count} failed | "
+                f"Recipients: {recipients_count} ({recipients_without_tokens_count} without subscriptions) | "
+                f"Subscriptions: {active_subscriptions_found_total} active (WP:{web_subs_found_count}, FCM:{fcm_tokens_found_count}), "
+                f"{total_push_attempted} attempted, {total_push_accepted} accepted, {total_push_failed} failed, {web_push_queued} queued | "
                 f"Channel: {channel} | Title: {title[:50]}"
             ),
         )
@@ -1906,14 +2039,24 @@ class NotificationService:
         return {
             "success": True,
             "recipients_count": recipients_count,
-            "devices_targeted": devices_targeted_count,
-            "devices_sent": devices_sent_count,
-            "devices_failed": devices_failed_count,
+            "devices_targeted": active_subscriptions_found_total,
+            "devices_sent": total_push_accepted,
+            "devices_failed": total_push_failed,
             "deactivated_tokens": deactivated_tokens_count,
             "is_simulated": is_simulated,
-            "tokens_found": devices_targeted_count,
+            "tokens_found": active_subscriptions_found_total,
             "recipients_without_tokens": recipients_without_tokens_count,
             "fcm_accepted": fcm_accepted_count,
+            "notifications_created": recipients_count,
+            "active_subscriptions_found": active_subscriptions_found_total,
+            "web_push_subscriptions_found": web_subs_found_count,
+            "fcm_tokens_found": fcm_tokens_found_count,
+            "push_attempted": total_push_attempted,
+            "push_service_accepted": total_push_accepted,
+            "failed": total_push_failed,
+            "recipients_without_subscriptions": recipients_without_tokens_count,
+            "queued_for_delivery": web_push_queued,
+            "outbox_batch_id": outbox_batch_id,
             "notification_type": NotificationType.ADMIN.value,
             "channel": channel,
             "title": title,
@@ -1937,6 +2080,7 @@ class NotificationService:
         route: Optional[str] = None,
         template_vars: Optional[Dict[str, str]] = None,
         scheduled_at: Optional[datetime] = None,
+        defer_web_push: bool = False,
     ) -> Dict[str, Any]:
         """
         Sends an Admin custom notification immediately or schedules it for future delivery.
@@ -2054,6 +2198,7 @@ class NotificationService:
             priority=priority,
             route=route,
             template_vars=template_vars,
+            defer_web_push=defer_web_push,
         )
 
     @staticmethod
@@ -2486,23 +2631,56 @@ class NotificationService:
                 ttl_seconds=7 * 86400,
             )
 
-        # Dispatch Web Push
+        # Dispatch Web Push via persistent idempotent outbox
         web_sent_uids: Set[int] = set()
         web_subs_found = 0
         web_sent_total = 0
         try:
-            from app.services.web_push_service import WebPushService
-            wp_res = WebPushService.send_to_users(
-                db=db,
-                user_ids=list(user_ids),
-                title=msg_title,
-                body=msg_body,
-                data=extra_data,
-                tag=f"goon-dept-{dept_msg.id}",
+            from app.models.notification import WebPushSubscription
+            from app.services.push_outbox_service import PushOutboxService
+
+            subs = (
+                db.query(WebPushSubscription)
+                .filter(
+                    WebPushSubscription.user_id.in_(list(user_ids)),
+                    WebPushSubscription.is_active == True,
+                )
+                .all()
             )
-            web_sent_uids = set(wp_res.get("sent_user_ids", []))
-            web_subs_found = wp_res.get("subscriptions_found", 0)
-            web_sent_total = wp_res.get("sent", 0)
+            web_subs_found = len(subs)
+            if subs:
+                enq = PushOutboxService.enqueue_web_push_jobs(
+                    db=db,
+                    entries=[
+                        {
+                            "user_id": sub.user_id,
+                            "subscription_id": sub.id,
+                            "title": msg_title,
+                            "body": msg_body,
+                            "data": extra_data,
+                            "tag": f"goon-dept-{dept_msg.id}",
+                            "idempotency_key": f"wp:dept:{dept_msg.id}:{sub.id}",
+                        }
+                        for sub in subs
+                    ],
+                )
+                drain = PushOutboxService.process_pending_jobs(
+                    db=db,
+                    batch_size=max(len(subs) + 5, 20),
+                    batch_id=enq.get("batch_id"),
+                )
+                web_sent_total = drain.get("accepted", 0)
+                if web_sent_total > 0:
+                    from app.models.notification import PushDeliveryJob
+                    accepted_jobs = (
+                        db.query(PushDeliveryJob.user_id)
+                        .filter(
+                            PushDeliveryJob.batch_id == enq.get("batch_id"),
+                            PushDeliveryJob.status == "ACCEPTED",
+                        )
+                        .all()
+                    )
+                    web_sent_uids = {row[0] for row in accepted_jobs if row[0]}
         except Exception as web_err:
             logger.warning("[NotificationService] Web push error during department message dispatch: %s", web_err)
 

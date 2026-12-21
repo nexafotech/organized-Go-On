@@ -161,3 +161,32 @@ class WebPushSubscription(Base):
         Index("ix_web_push_endpoint", "endpoint"),
     )
 
+
+class PushDeliveryJob(Base):
+    """
+    Persistent outbox queue for asynchronous, idempotent Web Push delivery with retries.
+    """
+    __tablename__ = "push_delivery_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    idempotency_key = Column(String(128), unique=True, nullable=False, index=True)
+    batch_id = Column(String(64), nullable=True, index=True)
+    notification_log_id = Column(Integer, ForeignKey("notification_logs.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel = Column(String(20), nullable=False, default="web_push")
+    subscription_id = Column(Integer, ForeignKey("web_push_subscriptions.id", ondelete="SET NULL"), nullable=True, index=True)
+    payload_json = Column(Text, nullable=False)
+    status = Column(String(30), nullable=False, default="PENDING", index=True)  # PENDING, RETRYING, ACCEPTED, EXPIRED, FAILED
+    attempt_count = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=4)
+    next_attempt_at = Column(DateTime, nullable=False, index=True)
+    last_http_status = Column(Integer, nullable=True)
+    last_error = Column(Text, nullable=True)
+    accepted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        Index("ix_push_jobs_status_next", "status", "next_attempt_at"),
+    )
+

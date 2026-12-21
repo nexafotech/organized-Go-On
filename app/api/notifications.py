@@ -1,12 +1,13 @@
 import logging
 from typing import List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
-from app.models.user import User
-from app.models.notification import NotificationLog, NotificationType, ScheduledNotification, DeviceToken, WebPushSubscription
+from app.models.user import User, Faculty
+from app.models.student import Student
+from app.models.notification import NotificationLog, NotificationType, ScheduledNotification, DeviceToken, WebPushSubscription, PushDeliveryJob
 from app.schemas.notification import (
     DeviceTokenCreate, DeviceTokenOut,
     NotificationSettingsOut, NotificationSettingsUpdate,
@@ -21,6 +22,7 @@ from app.schemas.notification import (
 from app.api.deps import get_current_user, require_admin
 from app.services.notification_service import NotificationService, TIMEZONE_KOLKATA
 from app.services.web_push_service import WebPushService
+from app.services.push_outbox_service import PushOutboxService
 from app.services.sync_bus import sync_bus
 from datetime import timezone
 
@@ -511,15 +513,38 @@ def update_notification_settings(
     return NotificationSettingsOut(**updated)
 
 
+@admin_router.get("/departments")
+def get_notification_departments(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns distinct active departments for notification composer DEPARTMENT targeting."""
+    stu_depts = db.query(Student.department).filter(Student.is_deleted == False, Student.department.isnot(None)).distinct().all()
+    fac_depts = db.query(Faculty.department).filter(Faculty.is_deleted == False, Faculty.department.isnot(None)).distinct().all()
+    names = sorted({str(r[0]).strip() for r in (stu_depts + fac_depts) if r[0] and str(r[0]).strip()})
+    return {"departments": names}
+
+
+@admin_router.get("/outbox/{batch_id}")
+def get_push_outbox_batch_status(
+    batch_id: str,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Returns real-time status of a background Web Push delivery batch."""
+    return PushOutboxService.get_batch_status(db=db, batch_id=batch_id)
+
+
 @admin_router.post("/send", response_model=AdminCustomNotificationResponse)
 def send_custom_notification(
     payload: AdminCustomNotificationCreate,
+    background_tasks: BackgroundTasks,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """
-    Admin sends custom notification targeting Students, Faculty, or All users.
-    Supports targeting by Class or specific User, with safe template substitution.
+    Admin sends custom notification targeting Students, Faculty, HODs, Principals, or All users.
+    Supports targeting by ALL, CLASS, DEPARTMENT, or USER with persistent Web Push outbox dispatch.
     """
     try:
         res = NotificationService.send_custom_admin_notification(
@@ -534,7 +559,11 @@ def send_custom_notification(
             priority=payload.priority,
             route=payload.route,
             scheduled_at=payload.scheduled_at,
+            defer_web_push=True,
         )
+        batch_id = res.get("outbox_batch_id")
+        if batch_id and int(res.get("queued_for_delivery") or 0) > 0:
+            background_tasks.add_task(PushOutboxService.drain_batch_in_background, batch_id)
         return AdminCustomNotificationResponse(**res)
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))

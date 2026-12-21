@@ -53,6 +53,8 @@ def init_db(bind_engine=engine):
                 "CREATE INDEX IF NOT EXISTS ix_timetable_entries_assignment_id ON timetable_entries (assignment_id)",
                 "CREATE INDEX IF NOT EXISTS ix_class_sessions_date_status ON class_sessions (date, status)",
                 "CREATE INDEX IF NOT EXISTS ix_students_deleted_class ON students (is_deleted, class_id)",
+                "CREATE INDEX IF NOT EXISTS ix_push_jobs_status_next ON push_delivery_jobs (status, next_attempt_at)",
+                "CREATE INDEX IF NOT EXISTS ix_push_jobs_batch_id ON push_delivery_jobs (batch_id)",
             ]
             for idx_stmt in perf_indexes:
                 conn.execute(text(idx_stmt))

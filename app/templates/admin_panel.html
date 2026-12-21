@@ -2390,6 +2390,7 @@
                                             <option value="STUDENT">Students Only</option>
                                             <option value="FACULTY">Faculty Only</option>
                                             <option value="HOD">HODs Only</option>
+                                            <option value="PRINCIPAL">Principals Only</option>
                                             <option value="ALL">Everyone (Campus-wide)</option>
                                         </select>
                                     </div>
@@ -2398,6 +2399,7 @@
                                         <select id="notifTargetType" aria-label="Target type" class="form-control" onchange="handleTargetTypeChange()">
                                             <option value="ALL">Entire Selected Audience</option>
                                             <option value="CLASS">Specific Class Section</option>
+                                            <option value="DEPARTMENT">Specific Department</option>
                                             <option value="USER">Specific User ID / Username</option>
                                         </select>
                                     </div>
@@ -2407,6 +2409,13 @@
                                     <label><i class="fa-solid fa-school mr-1"></i> Select Class Section</label>
                                     <select id="notifTargetClass" class="form-control">
                                         <option value="">Select class section...</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group hidden" id="notifDeptGroup">
+                                    <label><i class="fa-solid fa-building-user mr-1"></i> Select Department</label>
+                                    <select id="notifTargetDepartment" class="form-control">
+                                        <option value="">Select department...</option>
                                     </select>
                                 </div>
 
@@ -3078,7 +3087,7 @@
     </div>
 
     <!-- Admin Client Logic -->
-    <script src="/static/js/admin_app.js?v=20261205-2"></script>
+    <script src="/static/js/admin_app.js?v=20261221-wp2"></script>
 
     <!-- Attendance Policy History Audit Modal -->
     <div id="policyHistoryModal" class="modal-overlay hidden" style="background: rgba(10, 15, 29, 0.96); z-index: 99999; backdrop-filter: blur(8px);">

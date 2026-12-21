@@ -2567,28 +2567,54 @@ class FCMService:
 
 
 
-        # Dispatch to any active Web Push subscriptions for this user (cross-platform web push)
+        # Dispatch to any active Web Push subscriptions via idempotent persistent outbox
         try:
-            from app.services.web_push_service import WebPushService
+            from app.models.notification import WebPushSubscription
+            from app.services.push_outbox_service import PushOutboxService
+
             notif_id = (data or {}).get("notification_id") or (data or {}).get("id")
             wp_tag = f"goon-{notif_id}" if notif_id else (collapse_key or channel_id)
-            web_res = WebPushService.send_to_user(
-                db=db,
-                user_id=user_id,
-                title=title,
-                body=body,
-                data=data,
-                tag=wp_tag,
+            subs = (
+                db.query(WebPushSubscription)
+                .filter(
+                    WebPushSubscription.user_id == user_id,
+                    WebPushSubscription.is_active == True,
+                )
+                .all()
             )
-            if web_res.get("sent", 0) > 0:
-                results.append({"platform": "web_push", "success": True, "status": "SENT", "sent_count": web_res["sent"]})
-            elif web_res.get("subscriptions_found", 0) > 0:
-                results.append({
-                    "platform": "web_push",
-                    "success": False,
-                    "status": "FAILED",
-                    "error": f"Web push delivery failed for {web_res.get('failed', 0)} browser subscription(s).",
-                })
+            if subs:
+                parsed_log_id = int(notif_id) if notif_id and str(notif_id).isdigit() else None
+                enq = PushOutboxService.enqueue_web_push_jobs(
+                    db=db,
+                    entries=[
+                        {
+                            "notification_log_id": parsed_log_id,
+                            "user_id": user_id,
+                            "subscription_id": sub.id,
+                            "title": title,
+                            "body": body,
+                            "data": data or {},
+                            "tag": wp_tag,
+                        }
+                        for sub in subs
+                    ],
+                )
+                drain = PushOutboxService.process_pending_jobs(
+                    db=db,
+                    batch_size=len(subs) + 5,
+                    batch_id=enq.get("batch_id"),
+                )
+                if drain.get("accepted", 0) > 0:
+                    results.append({"platform": "web_push", "success": True, "status": "SENT", "sent_count": drain["accepted"]})
+                elif drain.get("retrying", 0) > 0:
+                    results.append({"platform": "web_push", "success": False, "status": "RETRYING", "error": "Web push queued for retry."})
+                elif enq.get("enqueued", 0) > 0 or len(subs) > 0:
+                    results.append({
+                        "platform": "web_push",
+                        "success": False,
+                        "status": "FAILED",
+                        "error": f"Web push delivery failed for {drain.get('failed', 0) + drain.get('expired', 0)} browser subscription(s).",
+                    })
         except Exception as web_err:
             logger.debug("[FCMService] Web push dispatch exception: %s", web_err)
 

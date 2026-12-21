@@ -12060,6 +12060,7 @@ async function loadNotificationsTab() {
         loadAdminNotificationCenter(),
         loadNotificationSettings(),
         loadNotificationClasses(),
+        loadNotificationDepartments(),
         loadNotificationUsers(),
         loadScheduledNotifications(),
         loadNotificationLogs()
@@ -12252,6 +12253,25 @@ async function loadNotificationClasses() {
     }
 }
 
+async function loadNotificationDepartments() {
+    const deptSelect = document.getElementById('notifTargetDepartment');
+    if (!deptSelect) return;
+
+    try {
+        const res = await apiFetch('/api/v1/admin/notifications/departments');
+        const depts = (res && Array.isArray(res.departments)) ? res.departments : [];
+        deptSelect.innerHTML = '<option value="">Select department...</option>';
+        depts.forEach(d => {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            deptSelect.appendChild(opt);
+        });
+    } catch (err) {
+        console.error("Failed to load departments for notification composer:", err);
+    }
+}
+
 async function loadNotificationUsers() {
     try {
         const users = await apiFetch('/api/v1/admin/users?limit=300');
@@ -12297,6 +12317,7 @@ function handleAudienceChange() {
 function handleTargetTypeChange() {
     const targetType = document.getElementById('notifTargetType').value;
     const classGroup = document.getElementById('notifClassGroup');
+    const deptGroup = document.getElementById('notifDeptGroup');
     const userGroup = document.getElementById('notifUserGroup');
 
     if (classGroup) {
@@ -12304,6 +12325,14 @@ function handleTargetTypeChange() {
             classGroup.classList.remove('hidden');
         } else {
             classGroup.classList.add('hidden');
+        }
+    }
+
+    if (deptGroup) {
+        if (targetType === 'DEPARTMENT') {
+            deptGroup.classList.remove('hidden');
+        } else {
+            deptGroup.classList.add('hidden');
         }
     }
 
@@ -12365,6 +12394,12 @@ async function handleSendCustomNotification(e) {
             showToast("Please select a target class section", "warning");
             return;
         }
+    } else if (targetType === 'DEPARTMENT') {
+        targetId = document.getElementById('notifTargetDepartment')?.value.trim() || '';
+        if (!targetId) {
+            showToast("Please select a target department", "warning");
+            return;
+        }
     } else if (targetType === 'USER') {
         targetId = document.getElementById('notifTargetUser').value.trim();
         if (!targetId) {
@@ -12421,33 +12456,72 @@ async function handleSendCustomNotification(e) {
             body: JSON.stringify(payload)
         });
 
+        const createdCount = res.notifications_created ?? res.recipients_count ?? 0;
+        const activeSubs = res.active_subscriptions_found ?? res.tokens_found ?? 0;
+        const attempted = res.push_attempted ?? 0;
+        const accepted = res.push_service_accepted ?? res.devices_sent ?? 0;
+        const failedCount = res.failed ?? res.devices_failed ?? 0;
+        const withoutSubs = res.recipients_without_subscriptions ?? res.recipients_without_tokens ?? 0;
+        const queuedCount = res.queued_for_delivery ?? 0;
+
         if (resAlert) {
+            const breakdownHtml = `<br><small>Created: <strong>${createdCount}</strong> &bull; Active subscriptions: <strong>${activeSubs}</strong> &bull; Attempted: <strong>${attempted}</strong> &bull; Push service accepted: <strong>${accepted}</strong> &bull; Failed: <strong>${failedCount}</strong> &bull; Recipients without subscription: <strong>${withoutSubs}</strong></small>`;
             if (res.status === 'SCHEDULED') {
                 resAlert.className = 'alert alert-info mb-3';
                 resAlert.innerHTML = `<strong><i class="fa-solid fa-calendar-check mr-1"></i> Scheduled:</strong> ${escapeHtml(res.message || 'Queued for delivery')}`;
             } else if (res.is_simulated || res.status === 'SIMULATED') {
                 resAlert.className = 'alert alert-info mb-3';
-                resAlert.innerHTML = `<strong><i class="fa-solid fa-flask mr-1"></i> Simulated Dispatch (Test Mode):</strong> Recorded for ${res.recipients_count} recipient(s). Simulated dispatch across ${res.devices_sent || 0} device token(s).`;
-            } else if (res.status === 'PARTIAL_FAILURE' || (res.devices_sent > 0 && res.devices_failed > 0)) {
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-flask mr-1"></i> Simulated Dispatch (Test Mode):</strong>${breakdownHtml}`;
+            } else if (res.status === 'QUEUED' || queuedCount > 0) {
+                resAlert.className = 'alert alert-info mb-3';
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-paper-plane mr-1"></i> Queued for Non-Blocking Web Push Delivery (${queuedCount} job(s)):</strong>${breakdownHtml}`;
+            } else if (res.status === 'PARTIAL_FAILURE' || (accepted > 0 && (failedCount > 0 || withoutSubs > 0))) {
                 resAlert.className = 'alert alert-warning mb-3';
-                resAlert.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation mr-1"></i> Partial Delivery:</strong> Recorded for ${res.recipients_count} recipient(s). Push accepted for ${res.devices_sent} device(s), ${res.devices_failed || 0} failed${res.recipients_without_tokens ? ` (${res.recipients_without_tokens} recipient(s) had no active tokens)` : ''}.`;
-            } else if (res.devices_sent > 0) {
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation mr-1"></i> Partial Delivery:</strong>${breakdownHtml}`;
+            } else if (accepted > 0) {
                 resAlert.className = 'alert alert-success mb-3';
-                resAlert.innerHTML = `<strong><i class="fa-solid fa-circle-check mr-1"></i> Push Sent:</strong> Recorded for ${res.recipients_count} recipient(s) &amp; accepted by FCM for ${res.devices_sent} device(s).`;
-            } else if (res.devices_failed > 0) {
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-circle-check mr-1"></i> Push Delivery Accepted:</strong>${breakdownHtml}`;
+            } else if (failedCount > 0) {
                 resAlert.className = 'alert alert-danger mb-3';
-                resAlert.innerHTML = `<strong><i class="fa-solid fa-circle-xmark mr-1"></i> Push Delivery Failed:</strong> Stored in history for ${res.recipients_count} recipient(s), but all ${res.devices_failed} device push requests failed.`;
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-circle-xmark mr-1"></i> Push Delivery Failed:</strong>${breakdownHtml}`;
             } else {
                 resAlert.className = 'alert alert-info mb-3';
-                resAlert.innerHTML = `<strong><i class="fa-solid fa-box-archive mr-1"></i> Stored in In-App Inbox:</strong> Stored for ${res.recipients_count} recipient(s).`;
+                resAlert.innerHTML = `<strong><i class="fa-solid fa-box-archive mr-1"></i> Stored in In-App Inbox (No Push Subscriptions):</strong>${breakdownHtml}`;
             }
         }
 
-        let toastMsg = `Broadcast processed: ${res.recipients_count} in-app`;
-        if (res.is_simulated || res.status === 'SIMULATED') {
-            toastMsg += ` (${res.devices_sent || 0} simulated)`;
-        } else if (res.devices_sent > 0) {
-            toastMsg += `, ${res.devices_sent} pushed`;
+        if (res.outbox_batch_id && queuedCount > 0 && resAlert) {
+            const batchId = res.outbox_batch_id;
+            const pollOutbox = async (triesLeft) => {
+                if (triesLeft <= 0) return;
+                try {
+                    const outbox = await apiFetch(`/api/v1/admin/notifications/outbox/${encodeURIComponent(batchId)}`);
+                    const totAccepted = accepted + (outbox.push_service_accepted || 0);
+                    const totAttempted = attempted + (outbox.push_attempted || 0);
+                    const totFailed = failedCount + (outbox.failed || 0);
+                    const statusLabel = outbox.done
+                        ? (totAccepted > 0 && totFailed === 0 ? 'Push Delivery Accepted' : (totAccepted > 0 ? 'Partial Delivery' : 'Push Delivery Finished'))
+                        : `Dispatching Web Push (${outbox.pending + outbox.retrying} pending)`;
+                    const cls = outbox.done
+                        ? (totAccepted > 0 && totFailed === 0 && withoutSubs === 0 ? 'alert alert-success mb-3' : (totFailed > 0 || withoutSubs > 0 ? 'alert alert-warning mb-3' : 'alert alert-info mb-3'))
+                        : 'alert alert-info mb-3';
+                    resAlert.className = cls;
+                    resAlert.innerHTML = `<strong><i class="fa-solid fa-bell mr-1"></i> ${escapeHtml(statusLabel)}:</strong><br><small>Created: <strong>${createdCount}</strong> &bull; Active subscriptions: <strong>${activeSubs}</strong> &bull; Attempted: <strong>${totAttempted}</strong> &bull; Push service accepted: <strong>${totAccepted}</strong> &bull; Failed: <strong>${totFailed}</strong> &bull; Recipients without subscription: <strong>${withoutSubs}</strong></small>`;
+                    if (!outbox.done) {
+                        setTimeout(() => pollOutbox(triesLeft - 1), 1000);
+                    }
+                } catch (_) {}
+            };
+            setTimeout(() => pollOutbox(5), 600);
+        }
+
+        let toastMsg = `Created ${createdCount} in-app`;
+        if (queuedCount > 0) {
+            toastMsg += `, ${queuedCount} queued for push`;
+        } else if (accepted > 0) {
+            toastMsg += `, ${accepted} push accepted`;
+        } else {
+            toastMsg += `, 0 push subscriptions`;
         }
         showToast(res.status === 'SCHEDULED' ? "Notification scheduled" : toastMsg, (res.is_simulated || res.status === 'PARTIAL_FAILURE') ? "info" : "success");
 

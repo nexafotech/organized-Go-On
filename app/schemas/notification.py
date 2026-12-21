@@ -65,9 +65,9 @@ class NotificationSettingsUpdate(BaseModel):
 
 
 class AdminCustomNotificationCreate(BaseModel):
-    audience: str = Field(..., description="Target audience: STUDENT, FACULTY, ALL")
-    target_type: str = Field(default="ALL", description="Target scope: ALL, CLASS, USER")
-    target_id: Optional[str] = Field(default=None, description="Class ID or User ID/identifier")
+    audience: str = Field(..., description="Target audience: STUDENT, FACULTY, HOD, PRINCIPAL, ADMIN, ALL")
+    target_type: str = Field(default="ALL", description="Target scope: ALL, CLASS, DEPARTMENT, USER")
+    target_id: Optional[str] = Field(default=None, description="Class, Department, or User identifier")
     channel: str = Field(default="GO_ON_ADMIN", description="Channel: GO_ON_ADMIN, GO_ON_GENERAL, GO_ON_ATTENDANCE, GO_ON_NEXT_CLASS")
     priority: str = Field(default="NORMAL", description="Priority level: NORMAL, HIGH")
     title: str = Field(..., min_length=1, max_length=200, description="Notification title")
@@ -96,7 +96,7 @@ class AdminCustomNotificationCreate(BaseModel):
     @field_validator("target_type")
     @classmethod
     def validate_target_type(cls, v):
-        allowed = {"ALL", "CLASS", "USER"}
+        allowed = {"ALL", "CLASS", "DEPARTMENT", "USER"}
         v_upper = v.strip().upper()
         if v_upper not in allowed:
             raise ValueError(f"Target type must be one of {allowed}")
@@ -130,6 +130,16 @@ class AdminCustomNotificationResponse(BaseModel):
     tokens_found: Optional[int] = 0
     recipients_without_tokens: Optional[int] = 0
     fcm_accepted: Optional[int] = 0
+    notifications_created: int = 0
+    active_subscriptions_found: int = 0
+    web_push_subscriptions_found: int = 0
+    fcm_tokens_found: int = 0
+    push_attempted: int = 0
+    push_service_accepted: int = 0
+    failed: int = 0
+    recipients_without_subscriptions: int = 0
+    queued_for_delivery: int = 0
+    outbox_batch_id: Optional[str] = None
 
     @field_serializer("scheduled_at", when_used="always")
     def _serialize_admin_resp_dates(self, v: Optional[datetime]) -> Optional[str]:

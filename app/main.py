@@ -38,6 +38,27 @@ async def next_class_reminder_scheduler_loop():
         except Exception as e:
             scheduler_logger.warning("Next-class scheduler loop encountered error: %s", e)
 
+
+async def push_outbox_worker_loop():
+    """
+    Lightweight persistent outbox worker draining due Web Push jobs with backoff
+    across retries and container restarts without blocking request threads.
+    """
+    while True:
+        try:
+            await asyncio.sleep(2)
+            from app.core.database import SessionLocal
+            from app.services.push_outbox_service import PushOutboxService
+            db = SessionLocal()
+            try:
+                await asyncio.to_thread(PushOutboxService.process_pending_jobs, db, 50)
+            finally:
+                db.close()
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            scheduler_logger.warning("Push outbox worker encountered error: %s", e)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Fail fast on insecure production config (SEC-001 / SEC-002)
@@ -50,8 +71,9 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         scheduler_logger.warning("Database schema init warning: %s", exc)
 
-    # Startup: Launch background scheduler task & log face engine status
+    # Startup: Launch background scheduler + Web Push outbox worker tasks
     task = asyncio.create_task(next_class_reminder_scheduler_loop())
+    outbox_task = asyncio.create_task(push_outbox_worker_loop())
     try:
         from app.engines.recognition.factory import RecognitionEngineFactory
         eng_diag = RecognitionEngineFactory.get_engine_diagnostics(initialize_if_local=True)
@@ -92,12 +114,14 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         scheduler_logger.warning("Startup announcement sync error: %s", exc)
     yield
-    # Shutdown: Cancel background scheduler task
+    # Shutdown: Cancel background scheduler & outbox worker tasks
     task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    outbox_task.cancel()
+    for bg_task in (task, outbox_task):
+        try:
+            await bg_task
+        except asyncio.CancelledError:
+            pass
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

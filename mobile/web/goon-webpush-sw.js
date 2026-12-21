@@ -178,8 +178,18 @@ function readAuthMetaFromIdb() {
   });
 }
 
+function swArrayBufferToBase64(buffer) {
+  if (!buffer) return '';
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 // ------------------------------------------------------------------------------
-// Subscription Change Handler: Re-sync updated subscription with backend
+// Subscription Change Handler: Re-sync updated subscription via HttpOnly cookie auth
 // ------------------------------------------------------------------------------
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
@@ -188,10 +198,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       readAuthMetaFromIdb(),
     ])
       .then(([newSubscription, authMeta]) => {
-        if (!authMeta || !authMeta.token) {
-          return Promise.resolve();
-        }
-        let backendUrl = authMeta.backendUrl || self.location.origin;
+        let backendUrl = (authMeta && authMeta.backendUrl) || self.location.origin;
         if (
           self.location.origin.includes('.development.catalystserverless.in') ||
           self.location.origin.includes('.development.catalystappsail.in')
@@ -206,15 +213,15 @@ self.addEventListener('pushsubscriptionchange', (event) => {
         }
         return fetch(backendUrl + '/api/v1/notifications/web-push/subscribe', {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + authMeta.token,
           },
           body: JSON.stringify({
             endpoint: newSubscription.endpoint,
             keys: {
-              p256dh: newSubscription.getKey ? btoa(String.fromCharCode.apply(null, new Uint8Array(newSubscription.getKey('p256dh')))) : '',
-              auth: newSubscription.getKey ? btoa(String.fromCharCode.apply(null, new Uint8Array(newSubscription.getKey('auth')))) : '',
+              p256dh: newSubscription.getKey ? swArrayBufferToBase64(newSubscription.getKey('p256dh')) : '',
+              auth: newSubscription.getKey ? swArrayBufferToBase64(newSubscription.getKey('auth')) : '',
             },
             platform: 'web',
           }),

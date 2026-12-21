@@ -572,18 +572,21 @@
   // Background registration listener for notification clicks
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function(event) {
-      if (event.data && event.data.type === 'GO_ON_PUSH_SHOWN' && event.data.tag) {
-        try {
-          var shownKey = 'goon_shown_notif_tags_v1';
-          var rawCache = sessionStorage.getItem(shownKey) || '[]';
-          var tagList = JSON.parse(rawCache);
-          if (!Array.isArray(tagList)) tagList = [];
-          if (tagList.indexOf(event.data.tag) === -1) {
-            tagList.push(event.data.tag);
-            if (tagList.length > 80) tagList = tagList.slice(-80);
-            sessionStorage.setItem(shownKey, JSON.stringify(tagList));
-          }
-        } catch (_) {}
+      if (event.data && event.data.type === 'GO_ON_PUSH_SHOWN') {
+        if (event.data.tag) {
+          try {
+            var shownKey = 'goon_shown_notif_tags_v1';
+            var rawCache = sessionStorage.getItem(shownKey) || '[]';
+            var tagList = JSON.parse(rawCache);
+            if (!Array.isArray(tagList)) tagList = [];
+            if (tagList.indexOf(event.data.tag) === -1) {
+              tagList.push(event.data.tag);
+              if (tagList.length > 80) tagList = tagList.slice(-80);
+              sessionStorage.setItem(shownKey, JSON.stringify(tagList));
+            }
+          } catch (_) {}
+        }
+        _emitSyncToDart({ type: 'push_received', ts: Date.now() });
       }
       if (event.data && event.data.type === 'GO_ON_NAVIGATE') {
         var route = event.data.route || '/';
@@ -605,6 +608,17 @@
 
     window.addEventListener('DOMContentLoaded', function() {
       try {
+        // Retire any legacy Firebase SW so goon-webpush-sw.js owns 100% of Web Push events.
+        if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(reg) {
+              var scriptUrl = (reg.active && reg.active.scriptURL) || (reg.installing && reg.installing.scriptURL) || (reg.waiting && reg.waiting.scriptURL) || '';
+              if (scriptUrl.indexOf('firebase-messaging-sw.js') !== -1) {
+                reg.unregister().catch(function() {});
+              }
+            });
+          }).catch(function() {});
+        }
         if (!isIOS() || isStandalone()) {
           var swUrl = getServiceWorkerUrl();
           var swScope = getServiceWorkerScope();
