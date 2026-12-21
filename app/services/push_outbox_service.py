@@ -230,20 +230,29 @@ class PushOutboxService:
         job_ids: Optional[Sequence[int]] = None,
     ) -> Dict[str, Any]:
         now_utc = datetime.now(timezone.utc)
-        q = db.query(PushDeliveryJob).filter(
-            PushDeliveryJob.status.in_(["PENDING", "RETRYING"]),
-            PushDeliveryJob.next_attempt_at <= now_utc,
+        stale_cutoff = now_utc - timedelta(seconds=120)
+        eligible_filter = or_(
+            and_(
+                PushDeliveryJob.status.in_(["PENDING", "RETRYING"]),
+                PushDeliveryJob.next_attempt_at <= now_utc,
+            ),
+            and_(
+                PushDeliveryJob.status == "PROCESSING",
+                PushDeliveryJob.updated_at <= stale_cutoff,
+            ),
         )
+        q = db.query(PushDeliveryJob.id).filter(eligible_filter)
         if batch_id:
             q = q.filter(PushDeliveryJob.batch_id == batch_id)
         if job_ids:
             q = q.filter(PushDeliveryJob.id.in_(list(job_ids)))
 
-        jobs = (
-            q.order_by(PushDeliveryJob.next_attempt_at.asc(), PushDeliveryJob.id.asc())
+        candidate_ids = [
+            row[0]
+            for row in q.order_by(PushDeliveryJob.next_attempt_at.asc(), PushDeliveryJob.id.asc())
             .limit(batch_size)
             .all()
-        )
+        ]
 
         attempted = 0
         accepted = 0
@@ -251,7 +260,37 @@ class PushOutboxService:
         retrying = 0
         failed = 0
 
-        for job in jobs:
+        for jid in candidate_ids:
+            claim_now = datetime.now(timezone.utc)
+            claim_stale = claim_now - timedelta(seconds=120)
+            claimed = (
+                db.query(PushDeliveryJob)
+                .filter(
+                    PushDeliveryJob.id == jid,
+                    or_(
+                        and_(
+                            PushDeliveryJob.status.in_(["PENDING", "RETRYING"]),
+                            PushDeliveryJob.next_attempt_at <= claim_now,
+                        ),
+                        and_(
+                            PushDeliveryJob.status == "PROCESSING",
+                            PushDeliveryJob.updated_at <= claim_stale,
+                        ),
+                    ),
+                )
+                .update(
+                    {"status": "PROCESSING", "updated_at": claim_now},
+                    synchronize_session=False,
+                )
+            )
+            db.commit()
+            if claimed != 1:
+                continue
+
+            job = db.query(PushDeliveryJob).filter(PushDeliveryJob.id == jid).first()
+            if not job:
+                continue
+
             attempted += 1
             job.attempt_count = int(job.attempt_count or 0) + 1
             job.updated_at = datetime.now(timezone.utc)
@@ -347,11 +386,11 @@ class PushOutboxService:
     @staticmethod
     def get_batch_status(db: Session, batch_id: str) -> Dict[str, Any]:
         jobs = db.query(PushDeliveryJob).filter(PushDeliveryJob.batch_id == batch_id).all()
-        counts = {"PENDING": 0, "RETRYING": 0, "ACCEPTED": 0, "EXPIRED": 0, "FAILED": 0}
+        counts = {"PENDING": 0, "RETRYING": 0, "PROCESSING": 0, "ACCEPTED": 0, "EXPIRED": 0, "FAILED": 0}
         for j in jobs:
             counts[j.status] = counts.get(j.status, 0) + 1
         total = len(jobs)
-        pending_total = counts["PENDING"] + counts["RETRYING"]
+        pending_total = counts["PENDING"] + counts["RETRYING"] + counts["PROCESSING"]
         attempted = sum(1 for j in jobs if int(j.attempt_count or 0) > 0)
         return {
             "batch_id": batch_id,

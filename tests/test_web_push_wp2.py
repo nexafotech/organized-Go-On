@@ -256,6 +256,30 @@ def test_outbox_idempotency_backoff_retries_and_scoped_410_expiration(db: Sessio
         db.refresh(log)
         assert live_job.status == "ACCEPTED" and live_job.attempt_count == 2
         assert log.status == "PROVIDER_ACCEPTED"
+
+        # 4. Atomic claim prevents claiming a non-stale PROCESSING job twice
+        processing_job = PushDeliveryJob(
+            idempotency_key=f"wp:proc_{uid}:{sub_live.id}",
+            batch_id=f"wpb_proc_{uid}",
+            notification_log_id=log.id,
+            user_id=stu.id,
+            channel="web_push",
+            subscription_id=sub_live.id,
+            payload_json='{"title":"Proc","body":"Lock check"}',
+            status="PROCESSING",
+            attempt_count=1,
+            max_attempts=4,
+            next_attempt_at=datetime.now(timezone.utc) - timedelta(seconds=5),
+            updated_at=datetime.now(timezone.utc),
+        )
+        db.add(processing_job)
+        db.commit()
+        with patch("app.services.web_push_service.webpush", return_value=SimpleNamespace(status_code=201)) as wp_mock:
+            r3 = PushOutboxService.process_pending_jobs(db, batch_id=processing_job.batch_id)
+            assert r3["attempted"] == 0
+            assert wp_mock.call_count == 0
+            st_proc = PushOutboxService.get_batch_status(db, processing_job.batch_id)
+            assert st_proc["done"] is False
     finally:
         db.query(PushDeliveryJob).filter(PushDeliveryJob.user_id == stu.id).delete(synchronize_session=False)
         db.query(WebPushSubscription).filter(WebPushSubscription.user_id == stu.id).delete(synchronize_session=False)
