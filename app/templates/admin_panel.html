@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Go-On — Super Admin Management Console</title>
     <!-- Admin Panel Custom Stylesheet (loads synchronously; local fonts/fallbacks included) -->
-    <link rel="stylesheet" href="/static/css/admin_style.css">
+    <link rel="stylesheet" href="/static/css/admin_style.css?v=20261221-wp3b">
     <!-- Self-hosted Font Awesome Icons (PERF-001: zero blocking external CDN) -->
     <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
 </head>
@@ -1925,39 +1925,47 @@
                     </div>
                     <div class="card-body">
                         <div class="import-options-grid">
-                            <!-- Official College Seed Bundle Import -->
-                            <div class="import-box border-highlight">
-                                <h4><i class="fa-solid fa-building-columns text-primary"></i> Official College Seed Bundle</h4>
-                                <p class="text-muted">Import official II Year CSE Cyber Security college data package from <code>college_seed/</code>.</p>
-                                <button class="btn btn-primary btn-block mt-3" onclick="triggerSeedImport()">
-                                    <i class="fa-solid fa-cloud-arrow-up"></i> Import Official College Seed
-                                </button>
+                            <!-- Official College Seed Bundle Import (Full-width featured bar on desktop/tablet) -->
+                            <div class="import-box import-box-featured border-highlight">
+                                <div class="import-featured-info">
+                                    <h4><i class="fa-solid fa-building-columns text-primary"></i> Official College Seed Bundle</h4>
+                                    <p class="text-muted mb-0">Import official II Year CSE Cyber Security college data package from <code>college_seed/</code>.</p>
+                                </div>
+                                <div class="import-featured-action">
+                                    <button id="btnTriggerSeedImport" type="button" class="btn btn-primary" onclick="triggerSeedImport()">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i> Import Official College Seed
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Timetable Import -->
                             <div class="import-box border-highlight">
-                                <h4><i class="fa-solid fa-calendar-days text-info"></i> Import Timetable Schedule (JSON)</h4>
-                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <input type="file" id="timetableFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('timetable', this)">
-                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="document.getElementById('timetableFileInput').click()">
-                                            <i class="fa-solid fa-folder-open"></i> Upload Timetable JSON
+                                <div class="import-box-top">
+                                    <h4><i class="fa-solid fa-calendar-days text-info"></i> Import Timetable Schedule (JSON)</h4>
+                                    <div class="file-upload-row import-toolbar">
+                                        <div class="import-toolbar-left">
+                                            <input type="file" id="timetableFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('timetable', this)">
+                                            <button type="button" class="btn btn-sm btn-outline-info" onclick="document.getElementById('timetableFileInput').click()">
+                                                <i class="fa-solid fa-folder-open"></i> Upload Timetable JSON
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAdaptedTimetableDemo()" title="Load adapted valid timetable demo">
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Load Valid Demo
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('timetable')" title="Clear input">
+                                            <i class="fa-solid fa-eraser"></i> Clear
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadAdaptedTimetableDemo()" title="Load adapted valid timetable demo">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Valid Demo
-                                        </button>
-                                        <span id="timetableFileName" class="small text-muted ml-2">No file chosen</span>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('timetable')" title="Clear input">
-                                        <i class="fa-solid fa-eraser"></i> Clear
-                                    </button>
+                                    <div class="import-file-meta">
+                                        <span id="timetableFileName" class="import-file-status small text-muted">No file chosen</span>
+                                    </div>
+                                    <textarea id="importTimetableJSON" class="form-control code-input import-textarea" rows="6" placeholder='[{"class_name": "Class 1", "day_of_week": "Monday", "period_number": 1, "subject_code": "FDS"}]'></textarea>
                                 </div>
-                                <textarea id="importTimetableJSON" class="form-control code-input" rows="4" placeholder='[{"class_name": "Class 1", "day_of_week": "Monday", "period_number": 1, "subject_code": "FDS"}]'></textarea>
-                                <div class="btn-group w-100 gap-2 mt-2">
-                                    <button id="btnPreviewTimetable" class="btn btn-outline-info flex-1" onclick="submitImport('timetable', true)">
-                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                <div class="import-actions mt-3">
+                                    <button id="btnPreviewTimetable" type="button" class="btn btn-outline-info" onclick="submitImport('timetable', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview &amp; Validate
                                     </button>
-                                    <button id="btnConfirmTimetable" class="btn btn-primary flex-1" onclick="submitImport('timetable', false)">
+                                    <button id="btnConfirmTimetable" type="button" class="btn btn-primary" onclick="submitImport('timetable', false)">
                                         <i class="fa-solid fa-cloud-arrow-up"></i> Confirm Import
                                     </button>
                                 </div>
@@ -1965,25 +1973,29 @@
 
                             <!-- Students Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-user-graduate text-success"></i> Import Students (JSON)</h4>
-                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <input type="file" id="studentsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('students', this)">
-                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="document.getElementById('studentsFileInput').click()">
-                                            <i class="fa-solid fa-folder-open"></i> Upload Students JSON
+                                <div class="import-box-top">
+                                    <h4><i class="fa-solid fa-user-graduate text-success"></i> Import Students (JSON)</h4>
+                                    <div class="file-upload-row import-toolbar">
+                                        <div class="import-toolbar-left">
+                                            <input type="file" id="studentsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('students', this)">
+                                            <button type="button" class="btn btn-sm btn-outline-success" onclick="document.getElementById('studentsFileInput').click()">
+                                                <i class="fa-solid fa-folder-open"></i> Upload Students JSON
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('students')" title="Clear input">
+                                            <i class="fa-solid fa-eraser"></i> Clear
                                         </button>
-                                        <span id="studentsFileName" class="small text-muted ml-2">No file chosen</span>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('students')" title="Clear input">
-                                        <i class="fa-solid fa-eraser"></i> Clear
-                                    </button>
+                                    <div class="import-file-meta">
+                                        <span id="studentsFileName" class="import-file-status small text-muted">No file chosen</span>
+                                    </div>
+                                    <textarea id="importStudentsJSON" class="form-control code-input import-textarea" rows="6" placeholder='[{"roll_number": "STU001", "full_name": "John Doe", "class_name": "Class 1"}]'></textarea>
                                 </div>
-                                <textarea id="importStudentsJSON" class="form-control code-input" rows="4" placeholder='[{"roll_number": "STU001", "full_name": "John Doe", "class_name": "Class 1"}]'></textarea>
-                                <div class="btn-group w-100 gap-2 mt-2">
-                                    <button id="btnPreviewStudents" class="btn btn-outline-info flex-1" onclick="submitImport('students', true)">
-                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                <div class="import-actions mt-3">
+                                    <button id="btnPreviewStudents" type="button" class="btn btn-outline-info" onclick="submitImport('students', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview &amp; Validate
                                     </button>
-                                    <button id="btnConfirmStudents" class="btn btn-success flex-1" onclick="submitImport('students', false)">
+                                    <button id="btnConfirmStudents" type="button" class="btn btn-success" onclick="submitImport('students', false)">
                                         <i class="fa-solid fa-user-plus"></i> Confirm Import
                                     </button>
                                 </div>
@@ -1991,28 +2003,32 @@
 
                             <!-- Faculty Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-chalkboard-user text-warning"></i> Import Faculty (JSON)</h4>
-                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <input type="file" id="facultyFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('faculty', this)">
-                                        <button type="button" class="btn btn-sm btn-outline-warning" onclick="document.getElementById('facultyFileInput').click()">
-                                            <i class="fa-solid fa-folder-open"></i> Upload Faculty JSON
+                                <div class="import-box-top">
+                                    <h4><i class="fa-solid fa-chalkboard-user text-warning"></i> Import Faculty (JSON)</h4>
+                                    <div class="file-upload-row import-toolbar">
+                                        <div class="import-toolbar-left">
+                                            <input type="file" id="facultyFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('faculty', this)">
+                                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="document.getElementById('facultyFileInput').click()">
+                                                <i class="fa-solid fa-folder-open"></i> Upload Faculty JSON
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-info" onclick="loadProvisionedFacultyDemo()" title="Load verified faculty package with generated IDs">
+                                                <i class="fa-solid fa-wand-magic-sparkles"></i> Load Verified Demo
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('faculty')" title="Clear input">
+                                            <i class="fa-solid fa-eraser"></i> Clear
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="loadProvisionedFacultyDemo()" title="Load verified faculty package with generated IDs">
-                                            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Verified Demo
-                                        </button>
-                                        <span id="facultyFileName" class="small text-muted ml-2">No file chosen</span>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('faculty')" title="Clear input">
-                                        <i class="fa-solid fa-eraser"></i> Clear
-                                    </button>
+                                    <div class="import-file-meta">
+                                        <span id="facultyFileName" class="import-file-status small text-muted">No file chosen</span>
+                                    </div>
+                                    <textarea id="importFacultyJSON" class="form-control code-input import-textarea" rows="6" placeholder='[{"username": "prof_smith", "email": "smith@college.edu", "employee_id": "FAC001", "full_name": "Dr. Smith"}]'></textarea>
                                 </div>
-                                <textarea id="importFacultyJSON" class="form-control code-input" rows="4" placeholder='[{"username": "prof_smith", "email": "smith@college.edu", "employee_id": "FAC001", "full_name": "Dr. Smith"}]'></textarea>
-                                <div class="btn-group w-100 gap-2 mt-2">
-                                    <button id="btnPreviewFaculty" class="btn btn-outline-info flex-1" onclick="submitImport('faculty', true)">
-                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                <div class="import-actions mt-3">
+                                    <button id="btnPreviewFaculty" type="button" class="btn btn-outline-info" onclick="submitImport('faculty', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview &amp; Validate
                                     </button>
-                                    <button id="btnConfirmFaculty" class="btn btn-warning flex-1" onclick="submitImport('faculty', false)">
+                                    <button id="btnConfirmFaculty" type="button" class="btn btn-warning" onclick="submitImport('faculty', false)">
                                         <i class="fa-solid fa-user-tie"></i> Confirm Import
                                     </button>
                                 </div>
@@ -2020,25 +2036,29 @@
 
                             <!-- Classes & Subjects Import -->
                             <div class="import-box">
-                                <h4><i class="fa-solid fa-book text-secondary"></i> Import Subjects / Classes (JSON)</h4>
-                                <div class="file-upload-row mb-2 d-flex align-items-center justify-between">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <input type="file" id="subjectsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('subjects', this)">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('subjectsFileInput').click()">
-                                            <i class="fa-solid fa-folder-open"></i> Upload Subjects JSON
+                                <div class="import-box-top">
+                                    <h4><i class="fa-solid fa-book text-secondary"></i> Import Subjects / Classes (JSON)</h4>
+                                    <div class="file-upload-row import-toolbar">
+                                        <div class="import-toolbar-left">
+                                            <input type="file" id="subjectsFileInput" accept=".json" style="display:none" onchange="handleImportFileSelected('subjects', this)">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('subjectsFileInput').click()">
+                                                <i class="fa-solid fa-folder-open"></i> Upload Subjects JSON
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('subjects')" title="Clear input">
+                                            <i class="fa-solid fa-eraser"></i> Clear
                                         </button>
-                                        <span id="subjectsFileName" class="small text-muted ml-2">No file chosen</span>
                                     </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearImportBox('subjects')" title="Clear input">
-                                        <i class="fa-solid fa-eraser"></i> Clear
-                                    </button>
+                                    <div class="import-file-meta">
+                                        <span id="subjectsFileName" class="import-file-status small text-muted">No file chosen</span>
+                                    </div>
+                                    <textarea id="importSubjectsJSON" class="form-control code-input import-textarea" rows="6" placeholder='[{"code": "FDS", "name": "Foundations of Data Science"}]'></textarea>
                                 </div>
-                                <textarea id="importSubjectsJSON" class="form-control code-input" rows="4" placeholder='[{"code": "FDS", "name": "Foundations of Data Science"}]'></textarea>
-                                <div class="btn-group w-100 gap-2 mt-2">
-                                    <button id="btnPreviewSubjects" class="btn btn-outline-info flex-1" onclick="submitImport('subjects', true)">
-                                        <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                                <div class="import-actions mt-3">
+                                    <button id="btnPreviewSubjects" type="button" class="btn btn-outline-info" onclick="submitImport('subjects', true)">
+                                        <i class="fa-solid fa-magnifying-glass"></i> Preview &amp; Validate
                                     </button>
-                                    <button id="btnConfirmSubjects" class="btn btn-secondary flex-1" onclick="submitImport('subjects', false)">
+                                    <button id="btnConfirmSubjects" type="button" class="btn btn-secondary" onclick="submitImport('subjects', false)">
                                         <i class="fa-solid fa-file-import"></i> Confirm Import
                                     </button>
                                 </div>
