@@ -124,3 +124,21 @@ def test_unified_login_for_faculty_and_student(db_session: Session):
     })
     assert legacy_stu.status_code == 200
     assert legacy_stu.json()["register_number"] == stu_reg
+
+
+def test_numeric_overflow_identifier_returns_401():
+    """12+ digit nonexistent register numbers must return 401, not PostgreSQL INT4 500."""
+    for bad_id in ("721024149999", "99999999999999999999"):
+        unified_res = client.post("/api/v1/auth/login", json={
+            "identifier": bad_id,
+            "password": "AnyPassword123!",
+        })
+        assert unified_res.status_code == 401
+        assert "Incorrect credentials" in unified_res.json()["detail"]
+
+        stu_res = client.post("/api/v1/auth/student/login", json={
+            "identifier": bad_id,
+            "password": "AnyPassword123!",
+        })
+        assert stu_res.status_code == 401
+        assert "Incorrect credentials" in stu_res.json()["detail"]

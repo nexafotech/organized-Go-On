@@ -146,10 +146,9 @@ class TestGetIstNow:
 @pytest.fixture(scope="module")
 def live_db():
     """Module-scoped DB session against the real development database."""
-    engine = create_engine(
-        __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db"),
-        connect_args={"check_same_thread": False}
-    )
+    db_url = __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db")
+    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    engine = create_engine(db_url, connect_args=connect_args)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = SessionLocal()
     yield db

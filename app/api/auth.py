@@ -37,6 +37,19 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 # Helpers
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+_PG_INT4_MAX = 2_147_483_647
+
+
+def _parse_pg_int4(value: str) -> Optional[int]:
+    """Return int if value fits a positive PostgreSQL 32-bit INTEGER key."""
+    if not value or not value.isascii() or not value.isdigit():
+        return None
+    parsed = int(value)
+    if parsed <= 0 or parsed > _PG_INT4_MAX:
+        return None
+    return parsed
+
+
 def _get_setting(db: Session, key: str, default: str) -> str:
     s = db.query(SystemSetting).filter(SystemSetting.key == key).first()
     return s.value if s else default
@@ -163,11 +176,13 @@ def login(
             ).first()
 
         # Numeric Student ID fallback
-        if not user and identifier.isdigit():
-            user = db.query(User).join(Student, Student.user_id == User.id).filter(
-                User.role == UserRole.STUDENT,
-                Student.id == int(identifier)
-            ).first()
+        if not user:
+            student_pk = _parse_pg_int4(identifier)
+            if student_pk is not None:
+                user = db.query(User).join(Student, Student.user_id == User.id).filter(
+                    User.role == UserRole.STUDENT,
+                    Student.id == student_pk
+                ).first()
 
     if not user:
         verify_dummy_password(login_data.password)
@@ -411,11 +426,13 @@ def login_student(
         ).first()
 
     # 3. Numeric Student ID fallback
-    if not user and clean_id.isdigit():
-        user = db.query(User).join(Student, Student.user_id == User.id).filter(
-            User.role == UserRole.STUDENT,
-            Student.id == int(clean_id)
-        ).first()
+    if not user:
+        student_pk = _parse_pg_int4(clean_id)
+        if student_pk is not None:
+            user = db.query(User).join(Student, Student.user_id == User.id).filter(
+                User.role == UserRole.STUDENT,
+                Student.id == student_pk
+            ).first()
 
     if not user:
         verify_dummy_password(login_data.password)

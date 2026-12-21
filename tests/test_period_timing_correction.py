@@ -41,10 +41,9 @@ from app.services.college_importer import seed_temporary_dev_timetable
 
 @pytest.fixture(scope="module")
 def live_db():
-    engine = create_engine(
-        __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db"),
-        connect_args={"check_same_thread": False}
-    )
+    db_url = __import__("os").environ.get("DATABASE_URL", "sqlite:///./attendance_system.db")
+    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    engine = create_engine(db_url, connect_args=connect_args)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     db = SessionLocal()
     yield db
