@@ -397,11 +397,34 @@ def test_preflight_secrets_hook_and_pattern_fail(tmp_path: Path):
     assert res.returncode != 0
     assert "[FAIL] Secrets:" in res.stdout
 
-    # Missing hook also fails
+    # Missing hook also fails, and still runs tracked-file scan
     (fix["repo"] / ".git" / "hooks" / "pre-commit").unlink()
     res_nohook = _run_preflight_cli(fix)
     assert res_nohook.returncode != 0
     assert "[FAIL] Secrets:" in res_nohook.stdout
+    assert "leaky.pem" in res_nohook.stdout
+
+
+def test_preflight_secrets_scans_content_even_without_hook(tmp_path: Path):
+    fix = _init_fixture_repo(tmp_path)
+    (fix["repo"] / ".git" / "hooks" / "pre-commit").unlink()
+
+    # Plant a synthetic fake secret inside a non-secret code path
+    planted = fix["repo"] / "app" / "planted_secret.py"
+    planted.parent.mkdir(parents=True, exist_ok=True)
+    planted.write_text(
+        'FAKE_API_KEY = "AIzaSyPlantedFakeTestSecretKey1234567890"\n',
+        encoding="utf-8",
+    )
+    _git(fix["repo"], "add", "app/planted_secret.py")
+    _git(fix["repo"], "commit", "-m", "add file with planted fake key")
+    _finalize_repo_with_report(fix, failures=0)
+
+    res = _run_preflight_cli(fix)
+    assert res.returncode != 0
+    assert "[FAIL] Secrets:" in res.stdout
+    assert "tracked secret match(es):" in res.stdout
+    assert "app/planted_secret.py [google-api-key]" in res.stdout
 
 
 def test_preflight_db_sha256_mismatch_fails(tmp_path: Path):

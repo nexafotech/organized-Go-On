@@ -349,31 +349,11 @@ def _is_sensitive_tracked_filename(rel_path: str) -> Optional[str]:
     return None
 
 
-def check_secrets_gate(repo_root: Path, hook_path_arg: Optional[str] = None) -> GateResult:
-    if hook_path_arg:
-        hook_path = Path(hook_path_arg)
-    else:
-        hp_res = _run(["git", "rev-parse", "--git-path", "hooks/pre-commit"], repo_root)
-        if hp_res.returncode != 0 or not hp_res.stdout.strip():
-            return GateResult("Secrets", "FAIL", "cannot resolve git hooks/pre-commit path")
-        hp = Path(hp_res.stdout.strip())
-        hook_path = hp if hp.is_absolute() else (repo_root / hp)
-
-    if not hook_path.is_file():
-        return GateResult(
-            "Secrets",
-            "FAIL",
-            "pre-commit secret hook is not installed (install scripts/hooks/pre-commit-secrets.sh to .git/hooks/pre-commit)",
-        )
-    hook_text = hook_path.read_text(encoding="utf-8", errors="replace")
-    if "pre-commit-secrets" not in hook_text and "BLOCKED [" not in hook_text:
-        return GateResult("Secrets", "FAIL", "installed pre-commit hook does not include GO-ON secret guard")
-    if os.name != "nt" and not os.access(hook_path, os.X_OK):
-        return GateResult("Secrets", "FAIL", "installed pre-commit hook is not executable")
-
+def _scan_tracked_files_for_secrets(repo_root: Path) -> tuple[Optional[str], List[str]]:
+    """Scan all tracked files directly for sensitive filenames and secret patterns."""
     ls_res = _run(["git", "ls-files"], repo_root)
     if ls_res.returncode != 0:
-        return GateResult("Secrets", "FAIL", "git ls-files failed")
+        return "git ls-files failed", []
 
     violations: List[str] = []
     for raw_rel in ls_res.stdout.splitlines():
@@ -417,10 +397,50 @@ def check_secrets_gate(repo_root: Path, hook_path_arg: Optional[str] = None) -> 
                 violations.append(f"{rel} [google-api-key]")
                 break
 
+    return None, violations
+
+
+def check_secrets_gate(repo_root: Path, hook_path_arg: Optional[str] = None) -> GateResult:
+    hook_issues: List[str] = []
+    if hook_path_arg:
+        hook_path = Path(hook_path_arg)
+    else:
+        hp_res = _run(["git", "rev-parse", "--git-path", "hooks/pre-commit"], repo_root)
+        if hp_res.returncode != 0 or not hp_res.stdout.strip():
+            hook_path = None
+            hook_issues.append("cannot resolve git hooks/pre-commit path")
+        else:
+            hp = Path(hp_res.stdout.strip())
+            hook_path = hp if hp.is_absolute() else (repo_root / hp)
+
+    if hook_path is not None:
+        if not hook_path.is_file():
+            hook_issues.append(
+                "pre-commit secret hook is not installed (install scripts/hooks/pre-commit-secrets.sh to .git/hooks/pre-commit)"
+            )
+        else:
+            hook_text = hook_path.read_text(encoding="utf-8", errors="replace")
+            if "pre-commit-secrets" not in hook_text and "BLOCKED [" not in hook_text:
+                hook_issues.append("installed pre-commit hook does not include GO-ON secret guard")
+            elif os.name != "nt" and not os.access(hook_path, os.X_OK):
+                hook_issues.append("installed pre-commit hook is not executable")
+
+    # Always scan tracked files at runtime regardless of hook installation status.
+    scan_err, violations = _scan_tracked_files_for_secrets(repo_root)
+    if scan_err:
+        issues = [scan_err] + hook_issues
+        return GateResult("Secrets", "FAIL", "; ".join(issues))
+
     if violations:
         sample = ", ".join(violations[:3])
         extra = f" (+{len(violations) - 3} more)" if len(violations) > 3 else ""
-        return GateResult("Secrets", "FAIL", f"tracked secret match(es): {sample}{extra}")
+        msg = f"tracked secret match(es): {sample}{extra}"
+        if hook_issues:
+            msg = f"{msg}; {'; '.join(hook_issues)}"
+        return GateResult("Secrets", "FAIL", msg)
+
+    if hook_issues:
+        return GateResult("Secrets", "FAIL", f"{'; '.join(hook_issues)} (tracked-file scan clean)")
 
     return GateResult("Secrets", "PASS", "pre-commit hook installed and zero secret pattern matches in tracked files")
 
