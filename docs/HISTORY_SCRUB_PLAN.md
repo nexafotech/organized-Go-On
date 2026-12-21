@@ -62,7 +62,7 @@ Install `git-filter-repo` (outside the app repo, e.g. `pipx install git-filter-r
 
 ```bash
 # 1. Create a fresh mirror clone from the upstream or local bare repo into a temporary folder
-git clone --mirror E:/originalam /tmp/goon-scrub.git
+git clone --mirror "E:/Go-On project" /tmp/goon-scrub.git
 # (Or if scrubbing an existing remote directly: git clone --mirror https://github.com/nexafotech/go-on-app.git /tmp/goon-scrub.git)
 
 cd /tmp/goon-scrub.git

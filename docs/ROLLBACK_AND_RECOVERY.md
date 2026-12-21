@@ -50,10 +50,10 @@ Get-Process python | Where-Object { $_.CommandLine -like "*uvicorn*" } | Stop-Pr
 
 # Step 2: Archive the damaged database
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-Move-Item "E:\originalam\attendance_system.db" -Destination "E:\originalam\attendance_system_corrupted_$timestamp.db"
+Move-Item "E:\Go-On project\attendance_system.db" -Destination "E:\Go-On project\attendance_system_corrupted_$timestamp.db"
 
 # Step 3: Copy verified backup into repository root
-Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" -Destination "E:\originalam\attendance_system.db"
+Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" -Destination "E:\Go-On project\attendance_system.db"
 
 # Step 4: Verify SQLite database integrity
 python -c "import sqlite3; conn = sqlite3.connect('attendance_system.db'); print('Integrity:', conn.execute('PRAGMA integrity_check;').fetchall()); conn.close()"
@@ -97,6 +97,6 @@ If a newly installed APK exhibits startup regressions:
    ```
 2. Reinstall the verified release APK:
    ```powershell
-   adb -s RZCY935CVJF install -r "E:\originalam\mobile\build\app\outputs\flutter-apk\app-release.apk"
+   adb -s RZCY935CVJF install -r "mobile\build\app\outputs\flutter-apk\app-release.apk"
    ```
 3. Launch and verify login screen appears immediately without theme flashing.

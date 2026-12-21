@@ -1,6 +1,6 @@
 # GO-ON Production Cutover Rehearsal Report (Synthetic Local Stand-In)
 
-> **Scope & Safety Notice:** This rehearsal executed strictly on **synthetic local stand-ins** (a freshly seeded synthetic SQLite database and an ephemeral local PostgreSQL 16.2 `pgserver` database `goon_cutover_drill`). No production server, network service, or real database (`E:\originalam\attendance_system.db`) was read or modified.
+> **Scope & Safety Notice:** This rehearsal executed strictly on **synthetic local stand-ins** (a freshly seeded synthetic SQLite database and an ephemeral local PostgreSQL 16.2 `pgserver` database `goon_cutover_drill`). No production server, network service, or real database (`E:\Go-On project\attendance_system.db`) was read or modified.
 
 - **Rehearsal Date:** `2026-12-20T17:26Z`
 - **Target Branch:** `release/v2.3.5-readiness`

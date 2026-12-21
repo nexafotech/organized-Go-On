@@ -1,6 +1,6 @@
 # go-On Super Admin Bulk Import Audit, Working Fixtures & Automatic ID Assignment Report
 
-**Repository:** `E:\originalam`  
+**Repository:** `E:\Go-On project\hardening_wt`  
 **Application Portals:** `http://localhost:8000/admin#bulk-import`  
 **Execution Timestamp:** 2026-10-23T20:25:00+05:30  
 **Verification Mode:** Desktop Browser (Playwright 1440x1050), Mobile Viewport (390x844), Backend API, and Pytest Suite  
@@ -84,18 +84,18 @@ A visual and structural audit of the Super Admin Bulk Import Center (`/admin#bul
 
 All 5 valid JSON fixtures are stored in `docs/bulk_import_validation/`:
 
-1. [`go_on_subjects_classes_import_valid.json`](file:///E:/originalam/docs/bulk_import_validation/go_on_subjects_classes_import_valid.json):
+1. [`go_on_subjects_classes_import_valid.json`](./go_on_subjects_classes_import_valid.json):
    - 1 Class Section (`II Year Food Technology - Class 1`).
    - 9 Verified Subjects (`CFE`, `FTPO`, `FBC`, `FMI`, `PP`, `PP LAB`, `FBC LAB`, `LIB`, `MENTOR`).
-2. [`go_on_faculty_import_valid.json`](file:///E:/originalam/docs/bulk_import_validation/go_on_faculty_import_valid.json):
+2. [`go_on_faculty_import_valid.json`](./go_on_faculty_import_valid.json):
    - 4 Faculty members (`FAC_FT_101` to `FAC_FT_104`) with temporary setup credentials.
-3. [`go_on_student_import_valid.json`](file:///E:/originalam/docs/bulk_import_validation/go_on_student_import_valid.json):
+3. [`go_on_student_import_valid.json`](./go_on_student_import_valid.json):
    - 4 Students (`721025149801` to `721025149804`) linked to `II Year Food Technology - Class 1`.
-4. [`go_on_timetable_import_valid.json`](file:///E:/originalam/docs/bulk_import_validation/go_on_timetable_import_valid.json):
+4. [`go_on_timetable_import_valid.json`](./go_on_timetable_import_valid.json):
    - 42 weekly slots (Monday–Saturday, Periods 1–7) including 3-period lab blocks (`FBC LAB` and `PP LAB`).
-5. [`go_on_college_seed_bundle_valid.json`](file:///E:/originalam/docs/bulk_import_validation/go_on_college_seed_bundle_valid.json):
+5. [`go_on_college_seed_bundle_valid.json`](./go_on_college_seed_bundle_valid.json):
    - Complete package linking classes, periods, subjects, faculty, assignments, and timetable schedule.
-6. [`README.md`](file:///E:/originalam/docs/bulk_import_validation/README.md):
+6. [`README.md`](./README.md):
    - Step-by-step documentation on import prerequisites, field schemas, and UI execution.
 
 ---

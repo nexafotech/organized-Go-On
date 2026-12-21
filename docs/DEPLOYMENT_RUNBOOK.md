@@ -104,7 +104,7 @@ Execute the following smoke tests on the live endpoint:
 1. Stop incoming write traffic by setting the AppSail service to Maintenance Mode.
 2. Restore database state from the most recent backup in `E:\backups\`:
    ```powershell
-   Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" "E:\originalam\attendance_system.db"
+   Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" "E:\Go-On project\attendance_system.db"
    ```
 3. Run Alembic verification:
    ```powershell

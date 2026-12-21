@@ -12,7 +12,7 @@ This guide explains how the owner generates, stores, backs up, and uses the Andr
 
 ## 1. Generate the Keystore Outside the Repository
 
-Create a private directory outside `E:\originalam`:
+Create a private directory outside `E:\Go-On project`:
 
 ```powershell
 # Windows PowerShell

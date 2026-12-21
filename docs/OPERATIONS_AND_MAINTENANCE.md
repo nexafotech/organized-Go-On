@@ -108,7 +108,7 @@ When active concurrent users exceed 500, migrate the database engine:
 ```powershell
 # 1. Stop the application server
 # 2. Copy the verified snapshot to primary location
-Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" -Destination "E:\originalam\attendance_system.db" -Force
+Copy-Item "E:\backups\go-on-backup-20261018-phase1\attendance_system.db" -Destination "E:\Go-On project\attendance_system.db" -Force
 
 # 3. Verify SQLite integrity
 sqlite3 attendance_system.db "PRAGMA integrity_check;"

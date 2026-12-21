@@ -26,7 +26,7 @@ Verify that the following tools are installed on your Windows development enviro
 1. Open PowerShell on Windows.
 2. Navigate to the project root:
    ```powershell
-   cd E:\originalam
+   cd "E:\Go-On project\hardening_wt"
    ```
 3. Confirm repository integrity:
    ```powershell
@@ -52,7 +52,7 @@ Verify that the following tools are installed on your Windows development enviro
 
 ## 4. Configuring Python & Backend Dependencies
 
-1. From the project root (`E:\originalam`), install required packages:
+1. From the project root (`E:\Go-On project\hardening_wt`), install required packages:
    ```powershell
    pip install -r requirements.txt
    ```
@@ -185,7 +185,7 @@ The project includes pre-configured deployment manifests:
 
 1. Navigate to the mobile directory:
    ```powershell
-   cd E:\originalam\mobile
+   cd "E:\Go-On project\hardening_wt\mobile"
    ```
 2. Run analyzer and tests:
    ```powershell
