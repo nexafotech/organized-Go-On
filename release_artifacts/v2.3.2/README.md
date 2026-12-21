@@ -1,6 +1,7 @@
 # GO-ON `v2.3.2` (`2.3.2+44`) Release Artifacts
 
 **OWNER ACTION: signed APK not built** (real `GOON_SPKI_PINS` and an untracked production release keystore were not supplied in this environment; ran `./scripts/build_release_apk.sh --dry-run` against a local synthetic TLS server instead and verified all 5 preflight checks pass).
+> **Stale artifact warning:** Prior artifacts/reports generated at `1e7bbb4` (`release/v2.3.5-readiness`) and any previously built APKs are **STALE**. Current verification on `fix/web-notifications-bulkimport-ui` is recorded at `1c89716` (`2.3.2+44` unbumped pending owner approval); see [`docs/NOTIF_PROD_DEPLOY_PLAN.md`](../../docs/NOTIF_PROD_DEPLOY_PLAN.md).
 
 ---
 

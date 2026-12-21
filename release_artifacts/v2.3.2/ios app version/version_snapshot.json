@@ -5,8 +5,8 @@
   "version_name": "2.3.2",
   "build_number": 44,
   "pubspec_version": "2.3.2+44",
-  "code_commit_sha": "235a93b",
-  "branch": "release/v2.3.5-readiness",
+  "code_commit_sha": "1c89716",
+  "branch": "fix/web-notifications-bulkimport-ui",
   "ats_policy": {
     "NSAllowsArbitraryLoads": false,
     "exception_domains": []
