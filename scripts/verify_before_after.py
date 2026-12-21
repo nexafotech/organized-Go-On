@@ -71,10 +71,15 @@ def check_xml(xml_path):
         "sample_texts": texts[:8]
     }
 
+before_0 = r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml\hod_tab0_overview.xml'
+after_0 = r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml_after\hod_light_tab0_overview.xml'
+before_3 = r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml\hod_tab3_substitute.xml'
+after_3 = r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml_after\hod_light_tab3_substitute.xml'
+
 print("HOD Tab 0 UI Dump:")
-print(f"Before: {check_xml(r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml\hod_tab0_overview.xml')}")
-print(f"After:  {check_xml(r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml_after\hod_light_tab0_overview.xml')}")
+print(f"Before: {check_xml(before_0)}")
+print(f"After:  {check_xml(after_0)}")
 
 print("\nHOD Tab 3 Substitute UI Dump:")
-print(f"Before: {check_xml(r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml\hod_tab3_substitute.xml')}")
-print(f"After:  {check_xml(r'C:\Users\rethi\.gemini\antigravity\brain\a6e80ca8-ffe5-4ef6-8d58-9a47b86643b8\audit_xml_after\hod_light_tab3_substitute.xml')}")
+print(f"Before: {check_xml(before_3)}")
+print(f"After:  {check_xml(after_3)}")

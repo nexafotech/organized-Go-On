@@ -1,12 +1,20 @@
+import os
 import requests
 import time
 import json
 
-base_url = 'https://goonapp.development.catalystappsail.in'
+base_url = os.environ.get('GOON_DEV_API_URL', 'https://goonapp.development.catalystappsail.in').rstrip('/')
 s = requests.Session()
 s.headers.update({'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/json'})
 
 results = []
+
+def _require_role_env(user_var, pass_var, label):
+    u = os.environ.get(user_var, '').strip()
+    p = os.environ.get(pass_var, '').strip()
+    if not u or not p:
+        raise SystemExit(f"ERROR: Set {user_var} and {pass_var} environment variables for {label}.")
+    return (u, p, label)
 
 def test_step(name, fn):
     try:
@@ -26,14 +34,14 @@ def check_health():
     return r.json()
 test_step("Health Check", check_health)
 
-# 2. Logins
+# 2. Logins (credentials strictly from environment variables)
 tokens = {}
 creds = [
-    ("admin", "REMOVED_ROTATED_SECRET", "Super Admin"),
-    ("principal", "Principal@123", "Principal"),
-    ("hod_cse", "Hod@12345", "HOD CSE"),
-    ("fac05", "Faculty@123", "Faculty (fac05)"),
-    ("721025149007", "Student@123", "Student (721025149007)")
+    _require_role_env("GOON_DEV_ADMIN_USERNAME", "GOON_DEV_ADMIN_PASSWORD", "Super Admin"),
+    _require_role_env("GOON_DEV_PRINCIPAL_USERNAME", "GOON_DEV_PRINCIPAL_PASSWORD", "Principal"),
+    _require_role_env("GOON_DEV_HOD_USERNAME", "GOON_DEV_HOD_PASSWORD", "HOD CSE"),
+    _require_role_env("GOON_DEV_FACULTY_USERNAME", "GOON_DEV_FACULTY_PASSWORD", "Faculty"),
+    _require_role_env("GOON_DEV_STUDENT_USERNAME", "GOON_DEV_STUDENT_PASSWORD", "Student"),
 ]
 
 for uname, pw, rname in creds:

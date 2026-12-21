@@ -1,11 +1,20 @@
+import os
 import socket
 import ssl
 import requests
 import time
 import json
+from urllib.parse import urlparse
 
-base_url = 'https://goonapi.catalystappsail.in'
-host = 'goonapi.catalystappsail.in'
+base_url = os.environ.get('GOON_PROD_API_URL', 'https://goonapi.catalystappsail.in').rstrip('/')
+host = urlparse(base_url).netloc or 'goonapi.catalystappsail.in'
+
+def _require_role_env(user_var, pass_var, label):
+    u = os.environ.get(user_var, '').strip()
+    p = os.environ.get(pass_var, '').strip()
+    if not u or not p:
+        raise SystemExit(f"ERROR: Set {user_var} and {pass_var} environment variables for {label}.")
+    return (u, p, label)
 
 print("=== 1. DNS RESOLUTION & HTTPS CERTIFICATE ===")
 try:
@@ -35,14 +44,13 @@ except Exception as e:
     print(f"Health check FAIL: {e}")
 
 print("\n=== 3. AUTHENTICATION & ROLE TEST ON PRODUCTION ===")
-# Test login on production container
+# Credentials read strictly from environment variables (never hardcoded)
 accounts_to_test = [
-    ("admin", "Admin@123", "Super Admin"),
-    ("admin", "REMOVED_ROTATED_SECRET", "Super Admin (New)"),
-    ("principal", "Principal@123", "Principal"),
-    ("hod_cse", "Hod@12345", "HOD CSE"),
-    ("fac05", "Faculty@123", "Faculty fac05"),
-    ("721025149007", "Student@123", "Student")
+    _require_role_env("GOON_PROD_ADMIN_USERNAME", "GOON_PROD_ADMIN_PASSWORD", "Super Admin"),
+    _require_role_env("GOON_PROD_PRINCIPAL_USERNAME", "GOON_PROD_PRINCIPAL_PASSWORD", "Principal"),
+    _require_role_env("GOON_PROD_HOD_USERNAME", "GOON_PROD_HOD_PASSWORD", "HOD"),
+    _require_role_env("GOON_PROD_FACULTY_USERNAME", "GOON_PROD_FACULTY_PASSWORD", "Faculty"),
+    _require_role_env("GOON_PROD_STUDENT_USERNAME", "GOON_PROD_STUDENT_PASSWORD", "Student"),
 ]
 
 for uname, pw, label in accounts_to_test:

@@ -1,7 +1,15 @@
+import os
 import requests
 import json
 
-base_url = 'https://go-on-backend-50047625121.development.catalystappsail.in'
+base_url = os.environ.get('GOON_DEV_API_URL', 'https://go-on-backend-50047625121.development.catalystappsail.in').rstrip('/')
+
+def _require_role_env(user_var, pass_var):
+    u = os.environ.get(user_var, '').strip()
+    p = os.environ.get(pass_var, '').strip()
+    if not u or not p:
+        raise SystemExit(f"ERROR: Set {user_var} and {pass_var} environment variables.")
+    return (u, p)
 
 print("=== 1. HEALTH & METRICS ===")
 h = requests.get(f'{base_url}/health')
@@ -9,11 +17,11 @@ print("Health:", h.status_code, h.json())
 
 print("\n=== 2. AUTHENTICATION & ACCESS TOKENS ===")
 roles_credentials = {
-    'Admin': ('admin', 'REMOVED_ROTATED_SECRET'),
-    'Principal': ('principal', 'Principal@123'),
-    'HOD': ('hod_cse', 'Hod@12345'),
-    'Faculty': ('fac05', 'Faculty@123'),
-    'Student': ('721025149007', 'Student@123')
+    'Admin': _require_role_env('GOON_DEV_ADMIN_USERNAME', 'GOON_DEV_ADMIN_PASSWORD'),
+    'Principal': _require_role_env('GOON_DEV_PRINCIPAL_USERNAME', 'GOON_DEV_PRINCIPAL_PASSWORD'),
+    'HOD': _require_role_env('GOON_DEV_HOD_USERNAME', 'GOON_DEV_HOD_PASSWORD'),
+    'Faculty': _require_role_env('GOON_DEV_FACULTY_USERNAME', 'GOON_DEV_FACULTY_PASSWORD'),
+    'Student': _require_role_env('GOON_DEV_STUDENT_USERNAME', 'GOON_DEV_STUDENT_PASSWORD'),
 }
 
 tokens = {}
