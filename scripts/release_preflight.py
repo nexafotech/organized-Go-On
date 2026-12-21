@@ -95,6 +95,24 @@ SERVICE_ACCOUNT_REGEX = re.compile(r'"type"\s*:\s*"service_account"')
 SERVICE_ACCOUNT_PK_REGEX = re.compile(r'"private_key"\s*:\s*"-----BEGIN')
 SPKI_B64_REGEX = re.compile(r"^[A-Za-z0-9+/]{43}=$")
 
+CREDENTIAL_GUARD_PATHS = {
+    "scripts/publish_release_live.py",
+    "scripts/post_launch_watch.py",
+    "scripts/verify_prod_readiness.py",
+    "scripts/smoke_test.py",
+    "scripts/pilot_daily_report.py",
+    "scripts/pilot_photo_eval.py",
+    "scripts/register_ios_release.py",
+}
+HARDCODED_CREDENTIAL_REGEX = re.compile(
+    r"""(?ix)
+    (?:['"](?:password|passwd|secret_key|api_key|token)['"]\s*:\s*
+     | \b(?:password|admin_password|api_key|secret_key)\s*=\s*)
+    (['"])([^'"\r\n]{4,})\1
+    """
+)
+CREDENTIAL_SAFE_MARKER = re.compile(r"(?i)(PLACEHOLDER|EXAMPLE|DUMMY|CHANGEME|FAKE_KEY|TEST_|YOUR_|<|>)")
+
 
 @dataclass
 class GateResult:
@@ -409,6 +427,11 @@ def _scan_tracked_files_for_secrets(repo_root: Path) -> tuple[Optional[str], Lis
             for m in AIZA_REGEX.finditer(text):
                 if not AIZA_SAFE_MARKER.search(m.group(0)):
                     violations.append(f"{rel} [google-api-key]")
+                    break
+        if low in CREDENTIAL_GUARD_PATHS:
+            for m in HARDCODED_CREDENTIAL_REGEX.finditer(text):
+                if not CREDENTIAL_SAFE_MARKER.search(m.group(2)):
+                    violations.append(f"{rel} [hardcoded-credential-literal]")
                     break
 
     return None, violations

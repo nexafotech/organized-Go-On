@@ -14,7 +14,10 @@
 | `bc6499d` | Deleted (`D`) *(blobs persist in `99a051a`)* | `GO_ON_MASTER_CREDENTIALS_2026.csv`, `GO_ON_MASTER_CREDENTIALS_2026.xlsx`, `secrets/go-on-f0b90-firebase-adminsdk-fbsvc-8efb36e857.json`, `secrets/vapid_public_key.txt` | Local audit branch only |
 | `bcc6a59` | Deleted (`D`) *(blobs persist in `99a051a`)* | `GO_ON_MASTER_CREDENTIALS_2026.csv`, `GO_ON_MASTER_CREDENTIALS_2026.xlsx`, `secrets/go-on-f0b90-firebase-adminsdk-fbsvc-8efb36e857.json`, `secrets/vapid_public_key.txt` | Local release branch only |
 
-*(Note: `HEAD` has already removed all of these files from tracking and `.gitignore` ignores them, but the historical Git object database still retains their blobs inside the commits listed above.)*
+| `99a051a` | Added (`A`) *(hardcoded Dev admin credential on line 9)* | `scripts/publish_release_live.py` | Local branches/tags only in cached tracking refs *(verify live remotes via Section 2)* |
+| `c153f07` | Added (`A`) *(hardcoded Dev admin credential on line 9)* | `scripts/publish_release_live.py` | Local branches/tags only in cached tracking refs *(verify live remotes via Section 2)* |
+
+*(Note: `HEAD` has already removed the credential files from tracking and replaced the hardcoded Dev admin credential in `scripts/publish_release_live.py` with required environment variables, and `.gitignore` ignores the credential files, but the historical Git object database still retains those blobs inside the commits listed above.)*
 
 ---
 
@@ -32,7 +35,7 @@ git ls-remote organized-go-on
 git fetch --all --prune
 
 # Check which remote branches/tags contain each historical commit
-for sha in 6778995 7c2e16b 99a051a bc6499d bcc6a59; do
+for sha in 6778995 7c2e16b 99a051a bc6499d bcc6a59 c153f07; do
   echo "=== $sha ==="
   git branch -r --contains "$sha"
   git tag --contains "$sha"
@@ -51,6 +54,7 @@ Also inspect GitHub **Settings -> Webhooks / Forks / Deploy Keys / GitHub Action
    - Revoke & delete Firebase Admin SDK service account key (`secrets/go-on-f0b90-firebase-adminsdk-fbsvc-8efb36e857.json`) in Firebase Console and generate a fresh key stored outside Git.
    - Regenerate the Web Push VAPID keypair (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`) and set the new pair in Catalyst production env vars.
    - Force password rotation for every real account listed in `ATTENDANCE_MARKER_ALL_ACCOUNT_CREDENTIALS.xlsx` and `GO_ON_MASTER_CREDENTIALS_2026.*`.
+   - Rotate the Development backend `admin` account password hardcoded in historical `scripts/publish_release_live.py` (commits `99a051a` and `c153f07`, line 9) and revoke active `admin` sessions before scrubbing Git history.
    - Set a new production `SECRET_KEY` (`>= 32` chars) to invalidate all historical JWTs.
 2. **STEP 2 — SCRUB SECOND:** Once all exposed credentials are dead, purge the blobs from Git history using `git filter-repo` (never `git filter-branch`) on a fresh `--mirror` clone, then force-push all branches/tags if shared on GitHub.
 
@@ -82,6 +86,15 @@ EOF
 
 # 4. Run git filter-repo to purge those paths from all commits, branches, and tags
 git filter-repo --invert-paths --paths-from-file /tmp/paths-to-purge.txt --force
+
+# Note on scripts/publish_release_live.py:
+# HEAD removes the hardcoded Dev admin password in favor of env vars, so do NOT
+# delete scripts/publish_release_live.py from HEAD; instead scrub the rotated-out
+# historical password literal using --replace-text on a fresh mirror clone:
+#   printf '%s==>REMOVED_ROTATED_SECRET\n' '<OLD_ROTATED_DEV_ADMIN_PASSWORD>' > /tmp/replace-secrets.txt
+#   git filter-repo --replace-text /tmp/replace-secrets.txt --force
+#   rm -f /tmp/replace-secrets.txt
+# (Or add scripts/publish_release_live.py to paths-to-purge.txt and re-commit the clean HEAD version.)
 
 # 5. Verify none of the purged paths appear anywhere in remaining history (expect empty output)
 git log --all --name-only --pretty=format: \

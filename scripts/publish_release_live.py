@@ -2,11 +2,19 @@ import os
 import requests
 import json
 
-base_url = 'https://go-on-backend-50047625121.development.catalystappsail.in'
-apk_path = r'E:\originalam\release\go-On-latest.apk'
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+base_url = os.environ.get('GOON_DEV_API_URL', 'https://go-on-backend-50047625121.development.catalystappsail.in').rstrip('/')
+apk_path = os.path.join(REPO_ROOT, 'release', 'go-On-latest.apk')
+
+admin_username = os.environ.get('GOON_DEV_ADMIN_USERNAME', '').strip()
+admin_password = os.environ.get('GOON_DEV_ADMIN_PASSWORD', '').strip()
+if not admin_username or not admin_password:
+    raise SystemExit(
+        'ERROR: GOON_DEV_ADMIN_USERNAME and GOON_DEV_ADMIN_PASSWORD environment variables must be set.'
+    )
 
 print(f"1. Authenticating as Admin...")
-res = requests.post(f'{base_url}/api/v1/auth/login', json={'username': 'admin', 'password': 'REMOVED_ROTATED_SECRET'})
+res = requests.post(f'{base_url}/api/v1/auth/login', json={'username': admin_username, 'password': admin_password}, timeout=30)
 if res.status_code != 200:
     print("Admin login failed:", res.status_code, res.text)
     exit(1)

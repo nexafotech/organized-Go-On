@@ -553,3 +553,22 @@ def test_preflight_apk_missing_or_debug_signer_fails(tmp_path: Path):
     res_dbg = _run_preflight_cli(fix, env_override={"APKSIGNER_PATH": str(debug_stub)})
     assert res_dbg.returncode != 0
     assert "[FAIL] APK:" in res_dbg.stdout
+
+
+def test_preflight_secrets_catches_hardcoded_credential_in_publish_script(tmp_path: Path):
+    fix = _init_fixture_repo(tmp_path)
+    pub_script = fix["repo"] / "scripts" / "publish_release_live.py"
+    pub_script.write_text(
+        "import requests\n"
+        "requests.post('https://example.invalid/login', json={'username': 'admin', 'password': 'LeakedLiteralValue99'})\n",
+        encoding="utf-8",
+    )
+    _git(fix["repo"], "add", "scripts/publish_release_live.py")
+    _git(fix["repo"], "commit", "--no-verify", "-m", "add hardcoded password in publish script")
+    _finalize_repo_with_report(fix, failures=0)
+
+    res = _run_preflight_cli(fix)
+    assert res.returncode != 0
+    assert "[FAIL] Secrets:" in res.stdout
+    assert "scripts/publish_release_live.py [hardcoded-credential-literal]" in res.stdout
+    assert "LeakedLiteralValue99" not in (res.stdout + res.stderr)

@@ -11,3 +11,4 @@
 | Web Push VAPID keypair (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`) | Fresh keypair configured in Catalyst production env | YYYY-MM-DD | PENDING | PENDING |
 | Managed PostgreSQL `DATABASE_URL` credentials | DB user password rotated; verified with `verify_prod_readiness.py` | YYYY-MM-DD | PENDING | PENDING |
 | Previously exported / seeded user accounts | `force_password_reset.py --apply` executed; all matched sessions revoked | YYYY-MM-DD | PENDING | PENDING |
+| Development backend `admin` account password (hardcoded in historical `scripts/publish_release_live.py` @ `99a051a`, `c153f07`) | Rotate `admin` password on `https://go-on-backend-50047625121.development.catalystappsail.in` (rotate first, scrub Git history second per `docs/HISTORY_SCRUB_PLAN.md`); revoke active sessions | YYYY-MM-DD | PENDING | PENDING |
