@@ -27,9 +27,19 @@ jobs:
       P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
       BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
       KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+      GOON_ENV: ${{ vars.GOON_ENV || 'production' }}
+      GOON_PIN_HOST: ${{ vars.GOON_PIN_HOST || 'goonapi.catalystappsail.in' }}
+      GOON_SPKI_PINS: ${{ secrets.GOON_SPKI_PINS }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Validate Production SPKI Pins
+        run: |
+          bash scripts/validate_spki_pins.sh
+          if [ "${GOON_ENV:-production}" = "production" ]; then
+            bash scripts/check_pins_live.sh "${GOON_PIN_HOST:-goonapi.catalystappsail.in}" "$GOON_SPKI_PINS"
+          fi
 
       - name: Configure Xcode Environment
         run: |
@@ -103,7 +113,10 @@ jobs:
             PLIST="ios/ExportOptions.plist"
           fi
           echo "Building with ExportOptions: $PLIST"
-          flutter build ipa --release --export-options-plist="$PLIST" -v
+          flutter build ipa --release \
+            --dart-define=GOON_ENV="${GOON_ENV:-production}" \
+            --dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}" \
+            --export-options-plist="$PLIST" -v
 
           mkdir -p ../dist_output
           IPA_PATH=$(find build/ios/ipa -name "*.ipa" | head -n 1)
@@ -123,7 +136,10 @@ jobs:
         working-directory: mobile
         run: |
           echo "Apple Developer cloud secrets not configured. Building clean release binary for local Sideloadly / AltStore signing..."
-          flutter build ios --release --no-codesign -v
+          flutter build ios --release --no-codesign \
+            --dart-define=GOON_ENV="${GOON_ENV:-production}" \
+            --dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}" \
+            -v
 
           echo "Packaging into Payload directory..."
           mkdir -p Payload

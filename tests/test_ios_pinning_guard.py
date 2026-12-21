@@ -13,6 +13,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 VALIDATE_SCRIPT = REPO_ROOT / "scripts" / "validate_spki_pins.sh"
 IOS_BUILD_SCRIPT = REPO_ROOT / "scripts" / "build_signed_ios_ipa.sh"
 CODEMAGIC_YAML = REPO_ROOT / "codemagic.yaml"
+GITHUB_IOS_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "build_ios.yml"
 INFO_PLIST = REPO_ROOT / "mobile" / "ios" / "Runner" / "Info.plist"
 PBXPROJ = REPO_ROOT / "mobile" / "ios" / "Runner.xcodeproj" / "project.pbxproj"
 
@@ -170,3 +171,12 @@ def test_ios_info_plist_strict_https_ats_and_valid_syntax():
     assert "NSAllowsLocalNetworking" not in ats
     assert "NSExceptionDomains" not in ats
     assert "NSAllowsArbitraryLoadsInWebContent" not in ats
+
+
+def test_github_actions_ios_workflow_wires_spki_pin_gates():
+    wf = GITHUB_IOS_WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets.GOON_SPKI_PINS" in wf
+    assert "validate_spki_pins.sh" in wf
+    assert "check_pins_live.sh" in wf
+    assert '--dart-define=GOON_ENV="${GOON_ENV:-production}"' in wf
+    assert wf.count('--dart-define="GOON_SPKI_PINS=${GOON_SPKI_PINS:-}"') == 2
